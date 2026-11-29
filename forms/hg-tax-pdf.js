@@ -56,7 +56,7 @@
     // the expected Unicode yet paint blank glyphs in printed Chinese forms.
     const font = await pdf.embedFont(face, { subset: false });
     const latin = await pdf.embedFont(pdfLib.StandardFonts.Helvetica);
-    const charset = new Set(font.getCharacterSet());
+    const charset = new Set(font.getCharacterSet()), notes = api.lastNotes = [];
     const ink = pdfLib.rgb(0.07, 0.14, 0.23);
     const page = pdf.getPage(0);
     // The CJK face substitutes alternate digits after Latin letters. Its PDF
@@ -79,7 +79,7 @@
       // Prefer one complete line before wrapping. Fractions and addresses
       // otherwise split even when a small, readable reduction would fit.
       const sizes = [];
-      for (let s = size; s >= 6; s -= 0.5) sizes.push(s);
+      for (let s = size; s >= 5; s -= 0.5) sizes.push(s);
       const single = sizes.find(s => widthOf(text, s) <= width && s * 1.18 <= height);
       for (const s of single ? [single] : sizes) {
         const lines = [];
@@ -101,7 +101,9 @@
         });
         return;
       }
-      throw new Error(label + '內容超過官方欄位可讀範圍，請另依原表格式補列。');
+      // D21：放不下就留空，在頁尾列出請手寫的內容；不讓整張表產不出來
+      notes.push('放不下原表格子，已留空請手寫或另附：' + label + '＝' + text);
+      target.drawText('請手寫：' + label + '＝' + text, { x: 24, y: 6 + (notes.length - 1) * 8, size: 6, font, color: pdfLib.rgb(.6, .1, .1) });
     }
     const cell = (...args) => write(page, ...args);
     function tick(x, t) {
@@ -114,5 +116,10 @@
     }
     return { pdf, page, formPages, cell, write, tick, markDraft };
   }
-  scope.HGTaxPdf = Object.freeze({ open, dateParts });
+  function firstPhone(value) {
+    const s = clean(value).normalize('NFKC'), m = s.match(/0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4}(?:\s*(?:#|轉|分機)\s*\d+)?/);
+    return m ? m[0].trim() : s;
+  }
+  const api = { open, dateParts, firstPhone, lastNotes: [] };
+  scope.HGTaxPdf = api;
 })(typeof window === 'undefined' ? globalThis : window);

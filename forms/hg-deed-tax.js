@@ -89,7 +89,7 @@
       const birth = dateParts(p.ledgerBirth) || [];
       cell(p.name, 92, top + 1, 51, bottom - top - 2, '所有權人姓名', 10, 2);
       cell(p.ledgerId, 146, top, 95, middle - top, '所有權人統一編號', 9);
-      cell(p.phone, 146, middle, 95, bottom - middle, '所有權人電話', 9);
+      cell(scope.HGTaxPdf.firstPhone(p.phone), 146, middle, 95, bottom - middle, '所有權人電話', 9);
       cell(birth[0], 245, top, 32, middle - top, '出生年', 9);
       cell(birth[1], 245, middle, 15, bottom - middle, '出生月', 9);
       cell(birth[2], 263, middle, 15, bottom - middle, '出生日', 9);

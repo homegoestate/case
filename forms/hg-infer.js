@@ -68,7 +68,7 @@
     const district = at.district || (d => d.length === 1 ? d[0] : '')([...new Set((own ? f.v50Props : seats.seats).map(p => S(p.district)).filter(Boolean))]);
     if (!has(f.ledgerAuthority)) { out.office = SEC.office(district); out.officeWhy = out.office ? district : ''; }
     if (!own) {
-      out.props = seats.seats.map(x => ({ kind: x.kind, city: SEC.office(x.district) ? '臺南市' : at.city, district: x.district, section: x.section, subSection: x.subSection, number: x.number, transferShare: '', ...(x.kind === '土地' ? { area: '' } : { address: S(f.address) || S(row && row['地址']), mainArea: '', attachedArea: '' }) }));
+      out.props = seats.seats.map(x => ({ kind: x.kind, city: SEC.office(x.district) ? '臺南市' : at.city, district: x.district, section: x.section.replace(/段$/, '') + '段', subSection: x.subSection ? x.subSection.replace(/小段$/, '') + '小段' : '', number: x.number, transferShare: '', ...(x.kind === '土地' ? { area: '' } : { address: S(f.address) || S(row && row['地址']), mainArea: '', attachedArea: '' }) }));
       out.issues.push(...seats.issues);
     }
     if (!(Array.isArray(reg.docs) && reg.docs.length) && type) {
@@ -90,7 +90,7 @@
     return done;
   }
   const seatText = props => {
-    const g = new Map(); props.forEach(p => { const k = `${p.district}${p.section}段${p.subSection ? p.subSection + '小段' : ''}`, o = g.get(k) || { 土地: [], 建物: [] }; o[p.kind].push(p.number); g.set(k, o); });
+    const g = new Map(); props.forEach(p => { const k = `${p.district}${S(p.section).replace(/段$/, '')}段${p.subSection ? S(p.subSection).replace(/小段$/, '') + '小段' : ''}`, o = g.get(k) || { 土地: [], 建物: [] }; o[p.kind].push(p.number); g.set(k, o); });
     return [...g].map(([k, o]) => `${k} ${[o.土地.length ? o.土地.join('、') + ' 地號' : '', o.建物.length ? o.建物.join('、') + ' 建號' : ''].filter(Boolean).join('、')}`).join('；');
   };
 

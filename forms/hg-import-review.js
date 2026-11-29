@@ -4,6 +4,7 @@
   const clean = value => String(value == null ? '' : value).trim();
   const compact = value => clean(value).replace(/\s/g, '');
   const folded = value => compact(value).replace(/臺/g, '台');
+  const seat = value => folded(value).replace(/(小段|段)$/, '');   // D21：「練習」與「練習段」視為同一段
   const masked = value => /[○●◯〇＊*□]/.test(value || '');
   const modeNames = { text: '電子文字', mixed: '文字與影像混合', ocr: '掃描／照片辨識' };
   const modeName = value => modeNames[value] || '來源待核對';
@@ -53,8 +54,8 @@
     if (!clean(row.number) || !number || !clean(row.section)) return { issue: '請確認段及地號／建號後帶入。' };
     const matches = rows.filter(p => p.kind === row.kind && normalNumber(p.number) === number && !!p.common === !!row.common &&
       (!p.common || normalNumber(p.commonOf) === normalNumber(row.commonOf)) &&
-      ['city', 'district', 'section', 'subSection'].every(k => !clean(p[k]) || !clean(row[k]) || folded(p[k]) === folded(row[k])));
-    if (matches.length > 1 || (matches.length && ['section','subSection'].some(k => folded(matches[0][k]) !== folded(row[k])))) {
+      ['city', 'district', 'section', 'subSection'].every(k => !clean(p[k]) || !clean(row[k]) || seat(p[k]) === seat(row[k])));
+    if (matches.length > 1 || (matches.length && ['section','subSection'].some(k => seat(matches[0][k]) !== seat(row[k])))) {
       return { issue: '本案有相近的段、小段或重複號碼，請在標的明細確認是哪一筆。' };
     }
     return { person: matches[0] };

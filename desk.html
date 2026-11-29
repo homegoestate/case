@@ -266,7 +266,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 })();
 </script>
 <script src="forms/vue.global.js"></script>
-<script src="forms/hg-forms-desk.js?v=d19"></script>
+<script src="forms/hg-forms-desk.js?v=d21"></script>
 <script src="forms/hg-reg-notes.js?v=d15"></script>
 <style>
 .reg-notes{margin:12px 0;padding:9px 12px;border:1px solid var(--line,#ced9dd);border-radius:6px}
@@ -278,22 +278,22 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .reg-notes label.reg-notes-check input{width:auto}
 </style>
 <script src="forms/hg-transcript.js?v=d11"></script>
-<script src="forms/hg-import-review.js?v=d11"></script>
+<script src="forms/hg-import-review.js?v=d21"></script>
 <script src="forms/hg-feedback.js?v=d8"></script>
-<script src="forms/hg-tax-pdf.js?v=d9"></script>
-<script src="forms/hg-land-tax.js?v=d9"></script>
-<script src="forms/hg-deed-tax.js?v=d9"></script>
-<script src="forms/hg-desk-tax.js?v=d19"></script>
+<script src="forms/hg-tax-pdf.js?v=d21"></script>
+<script src="forms/hg-land-tax.js?v=d21"></script>
+<script src="forms/hg-deed-tax.js?v=d21"></script>
+<script src="forms/hg-desk-tax.js?v=d21"></script>
 <script src="forms/hg-online-tax-format.js?v=d10"></script>
 <script src="forms/hg-online-tax.js?v=d10"></script>
 <script src="forms/hg-online-price.js?v=d10"></script>
 <script src="forms/hg-online-alerts.js?v=d10"></script>
 <script src="forms/hg-online-desk.js?v=d10"></script>
-<script src="forms/hg-desk-docs.js?v=d16"></script>
-<script src="forms/hg-flow.js?v=d20"></script>
+<script src="forms/hg-desk-docs.js?v=d21"></script>
+<script src="forms/hg-flow.js?v=d21"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
-<script src="forms/hg-infer.js?v=d20b"></script>
-<script src="forms/hg-flow-ui.js?v=d20"></script>
+<script src="forms/hg-infer.js?v=d21"></script>
+<script src="forms/hg-flow-ui.js?v=d21"></script>
 <style>
 /* D19：辦案流程（收件檢核、連件、規費交屋、範本、今日工作台、民國日期） */
 .flow-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}@media(max-width:1180px){.flow-cols{grid-template-columns:minmax(0,1fr)}}
@@ -432,6 +432,9 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       <li><b>今天要處理</b>：改用背表的尾款日排工作；還沒建資料的案件可以在清單直接按「帶入」。</li>
       <li><b>期限</b>：只用公契立約日推算，不再拿簽約日誤報逾期。</li>
       <li><b>背表特約</b>：案件上方直接看得到，並標出自用稅率、鑑界、代償等字眼。</li>
+      <li><b>多筆土地</b>：核對勾一次，每筆土增稅申報書都能一次下載；移轉面積、公告現值、契約金額可一次帶入。</li>
+      <li><b>長門牌、多支電話</b>：不再讓整張表產不出來；放不下的格子留空並列出請手寫的內容。</li>
+      <li><b>收據</b>：開立時沒選案件、但抬頭與當事人同名的收據，會列在該案供核對。</li>
       <li><b>段名與管轄</b>：內建臺南市 37 區地段清單，段名打錯、送錯所會提醒。</li>
       <li><b>今天要處理</b>：一打開就列出快到期、補正中、等客戶補文件、已送件未登錄辦結的案件。</li>
       <li><b>連件</b>：買賣加貸款設定、加塗銷不必另開案件重打；申請書自動填「共 N 件第 M 件」，並可產生<b>抵押權設定契約書、登記清冊</b>（內政部原表）。</li>
@@ -1214,6 +1217,12 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             </div>
             <p class="note">應收：有手填用手填，否則用此案轉案的報價（背表「報價」裡的服務費，雙方各半時各算一半）。已收：此案已定稿、非測試收據的代辦費收款（不含代繳規費）。手填後請按上方「存檔」。<span v-if="feeData.error">{{ feeData.error }}</span></p>
           </section>
+          <section v-if="looseRcpt.length" class="d13-fee" data-testid="d21-loose">
+            <h4>可能是本案的收據 <span class="muted">抬頭與本案當事人同名，開立時沒有選案件，請核對（未計入上方已收）</span></h4>
+            <div class="tw"><table class="d13-table"><thead><tr><th>日期</th><th>抬頭</th><th>事務所</th><th>代辦費收款</th><th>結算合計</th><th>狀態</th><th>開立</th><th></th></tr></thead><tbody>
+              <tr v-for="r in looseRcpt" :key="r.receipt_id"><td>{{ r.receipt_date || '—' }}</td><td>{{ r.client }}</td><td>{{ RFIRM[r.firm] || r.firm }}</td><td>{{ money(r.received) }}</td><td>{{ money(r.total) }}</td><td>{{ RSTATUS[r.status] || r.status }}</td><td>{{ r.created_by || '' }}</td><td><button type="button" class="btn sm" @click="openReceipt(r.receipt_id)">開啟</button></td></tr>
+            </tbody></table></div>
+          </section>
           <template v-if="sel.caseId">
             <div class="kv" data-testid="desk-rcpt-sum">
               <div><b>已定稿收據</b>{{ rcptSum.finalCount }} 張</div>
@@ -1563,10 +1572,13 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const mortRecord = () => { const f = w.value, mainType = trim(f.v50Reg.type) || autoType.value, hit = HGFlow.linkSequence(f, mainType).find(x => HGFlow.typeInfo(x.type).ev === 'mortgage'), rec = caseRecord(hit && hit.link || undefined); rec.applicants = HGFlow.partiesFor('抵押權設定', f); rec.registration.contractDate = rec.registration.causeDate || rec.registration.contractDate; delete rec.fileTag; return rec; };
       const listRecord = () => { const f = w.value, mainType = trim(f.v50Reg.type) || autoType.value, hit = HGFlow.linkSequence(f, mainType).find(x => HGFlow.typeInfo(x.type).ref === '登記清冊'); const rec = caseRecord(hit && hit.link || undefined); if (hit && hit.link) rec.fileTag = hit.type; return rec; };
       const linkForms = computed(() => w.value ? HGFlow.linkSequence(w.value, trim(w.value.v50Reg.type) || autoType.value).filter(x => x.link).map(x => ({ id: 'link:' + x.id, name: '土地登記申請書：' + x.type + '（第 ' + x.index + ' 件）', link: x.link })) : []);
+      // D21：多筆土地、多戶時，稅表逐筆列出，一次下載就全部產生
+      const taxForms = computed(() => HGDeskTax.forms.flatMap(t => { const list = t.id === 'land-tax' ? tax.parcels : tax.buildings; return list.length > 1 ? list.map((p, i) => ({ ...t, id: t.id + '#' + i, name: t.name + '（' + trim(p.section).replace(/段$/, '') + '段' + trim(p.number) + (p.kind === '土地' ? '地號' : '建號') + '）' })) : [t]; }));
+      const allForms = computed(() => [...FORM_LIST.filter(t => !t.tax), ...taxForms.value]);
       const recordOf = t => t.link ? caseRecord(t.link) : t.id === 'mortgage-contract' ? mortRecord() : t.id === 'register-list' ? listRecord() : caseRecord();
       const formReview = computed(() => {
         const record = w.value ? caseRecord() : null;
-        return Object.fromEntries([...FORM_LIST, ...linkForms.value].map(t => {
+        return Object.fromEntries([...allForms.value, ...linkForms.value].map(t => {
           if (!record) return [t.id, { warnings: [], blocking: [] }];
           if (t.link) return [t.id, { warnings: window.HGForms?.preflight('registration-application', caseRecord(t.link)) || [], blocking: [] }];
           if (t.id === 'mortgage-contract') { const r = mortRecord(), m = r.mortgage || {}; return [t.id, { warnings: window.HGForms?.preflight(t.id, r) || [], blocking: !trim(m.bank && m.bank.name) ? ['請先在「連件 → 抵押權設定資料」填銀行（抵押權人）。'] : !r.applicants.some(p => /義務人/.test(p.role)) ? ['請先填義務人（提供擔保者）。'] : [] }]; }
@@ -1626,12 +1638,12 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const download = (bytes, name) => { const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); };
       // D15：產生單份 PDF 的核心（原 generate 內容抽出，供預覽、下載、檔案包、存雲端共用）
       const buildFormOutput = async id => {
-        const H = window.HGForms, item = FORM_LIST.find(t => t.id === id) || linkForms.value.find(t => t.id === id), tid = item.link ? 'registration-application' : id;
+        const H = window.HGForms, item = allForms.value.find(t => t.id === id) || linkForms.value.find(t => t.id === id), tid = item.link ? 'registration-application' : id;
         const input = clone(item.tax ? tax.record(id) : recordOf(item));
         const number = trim(sel.value.row['編號']) || '未編號';
         if (!window.PDFLib) await loadScript('forms/pdf-lib.min.js');
         if (!window.fontkit) await loadScript('forms/fontkit.umd.min.js');
-        if (item.tax) return { bytes: await tax.engine(id).generate(input), filename: number + '_' + item.name + '_草稿.pdf' };
+        if (item.tax) { const bytes = await tax.engine(id).generate(input); return { bytes, filename: number + '_' + item.name + '_草稿.pdf', warnings: [...(window.HGTaxPdf.lastNotes || [])] }; }
         const template = H.TEMPLATES[tid];
         const [templateBytes, fontBytes] = await Promise.all([getBytes('forms/' + template.file, template.sha256), getBytes('forms/NotoSansTC-Regular.ttf')]);
         return await H.generate(tid, input, { PDFLib: window.PDFLib, fontkit: window.fontkit, templateBytes, fontBytes });
@@ -1649,7 +1661,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             await Vue.nextTick();
             pdfDialog.value.showModal();
           } else download(output.bytes, output.filename);
-          genMsg.value = (preview ? '已開啟預覽：' : '已下載：') + output.filename + (dirty.value ? '。本案尚有未存檔修改。' : '');
+          const left = (output.warnings || []).filter(x => /^放不下/.test(x)).map(x => x.replace(/^[^：]*：/, ''));
+          genMsg.value = (preview ? '已開啟預覽：' : '已下載：') + output.filename + (dirty.value ? '。本案尚有未存檔修改。' : '') + (left.length ? '。有 ' + left.length + ' 格放不下已留空，請手寫：' + left.join('；') : '');
         } catch (e) { if (w.value === selected) genMsg.value = '產生失敗：' + (e && e.message ? e.message : e); }
         finally { genBusy.value = ''; }
       };
@@ -1669,7 +1682,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       // D16：依登記原因只列適用的表單（買賣公契／贈與公契；繼承與抵押不列土增稅、契稅）
       const formList = computed(() => {
         const t = caseTypeName.value, info = HGFlow.typeInfo(t), seq = w.value ? HGFlow.linkSequence(w.value, t).map(x => HGFlow.typeInfo(x.type)) : [];
-        const base = FORM_LIST.filter(f => f.id === 'sale-contract' ? (!t || t === '買賣') : f.id === 'gift-contract' ? HGFlow.isGift(t) : f.id === 'mortgage-contract' ? seq.some(x => x.ev === 'mortgage') : f.id === 'register-list' ? seq.some(x => x.ref === '登記清冊') : f.tax ? (!t || !!info.tax) : true);
+        const base = allForms.value.filter(f => f.id === 'sale-contract' ? (!t || t === '買賣') : f.id === 'gift-contract' ? HGFlow.isGift(t) : f.id === 'mortgage-contract' ? seq.some(x => x.ev === 'mortgage') : f.id === 'register-list' ? seq.some(x => x.ref === '登記清冊') : f.tax ? (!t || !!info.tax) : true);
         return [...base.slice(0, 1), ...linkForms.value, ...base.slice(1)];
       });
       const isInherit = computed(() => /繼承/.test(caseTypeName.value));
@@ -1683,7 +1696,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       };
       const inhAddHeir = () => w.value.v50Reg.inh.heirs.push({ name: '', relation: '子女', id: '', birth: '', address: '', status: '現存', of: '', note: '' });
       const inhAddAlloc = i => w.value.v50Reg.inh.alloc.push({ prop: i, heir: '', share: '全部' });
-      const propLabel = p => p.kind === '土地' ? `${trim(p.section)}段${trim(p.number)}地號` : `${trim(p.section)}段${trim(p.number)}建號`;
+      const propLabel = p => `${trim(p.section).replace(/段$/, '')}段${trim(p.number)}${p.kind === '土地' ? '地號' : '建號'}`;
       const inhDoc = which => { const H = window.HGDeskDocs, blocksList = which === 'table' ? H.inheritBlocks(w.value) : H.partitionBlocks(w.value); return blocksList; };
       const inhPreview = which => openHtml(inhDoc(which), caseNo() + (which === 'table' ? ' 繼承系統表' : ' 遺產分割協議書'));
       const inhDownload = which => { dlBlob(window.HGDeskDocs.docx(inhDoc(which)), caseNo() + (which === 'table' ? '_繼承系統表_草稿.docx' : '_遺產分割協議書_草稿.docx'), DOCX); docMsg.value = '已下載' + (which === 'table' ? '繼承系統表' : '遺產分割協議書') + ' Word 草稿。'; };
@@ -1815,21 +1828,22 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const openReceiptsTab = () => { tab.value = 'receipts'; loadReceipts(); };
       watch(() => sel.value && sel.value.caseId, () => { if (tab.value === 'receipts') loadReceipts(); else rcpt.value = { rows: [], loading: false, error: '', caseId: '' }; });
       // D13 每案收費與未收款（Claude 2026-11-25）：應收＝作業台手填（v50Reg.feePlan）或轉案報價的服務費；已收＝已定稿、非測試收據的代辦費收款。只讀 case_quotes、case_receipts。
-      const feeData = ref({ loaded: false, error: '', receipts: new Map(), quotesById: new Map(), quotesByCase: new Map() });
+      const feeData = ref({ loaded: false, error: '', receipts: new Map(), quotesById: new Map(), quotesByCase: new Map(), loose: [] });
       const feeNum = v => { const n = Number(String(v ?? '').replace(/[^\d.-]/g, '')); return Number.isFinite(n) ? n : 0; };
       const sumReceipts = rows => { const m = { buyer: 0, seller: 0, other: 0 }; (rows || []).forEach(r => { if (!r || r.test || r.status !== 'final') return; m[r.side === 'buyer' || r.side === 'seller' ? r.side : 'other'] += feeNum(r.received); }); return m; };
       const loadFeeData = async () => {
         try {
-          const [rs, qs] = await Promise.all([
+          const [rs, qs, ls] = await Promise.all([
             api(`${SUPABASE}/rest/v1/case_receipts?select=case_id,side,status,test,received&case_id=not.is.null`),
-            api(`${SUPABASE}/rest/v1/case_quotes?select=id,quote_no,case_id,status,items,deleted`)
+            api(`${SUPABASE}/rest/v1/case_quotes?select=id,quote_no,case_id,status,items,deleted`),
+            api(`${SUPABASE}/rest/v1/case_receipts?select=receipt_id,client,side,firm,receipt_date,status,received,total,created_by&case_id=is.null&test=eq.false&status=neq.void&order=receipt_date.desc&limit=500`).catch(() => [])
           ]);
           const byCase = new Map();
           (Array.isArray(rs) ? rs : []).forEach(r => { if (!r.case_id) return; if (!byCase.has(r.case_id)) byCase.set(r.case_id, []); byCase.get(r.case_id).push(r); });
           const receipts = new Map([...byCase].map(([id, rows]) => [id, sumReceipts(rows)]));
           const quotesById = new Map(), quotesByCase = new Map();
           (Array.isArray(qs) ? qs : []).forEach(q => { if (!q || q.deleted) return; quotesById.set(q.id, q); if (q.case_id) quotesByCase.set(q.case_id, q); });
-          feeData.value = { loaded: true, error: '', receipts, quotesById, quotesByCase };
+          feeData.value = { loaded: true, error: '', receipts, quotesById, quotesByCase, loose: Array.isArray(ls) ? ls : [] };
         } catch (e) { feeData.value = { ...feeData.value, loaded: true, error: '收費資料讀取失敗：' + e.message }; }
       };
       watch(rcpt, v => { if (!v.caseId || v.loading || v.error) return; const m = new Map(feeData.value.receipts); m.set(v.caseId, sumReceipts(v.rows)); feeData.value = { ...feeData.value, receipts: m }; });
@@ -1855,6 +1869,9 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           unpaid: due ? Math.max(0, dueAll - paid) : 0, over: due ? Math.max(0, paid - dueAll) : 0, collect: qt && (qt.collectBuyer || qt.collectSeller) ? { buyer: qt.collectBuyer, seller: qt.collectSeller } : null };
       };
       const rowFee = row => feeOf(row, rowForm(row));
+      // D21：收據系統直接開的收據多半沒選案件；抬頭與本案當事人同名者列出供核對（不計入已收）
+      const nameKey = v => trim(v).normalize('NFKC').replace(/\s+/g, '').replace(/台/g, '臺');
+      const looseRcpt = computed(() => { if (!w.value) return []; const who = new Set([...(w.value.sellers || []), ...(w.value.buyers || [])].map(p => nameKey(p && p.name)).filter(x => x.length >= 2)); return (feeData.value.loose || []).filter(r => who.has(nameKey(r.client))); });
       // D14 快速登錄（Claude 2026-11-25）：登記原因寫 v50Reg.type；送件寫背表既有 v44Filings（欄位與背表 v44NewFiling 相同），覆核、受託紀錄與結案仍在背表。
       const FILING_KINDS = ['買賣移轉', '抵押權設定', '抵押權塗銷', '贈與移轉', '繼承登記', '分割繼承', '建物第一次登記', '共有物分割', '信託登記', '信託塗銷'];
       const FILING_STATUS = ['草稿', '已送件', '補正中', '已辦結', '已撤回'];
@@ -1889,7 +1906,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const flowErr = computed(() => flowChecks.value.filter(x => x.level === 'err').length), flowWarn = computed(() => flowChecks.value.filter(x => x.level === 'warn').length);
       const flowOpenDocs = computed(() => w.value ? (w.value.v50Reg.docs || []).filter(HGFlow.docOpen).length : 0);
       const flowSeq = computed(() => w.value ? HGFlow.linkSequence(w.value, caseTypeName.value) : []);
-      const flowDistricts = computed(() => [...new Set([...HGSections.towns, ...flowIndex.value.districts])]), flowSections = computed(() => [...new Set([...((w.value && w.value.v50Props) || []).flatMap(p => HGSections.list(trim(p.district)).map(x => x.section)), ...flowIndex.value.sections])].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+      const flowDistricts = computed(() => [...new Set([...HGSections.towns, ...flowIndex.value.districts])]), flowSections = computed(() => [...new Set([...((w.value && w.value.v50Props) || []).flatMap(p => HGSections.list(trim(p.district)).map(x => x.section + '段')), ...flowIndex.value.sections])].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
       const flowReuse = computed(() => { const t = caseTypeName.value, no = sel.value && trim(sel.value.row['編號']), pick = m => { const x = m.get(t); return x && x.no && x.no !== no ? x : null; }; return t ? { attach: pick(flowIndex.value.attach), notes: pick(flowIndex.value.notes) } : {}; });
       const reuse = (key, x) => { if (trim(w.value.v50Reg[key]) === x.text) return; if (trim(w.value.v50Reg[key]) && !confirm('目前內容：\n' + w.value.v50Reg[key] + '\n\n改成 ' + x.no + ' 的內容：\n' + x.text + '？')) return; w.value.v50Reg[key] = x.text; };
       const flowJump = async (id, field) => {
@@ -2819,7 +2836,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D20';
+      const APP_VER = 'desk-D21';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -2973,7 +2990,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
         flowIndex, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
-        rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
+        looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,
         blocks, tax, pdfPreview, pdfDialog, releasePreview, copyMailAddress, openNotePicker,

@@ -205,9 +205,15 @@
     function markLand(yes) { landConfirmation.value = yes ? landSignature.value : ''; }
     const buildings = computed(() => (work.value?.v50Props || []).filter(p => p.kind === '建物' && !p.common));
     const selected = computed(() => buildings.value.length === 1 ? buildings.value[0] : buildings.value.includes(chosen.value) ? chosen.value : null);
-    const engine = id => id === 'land-tax' ? window.HGLandTax : window.HGDeedTax;
+    const engine = id => id.startsWith('land-tax') ? window.HGLandTax : window.HGDeedTax;
+    // D21：多筆標的勾一次就能逐筆產生（id 為 land-tax#0、deed-tax#1…）
+    const landAll = ref(''), deedAll = ref('');
+    const landAllSignature = computed(() => JSON.stringify([parcels.value.map(p => [label(p), p.transferShare]), work.value?.sellers, work.value?.buyers]));
+    const landAllReviewed = computed(() => !!landAll.value && landAll.value === landAllSignature.value);
+    function markLandAll(yes) { landAll.value = yes ? landAllSignature.value : ''; }
+    const split = id => { const m = /^(land-tax|deed-tax)(?:#(\d+))?$/.exec(id); return { kind: m[1], i: m[2] === undefined ? -1 : Number(m[2]) }; };
     function choose(p) { chosen.value = p || null; confirmed.value = ''; }
-    watch(work, () => {choose(null); chooseLand(null);}, { flush: 'sync' });
+    watch(work, () => {choose(null); chooseLand(null); landAll.value = ''; deedAll.value = '';}, { flush: 'sync' });
     function matches(common, unit) {
       return !!clean(unit.section) && !!clean(unit.number) && clean(common.commonOf) === clean(unit.number)
         && ['city','district','section','subSection'].every(k => clean(common[k]) === clean(unit[k]));
@@ -215,35 +221,43 @@
     const commonParts = computed(() => (work.value?.v50Props || []).filter(p => p.kind === '建物' && p.common));
     const ambiguous = computed(() => commonParts.value.some(p => buildings.value.filter(b => matches(p,b)).length !== 1));
     const matched = computed(() => !selected.value ? [] : commonParts.value.filter(p => matches(p, selected.value)));
+    const deedAllSignature = computed(() => JSON.stringify([buildings.value.map(p => [label(p), p.transferShare]), commonParts.value.map(p => [label(p), p.transferShare, p.commonOf]), work.value?.sellers, work.value?.buyers]));
+    const deedAllReviewed = computed(() => !!deedAll.value && deedAll.value === deedAllSignature.value);
+    function markDeedAll(yes) { deedAll.value = yes ? deedAllSignature.value : ''; }
     const signature = computed(() => JSON.stringify([selected.value && label(selected.value), selected.value?.transferShare, buildings.value.map(label), matched.value.map(p=>[label(p),p.transferShare]), work.value?.buyers, work.value?.sellers]));
     function mark(value) { confirmed.value = value ? signature.value : ''; }
     const reviewed = computed(() => !!confirmed.value && confirmed.value === signature.value);
     function record(id) {
-      const w = work.value;
-      if (id === 'land-tax') {
-        const draft = w.v50Reg.taxDraft, local = parcel.value?.landDraft || {};
+      const w = work.value, { kind, i } = split(id);
+      if (kind === 'land-tax') {
+        const target = i >= 0 ? parcels.value[i] : parcel.value;
+        const draft = w.v50Reg.taxDraft, local = target?.landDraft || {};
         const legacy = parcels.value.length === 1 ? draft.land : {};
         const branch = local.branch ?? legacy.branch ?? '', reason = local.reason ?? legacy.reason ?? '';
-        return { ...w, v50Props: parcel.value ? [parcel.value] : [], v50Reg: { ...w.v50Reg, taxDraft: {...draft, land: {...draft.land, branch, reason}} } };
+        return { ...w, v50Props: target ? [target] : [], v50Reg: { ...w.v50Reg, taxDraft: {...draft, land: {...draft.land, branch, reason}} } };
       }
-      const p = selected.value;
-      return { ...w, v50Props: p ? [p, ...matched.value] : [], v50Reg: { ...w.v50Reg, taxDraft: { ...w.v50Reg.taxDraft, deed: p?.deedDraft || {} } } };
+      const p = i >= 0 ? buildings.value[i] : selected.value, parts = i >= 0 ? commonParts.value.filter(x => p && matches(x, p)) : matched.value;
+      return { ...w, v50Props: p ? [p, ...parts] : [], v50Reg: { ...w.v50Reg, taxDraft: { ...w.v50Reg.taxDraft, deed: p?.deedDraft || {} } } };
     }
     function review(id) {
       if (!window.HGTaxPdf) return { warnings: [], blocking: ['稅表套印程式尚未載入，請重新開啟作業台。'] };
-      if (id === 'deed-tax' && ambiguous.value) return { warnings: [], blocking: ['共有部分未能逐一對應主建物，請核對所屬主建號與段小段。'] };
-      if (id === 'land-tax' && parcels.value.length > 1) {
+      const { kind, i } = split(id);
+      if (kind === 'deed-tax' && ambiguous.value) return { warnings: [], blocking: ['共有部分未能逐一對應主建物，請核對所屬主建號與段小段。'] };
+      if (i >= 0) {
+        if (kind === 'land-tax' && !landAllReviewed.value) return { warnings: [], blocking: ['請在「4. 稅務資料」勾選「各筆土地都適用本案當事人與移轉持分」（勾一次，全部地號都能產生）。'] };
+        if (kind === 'deed-tax' && !deedAllReviewed.value) return { warnings: [], blocking: ['請在「4. 稅務資料」勾選「各戶都適用本案當事人與共有部分」（勾一次，全部建號都能產生）。'] };
+      } else if (kind === 'land-tax' && parcels.value.length > 1) {
         if (!parcel.value) return { warnings: [], blocking: ['請先選擇本次申報的地號。'] };
         if (!landReviewed.value) return { warnings: [], blocking: ['請核對本筆土地的當事人及移轉持分。'] };
       }
-      if (id === 'deed-tax' && buildings.value.length > 1) {
+      if (i < 0 && kind === 'deed-tax' && buildings.value.length > 1) {
         if (!selected.value) return { warnings: [], blocking: ['請先選擇本次申報的主建物。'] };
         if (!reviewed.value) return { warnings: [], blocking: ['請核對本戶適用的當事人及共有部分。各戶權利人不同時須分案辦理。'] };
       }
       const e = engine(id);
       return e ? e.inspect(record(id)) : { warnings: [], blocking: ['稅表程式載入失敗，請重新開啟作業台。'] };
     }
-    return Vue.reactive({ parcels, parcel, chooseLand, markLand, landReviewed, buildings, selected, matched, ambiguous, reviewed, choose, mark, record, review, engine });
+    return Vue.reactive({ parcels, parcel, chooseLand, markLand, landReviewed, buildings, selected, matched, ambiguous, reviewed, choose, mark, record, review, engine, landAllReviewed, markLandAll, deedAllReviewed, markDeedAll });
   }
   const inputs = {
     props: ['work', 'tax', 'files', 'caseId'], emits: ['load-files', 'open-files'],
@@ -264,13 +278,24 @@
       const originals = Vue.computed(() => props.files.caseId === props.caseId ? props.files.rows.filter(f => f.kind === 'tax' && !f.void) : []);
       function put(obj, key, value) { (obj.deedDraft ||= {})[key] = value; }
       function setParcel(key, value) { (props.tax.parcel.landDraft ||= {})[key] = value; }
-      const parties = Vue.computed(()=>taxParties(props.work));
+      const parties = Vue.computed(()=>taxParties(props.work)), fillMsg = Vue.ref('');
+      // D21：只填空白。分局沿用本案已填的那一筆；契約金額以公告現值計，公契另有約定時請改
+      function fillAllLand() {
+        let n = 0, miss = 0; const first = props.tax.parcels.map(p => clean(p.landDraft?.branch)).find(Boolean) || '';
+        props.tax.parcels.forEach(p => {
+          const d = (p.landDraft ||= {}), put = (k, v) => { if (!clean(d[k]) && clean(v)) { d[k] = String(v); n++; } };
+          const area = transferAreaReference(p), unit = window.HGFlow ? window.HGFlow.announced(p) : 0;
+          put('transferArea', area && area.offer); put('declaredMode', '公告土地現值'); put('branch', first);
+          if (unit && area && area.offer) put('contractAmount', Math.round(unit * Number(area.offer))); else if (!clean(d.contractAmount)) miss++;
+        });
+        fillMsg.value = (n ? '已帶入 ' + n + ' 格，請核對後存檔。' : '沒有可帶入的空白。') + (miss ? miss + ' 筆缺公告現值、面積或權利範圍，契約金額未帶（可先從謄本帶入）。' : '');
+      }
       const receipts = type => [props.work.v50Reg.taxDraft[type.key], ...props.work.v50Reg.taxDraft[type.rest]];
       function removeReceipt(type, i) {
         const extra = props.work.v50Reg.taxDraft[type.rest];
         if (i > 0 && (!Object.values(extra[i-1]).some(Boolean) || confirm('要移除這筆稅務文件登錄嗎？附件仍會保存在本案文件分頁。'))) extra.splice(i-1, 1);
       }
-      return { originals, receiptTypes, receipts, removeReceipt, label, put, setParcel, parties, pasted, notice, inspectNotice, addNotice, fieldNames, importMessage };
+      return { fillMsg, fillAllLand, originals, receiptTypes, receipts, removeReceipt, label, put, setParcel, parties, pasted, notice, inspectNotice, addNotice, fieldNames, importMessage };
     },
     template: `
       <div>
@@ -294,8 +319,9 @@
               <label>申報移轉現值方式<select :value="tax.parcel.landDraft?.declaredMode || ''" @change="setParcel('declaredMode',$event.target.value)"><option value="">待確認</option><option>公告土地現值</option><option>每平方公尺</option></select></label>
               <label>申報移轉現值單價（元／㎡）<input inputmode="decimal" :value="tax.parcel.landDraft?.declaredUnitValue" @input="setParcel('declaredUnitValue',$event.target.value)" placeholder="按每平方公尺申報時填寫"></label>
             </div>
-            <label v-if="tax.parcels.length>1"><input type="checkbox" :checked="tax.landReviewed" @change="tax.markLand($event.target.checked)"> 我已核對本筆土地適用本案列示的當事人與移轉持分</label>
           </div>
+          <div v-if="tax.parcels.length" class="d9-actions"><button type="button" class="btn sm" @click="fillAllLand" data-testid="d21-fill-land">{{tax.parcels.length>1 ? '全部地號一次帶入' : '一次帶入'}}：移轉面積、公告現值申報、契約金額（公告現值×移轉面積）</button><small role="status">{{fillMsg}}</small></div>
+          <label v-if="tax.parcels.length>1"><input type="checkbox" :checked="tax.landAllReviewed" @change="tax.markLandAll($event.target.checked)" data-testid="d21-land-all"> 各筆土地都適用本案當事人與移轉持分（勾一次，{{tax.parcels.length}} 筆申報書都能產生；各筆權利人不同時須分案）</label>
           <div v-if="tax.parcel" class="grid">
             <label>受理分局（名稱）<input :value="tax.parcel.landDraft?.branch ?? (tax.parcels.length===1 ? work.v50Reg.taxDraft.land.branch : '')" @input="setParcel('branch',$event.target.value.trim())" placeholder="依本筆土地所在地核對"></label>
             <label>本次移轉原因<select :value="tax.parcel.landDraft?.reason ?? (tax.parcels.length===1 ? work.v50Reg.taxDraft.land.reason : '') ?? ''" @change="setParcel('reason',$event.target.value)"><option value="">依已填買賣原因，其他待確認</option><option>買賣</option><option>贈與</option><option>配偶贈與</option></select></label>
@@ -317,8 +343,9 @@
               <label>申報日期<roc-date :model-value="tax.selected.deedDraft?.filingDate" @update:model-value="put(tax.selected,'filingDate',$event)"></roc-date></label>
               <label>申報契別<select :value="tax.selected.deedDraft?.caseType || ''" @change="put(tax.selected,'caseType',$event.target.value)"><option value="">待承辦核對</option><option>買賣</option><option>二親等間買賣</option><option>贈與</option><option>配偶贈與</option></select></label>
             </div>
-            <template v-if="tax.buildings.length>1"><p>本戶共有部分：{{tax.matched.map(label).join('、') || '無已配對明細'}}</p><label><input type="checkbox" :checked="tax.reviewed" @change="tax.mark($event.target.checked)"> 我已核對本戶適用本案列示的買賣雙方與共有部分</label></template>
+            <template v-if="tax.buildings.length>1"><p>本戶共有部分：{{tax.matched.map(label).join('、') || '無已配對明細'}}</p></template>
           </template>
+          <label v-if="tax.buildings.length>1"><input type="checkbox" :checked="tax.deedAllReviewed" @change="tax.markDeedAll($event.target.checked)" data-testid="d21-deed-all"> 各戶都適用本案當事人與共有部分（勾一次，{{tax.buildings.length}} 份契稅申報書都能產生；各戶權利人不同時須分案）</label>
           <a href="https://www.tntb.gov.tw/download_list2.php?lmenuid=7&amp;qcategory=8&amp;qtype=1&amp;smenuid=22&amp;tmenuid=58" target="_blank" rel="noopener noreferrer">臺南財稅局契稅書表及附聯</a>
         </fieldset>
         <details class="d9-work" @toggle="$event.target.open && !files.loading && $emit('load-files')"><summary>已收到的稅單／證明</summary>

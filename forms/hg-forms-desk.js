@@ -55,10 +55,16 @@
   function splitAddress(value) {
     let s = String(value || '').trim().replace(/^\d{3,6}\s*/, '');
     const out = Array(10).fill('');
-    const patterns = [/^(.{2,3}[縣市])/, /^(.{1,6}[鄉鎮市區])/, /^(.{1,6}[村里])/, /^(\d+鄰)/, /^(.{1,20}[路街道])/, /^(.{1,5}段)/, /^(.{1,12}巷)/, /^(.{1,12}弄)/, /^(.{1,15}號(?:之\d+)?)/, /^(.{1,15}(?:樓|層)(?:之\d+)?)$/];
+    const patterns = [/^(.{2,3}?[縣市])/, /^(.{1,4}?(?:[市鎮鄉]區|[鄉鎮市區]))/, /^(.{1,6}[村里])(?![路街道段巷])/, /^(\d+鄰)/, /^([^\d]{1,20}?(?:大道|路|街)(?![路街])|[^\d]{1,20}[路街道])/, /^([^\d巷弄號]{1,5}段|\d{1,2}段)/, /^(.{1,12}?巷)/, /^(.{1,12}?弄)/, /^(.{1,15}?號(?:之\d+)?)/, /^(.{1,15}(?:樓|層)(?:之?[\d一二三四五六七八九十]+)?室?)$/];
     patterns.forEach((r, i) => { const m = s.match(r); if (m) { out[i] = m[1]; s = s.slice(m[1].length); } });
     return { parts: out, remainder: s };
   }
+  // 電話欄常寫兩支以上：表上只放第一支，完整內容列在覆核單
+  function firstPhone(value) {
+    const s = String(value || '').normalize('NFKC').trim(), m = s.match(/0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4}(?:\s*(?:#|轉|分機)\s*\d+)?/);
+    return m ? m[0].trim() : s;
+  }
+  const LABEL = { number: '地建號', district: '鄉鎮市區', street: '街路', lane: '段巷弄', addressno: '門牌號樓', no: '門牌號樓', section: '段', subsection: '小段', base: '基地地號', mainArea: '面積', attachedPurpose: '附屬建物用途', attachedArea: '附屬建物面積', share: '權利範圍', name: '姓名', role: '身分', birth: '出生日期', id: '統一編號', phone: '電話' };
   function wrap(text, font, size, width) {
     const lines = [];
     for (const part of String(text).split('\n')) { let line = ''; for (const ch of [...part]) { if (line && font.widthOfTextAtSize(line + ch, size) > width) { lines.push(line); line = ch; } else line += ch; } lines.push(line); }
@@ -69,13 +75,15 @@
     const form = pdf.getForm(); let seq = 0;
     const f = (page, name, box, value = '', opts = {}) => {
       const scale = page.getWidth() / 1300, [x, y, w, h] = box.map(v => v * scale);
-      const str = String(value ?? ''), padding = opts.padding ?? 2, lineSpacing = opts.lineSpacing ?? 1.2;
-      const width = w - padding * 2, height = h - padding * 2, effectiveWidth = width - 2;
+      let str = String(value ?? ''), padding = opts.padding ?? 2, lineSpacing = opts.lineSpacing ?? 1.2;
+      let width = w - padding * 2, height = h - padding * 2, effectiveWidth = width - 2;
       const singleLine = !str.includes('\n') && /^[A-Za-z0-9 .:/-]*$/.test(str);
       let size = opts.size || 10;
       const tooBig = s => wrap(str, font, s, effectiveWidth).length * s * lineSpacing > height || (singleLine && font.widthOfTextAtSize(str, s) > effectiveWidth);
       while (size > 6.5 && tooBig(size)) size -= .5;
-      if (tooBig(size)) throw new FormError(`「${opts.label || name}」文字超過表格空間，請改用續頁或人工補正；系統不會截斷或刪短原始資料。`);
+      // D21：真實案件常有長門牌、兩支電話。先縮邊距與行距，再縮到 5 點；仍放不下就留空並列入覆核單，不截斷、也不讓整張表產不出來。
+      if (tooBig(size)) { padding = Math.min(padding, .5); lineSpacing = Math.min(lineSpacing, 1.04); width = w - padding * 2; height = h - padding * 2; effectiveWidth = width - 1; while (size > 5 && tooBig(size)) size -= .25; }
+      if (tooBig(size)) { warnings.add(`放不下原表格子，已留空請手寫或另附：${opts.label || LABEL[(name.match(/_([A-Za-z]+)$/) || [])[1]] || name}＝${str}`); str = ''; size = opts.size || 10; }
       const field = form.createTextField(`${name}_${++seq}`); field.enableMultiline(); field.disableSpellChecking(); field.disableScrolling();
       field.setAlignment(opts.align ?? 1); field.setText(str);
       field.addToPage(page, { x: x + padding, y: page.getHeight() - y - h + padding, width, height, borderWidth: 0, font, textColor: rgb(.04, .08, .12) });
@@ -216,11 +224,12 @@
         const x = 760 + i * 91.1, w = 91.1, addr = splitAddress(b.address), n = batch * 5 + i;
         const detail = buildingDetails(b);
         detail.notes.forEach(note => warnings.add(note));
+        if (addr.remainder) warnings.add(`${b.number || ''} 建號門牌無法完整拆欄，請核對補填：${b.address}`);
         f(p, `building${n}_number`, [x, 215, w, 28], b.number);
         f(p, `building${n}_district`, [x, 244, w, 28], b.district);
         f(p, `building${n}_street`, [x, 273, w, 28], addr.parts[4]);
         f(p, `building${n}_lane`, [x, 302, w, 28], [addr.parts[5], addr.parts[6], addr.parts[7]].join(''));
-        f(p, `building${n}_addressno`, [x, 331, w, 28], [addr.parts[8], addr.parts[9]].join(''));
+        f(p, `building${n}_addressno`, [x, 331, w, 28], [addr.parts[8], addr.parts[9], addr.remainder].join(''));
         f(p, `building${n}_section`, [x, 360, w, 28], detail.section);
         f(p, `building${n}_subsection`, [x, 389, w, 27], detail.subSection);
         f(p, `building${n}_base`, [x, 417, w, 28], detail.base);
@@ -268,11 +277,12 @@
         const x = 814 + i * 104.25, w = 104.25, addr = splitAddress(b.address), n = batch * 4 + i;
         const detail = buildingDetails(b);
         detail.notes.forEach(note => warnings.add(note));
+        if (addr.remainder) warnings.add(`${b.number || ''} 建號門牌無法完整拆欄，請核對補填：${b.address}`);
         f(p, `gbuilding${n}_number`, [x, 235, w, 27], b.number);
         f(p, `gbuilding${n}_district`, [x, 264, w, 26], b.district);
         f(p, `gbuilding${n}_street`, [x, 292, w, 27], addr.parts[4]);
         f(p, `gbuilding${n}_lane`, [x, 321, w, 27], [addr.parts[5], addr.parts[6], addr.parts[7]].join(''));
-        f(p, `gbuilding${n}_addressno`, [x, 350, w, 27], [addr.parts[8], addr.parts[9]].join(''));
+        f(p, `gbuilding${n}_addressno`, [x, 350, w, 27], [addr.parts[8], addr.parts[9], addr.remainder].join(''));
         f(p, `gbuilding${n}_section`, [x, 379, w, 27], detail.section);
         f(p, `gbuilding${n}_subsection`, [x, 408, w, 27], detail.subSection);
         f(p, `gbuilding${n}_base`, [x, 437, w, 27], detail.base);
@@ -330,7 +340,7 @@
         for (const [key, y, h, val] of [['district', 189, 55, land.district], ['section', 247, 54, land.section], ['subSection', 303, 56, land.subSection], ['number', 361, 106, land.number], ['area', 470, 69, land.area], ['share', 541, 85, land.transferShare], ['limited', 628, 111, m.limited], ['foreclose', 742, 107, m.foreclose]]) f(p, `mortLand${n}_${key}`, [x, y, w, h], val || '', { size: 9, label: '土地標示' });
       });
       (buildings[batch] || []).forEach((b, i) => { const x = 870 + i * 84.8, w = i === 3 ? 70 : 83.8, addr = splitAddress(b.address), n = batch * 4 + i, detail = buildingDetails(b);
-        for (const [key, y, h, val] of [['number', 189, 27, b.number], ['district', 217, 27, b.district], ['street', 247, 26, addr.parts[4]], ['lane', 275, 27, addr.parts.slice(5, 8).join('')], ['addressno', 304, 27, addr.parts.slice(8).join('')], ['section', 333, 27, detail.section || b.section], ['subsection', 362, 27, detail.subSection || b.subSection], ['base', 390, 27, detail.base], ['area', 420, 47, b.area], ['attachedPurpose', 470, 40, detail.purpose], ['attachedArea', 512, 56, b.attachedArea], ['share', 570, 56, b.transferShare], ['limited', 628, 111, m.limited], ['foreclose', 742, 107, m.foreclose]]) f(p, `mortBuilding${n}_${key}`, [x, y, w, h], val || '', { size: 9, label: '建物標示' });
+        for (const [key, y, h, val] of [['number', 189, 27, b.number], ['district', 217, 27, b.district], ['street', 247, 26, addr.parts[4]], ['lane', 275, 27, addr.parts.slice(5, 8).join('')], ['addressno', 304, 27, addr.parts.slice(8).join('') + addr.remainder], ['section', 333, 27, detail.section || b.section], ['subsection', 362, 27, detail.subSection || b.subSection], ['base', 390, 27, detail.base], ['area', 420, 47, b.area], ['attachedPurpose', 470, 40, detail.purpose], ['attachedArea', 512, 56, b.attachedArea], ['share', 570, 56, b.transferShare], ['limited', 628, 111, m.limited], ['foreclose', 742, 107, m.foreclose]]) f(p, `mortBuilding${n}_${key}`, [x, y, w, h], val || '', { size: 9, label: '建物標示' });
         if (!detail.base) warnings.add((b.number || '') + ' 建號的基地坐落未能由謄本確認，請核對補填。');
       });
     }
@@ -368,7 +378,7 @@
       const [p] = await pagesFrom(pdf, source, [1]);
       list.forEach((b, i) => { const x = 529 + i * 157.6, w = 155, n = batch * 4 + i, addr = splitAddress(b.address), detail = buildingDetails(b);
         detail.notes.forEach(t => warnings.add(t));
-        for (const [key, y, h, val] of [['number', 141, 27, b.number], ['district', 170, 27, b.district], ['street', 200, 27, addr.parts[4]], ['lane', 229, 27, addr.parts.slice(5, 8).join('')], ['no', 259, 27, addr.parts.slice(8).join('')], ['section', 289, 26, detail.section], ['sub', 318, 27, detail.subSection], ['base', 347, 27, detail.base], ['floor0', 377, 26, detail.floors[0]], ['floor1', 406, 27, detail.floors[1]], ['floor2', 436, 26, detail.floors[2]], ['floor3', 465, 27, detail.floors[3]], ['floor4', 494, 27, detail.floors[4]], ['total', 524, 49, b.area], ['purpose', 575, 27, detail.purpose], ['attached', 605, 55, b.attachedArea], ['share', 662, 46, b.transferShare], ['note', 711, 54, [b.common ? '共有部分' : '', note].filter(Boolean).join(' ')]]) f(p, `list_b${n}_${key}`, [x, y, w, h], val || '', { size: 9, label: '清冊建物' });
+        for (const [key, y, h, val] of [['number', 141, 27, b.number], ['district', 170, 27, b.district], ['street', 200, 27, addr.parts[4]], ['lane', 229, 27, addr.parts.slice(5, 8).join('')], ['no', 259, 27, addr.parts.slice(8).join('') + addr.remainder], ['section', 289, 26, detail.section], ['sub', 318, 27, detail.subSection], ['base', 347, 27, detail.base], ['floor0', 377, 26, detail.floors[0]], ['floor1', 406, 27, detail.floors[1]], ['floor2', 436, 26, detail.floors[2]], ['floor3', 465, 27, detail.floors[3]], ['floor4', 494, 27, detail.floors[4]], ['total', 524, 49, b.area], ['purpose', 575, 27, detail.purpose], ['attached', 605, 55, b.attachedArea], ['share', 662, 46, b.transferShare], ['note', 711, 54, [b.common ? '共有部分' : '', note].filter(Boolean).join(' ')]]) f(p, `list_b${n}_${key}`, [x, y, w, h], val || '', { size: 9, label: '清冊建物' });
       });
     }
   }
@@ -406,9 +416,9 @@
     attach.forEach((item, i) => { const col = Math.floor(i / 3), x = [190, 532, 879][col], y = 546 + (i % 3) * 24; f(p, `attachment${i}`, [x, y, [216, 214, 216][col], 23], item.name, { align: 0, size: 9, label: '附繳證件' }); if (item.copies) f(p, `attachment_copies${i}`, [[407, 748, 1096][col], y, 25, 23], item.copies, { size: 9, padding: 0, label: '附繳證件份數' }); });
     if (r.agentName) f(p, 'agent_delegation', [465, 620, 78, 28], r.agentName, { size: 9 });
     const rightP = c.applicants ? c.applicants.find(x => x.role === '權利人') : buyers(c)[0], dutyP = c.applicants ? c.applicants.find(x => /義務人/.test(x.role)) : sellers(c)[0];
-    f(p, 'buyer_phone', [1054, 621, 146, 30], rightP?.phone || '', { size: 9 });
-    f(p, 'seller_phone', [1054, 654, 146, 30], dutyP?.phone || '', { size: 9 });
-    f(p, 'agent_phone', [1054, 688, 146, 30], r.agentPhone || '', { size: 9 });
+    f(p, 'buyer_phone', [1054, 621, 146, 30], firstPhone(rightP?.phone), { size: 9, label: '權利人電話' });
+    f(p, 'seller_phone', [1054, 654, 146, 30], firstPhone(dutyP?.phone), { size: 9, label: '義務人電話' });
+    f(p, 'agent_phone', [1054, 688, 146, 30], firstPhone(r.agentPhone), { size: 9, label: '代理人電話' });
     f(p, 'notes', [167, 722, 692, 143], [r.applicationNotes, r.dual?.note].filter(Boolean).join('\n'), { align: 0, size: 10, label: '備註' });
     const agentRow = !r.dual && r.agentPerson && r.agentPerson.name && (r.agentPerson.identityNo || r.agentPerson.address) ? [{ ...r.agentPerson, role: '代理人' }] : [];
     const parties = [...(c.applicants || (c.type === '買賣' ? [...buyers(c), ...sellers(c)] : c.parties)), ...(r.dual?.people || []), ...agentRow];
@@ -462,7 +472,7 @@
     return { bytes, filename: safeFilename(`${c.caseNumber || '未編號'}-${c.title || '案件'}-${t.name}${c.fileTag ? '（' + c.fileTag + '）' : ''}-草稿.pdf`), warnings: [...warnings] };
   }
 
-  const api = { TEMPLATES, FormError, preflight, generate, splitAddress, splitCopies, EVENT_ROWS };
+  const api = { TEMPLATES, FormError, preflight, generate, splitAddress, splitCopies, firstPhone, EVENT_ROWS };
   root.HGForms = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

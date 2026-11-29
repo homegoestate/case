@@ -123,7 +123,7 @@
       [[344,y,46,25],[344,y+26,21,24],[367,y+26,23,24]].forEach((box,i) => field('出生日期', box, birth[i],8));
       field('當事人移轉範圍', [393,y,43,51], p.v50Share, 8, 2);
       field('戶籍地址', [501,y,297,25], p.ledgerHome, 8.5);
-      field('電話', [857,y,106,51], p.phone, 8.5, 2);
+      field('電話', [857,y,106,51], scope.HGTaxPdf.firstPhone(p.phone), 8.5, 2);
     });
     markDraft(page, 215, 18);
     pdf.setTitle('臺南市土地增值稅（土地現值）申報書（草稿）');

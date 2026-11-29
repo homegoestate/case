@@ -260,7 +260,7 @@
     p(`立協議書人 ${heirs.map(h => h.name).join('、') || BLANK} 為被繼承人 ${or(d.name)}（${has(d.death) ? '民國 ' + S(d.death) + ' 死亡' : '死亡日期 ' + BLANK}）之全體繼承人，茲就被繼承人所遺下列遺產，經全體繼承人協議分割如下：`);
     B.push({ t: 'h2', text: '一、遺產分割方式' });
     const rows = [['項次', '遺產標示', '權利範圍', '分割取得人', '取得權利範圍']];
-    const pl = propLines(props), lineOf = (pp) => pp.kind === '土地' ? `${S(pp.district)}${S(pp.section)}段${has(pp.subSection) ? S(pp.subSection) + '小段' : ''}${S(pp.number)}地號` : `${S(pp.district)}${S(pp.section)}段${S(pp.number)}建號${has(pp.address) ? '（' + S(pp.address) + '）' : ''}`;
+    const pl = propLines(props), lineOf = (pp) => pp.kind === '土地' ? `${S(pp.district)}${S(pp.section).replace(/段$/, '')}段${has(pp.subSection) ? S(pp.subSection).replace(/小段$/, '') + '小段' : ''}${S(pp.number)}地號` : `${S(pp.district)}${S(pp.section).replace(/段$/, '')}段${S(pp.number)}建號${has(pp.address) ? '（' + S(pp.address) + '）' : ''}`;
     props.forEach((pp, i) => { const a = alloc.filter(x => +x.prop === i && has(x.heir)); if (!a.length) rows.push([String(i + 1), lineOf(pp), or(pp.transferShare), BLANK, BLANK]); else a.forEach((x, j) => rows.push([j ? '' : String(i + 1), j ? '' : lineOf(pp), j ? '' : or(pp.transferShare), x.heir, or(x.share, '全部')])); });
     if (!props.length) rows.push(['1', BLANK, BLANK, BLANK, BLANK]);
     B.push({ t: 'table', rows, widths: [700, 3800, 1300, 1900, 1938] });
