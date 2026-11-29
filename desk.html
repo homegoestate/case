@@ -290,8 +290,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-online-alerts.js?v=d10"></script>
 <script src="forms/hg-online-desk.js?v=d10"></script>
 <script src="forms/hg-desk-docs.js?v=d16"></script>
-<script src="forms/hg-flow.js?v=d19"></script>
-<script src="forms/hg-flow-ui.js?v=d19"></script>
+<script src="forms/hg-flow.js?v=d20"></script>
+<script src="forms/hg-sections.js?v=d20"></script>
+<script src="forms/hg-infer.js?v=d20b"></script>
+<script src="forms/hg-flow-ui.js?v=d20"></script>
 <style>
 /* D19：辦案流程（收件檢核、連件、規費交屋、範本、今日工作台、民國日期） */
 .flow-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}@media(max-width:1180px){.flow-cols{grid-template-columns:minmax(0,1fr)}}
@@ -314,6 +316,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .flow-hint{font-size:12.5px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:4px 8px;margin:4px 0}
 .flow-today{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px}
 .flow-row{display:block;width:100%;text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:6px 9px;margin:4px 0;font-size:13px}.flow-row:hover{background:#f1f6fb}
+.flow-rowwrap{display:flex;gap:6px;align-items:center}.flow-rowwrap .flow-row{flex:1;min-width:0}.flow-row span.okc{color:var(--ok)}
+.flow-infer{background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13.5px}.flow-infer ul{margin:6px 0;padding-left:18px}.flow-infer li{margin:2px 0;overflow-wrap:anywhere}
+.flow-notes{margin-top:8px;font-size:13px}.flow-notes summary{cursor:pointer}.flow-notes pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#f8fafc;border-radius:6px;padding:8px 10px;margin:6px 0 0}
+.d16-whatsnew summary{cursor:pointer}
 .flow-row b{display:block;color:var(--navy)}.flow-row span{display:block;color:#9a3412;font-size:12.5px}.flow-row small{color:var(--muted)}
 .flow-fields{border:1px dashed var(--line-2);border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:5px}.flow-fields>div{flex-basis:100%;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .flow-draft{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
@@ -421,16 +427,18 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
-    <b>作業台本次更新（11/29）</b>　把顧代書與同業軟體的辦案細節補進來：
-    <ul>
+    <b>作業台更新（11/29）</b>　打開案件按<b>「帶入並存檔」</b>，登記原因、標的、受理機關、文件清單直接從背表帶進來，不用重打。
+    <details><summary>看其他更新</summary><ul>
+      <li><b>今天要處理</b>：改用背表的尾款日排工作；還沒建資料的案件可以在清單直接按「帶入」。</li>
+      <li><b>期限</b>：只用公契立約日推算，不再拿簽約日誤報逾期。</li>
+      <li><b>背表特約</b>：案件上方直接看得到，並標出自用稅率、鑑界、代償等字眼。</li>
+      <li><b>段名與管轄</b>：內建臺南市 37 區地段清單，段名打錯、送錯所會提醒。</li>
       <li><b>今天要處理</b>：一打開就列出快到期、補正中、等客戶補文件、已送件未登錄辦結的案件。</li>
       <li><b>連件</b>：買賣加貸款設定、加塗銷不必另開案件重打；申請書自動填「共 N 件第 M 件」，並可產生<b>抵押權設定契約書、登記清冊</b>（內政部原表）。</li>
       <li><b>收件檢核</b>：依登記原因帶出應備文件、打勾收件、一鍵寫入附繳證件與份數、產生補件通知；送件前自動檢查必改與待確認項目。</li>
       <li><b>補正紀錄</b>：照補正通知記一行，之後同案型、同一所的案件送件前會提醒。</li>
       <li><b>規費・交屋・範本</b>：登記費、書狀費、印花稅試算；交屋稅費按日分算；公司自己的 Word 範本套印。</li>
       <li><b>少打字</b>：日期直接打民國（1151129）；以前辦過的客戶、地建號、銀行、地政士資料一鍵帶入；Ctrl+S 存檔，忘了存也會留草稿。</li>
-    </ul>
-    <details><summary>11/25～11/26 的更新</summary><ul>
       <li><b>11/26 掃描謄本的層次面積表</b>：表格列很密時也讀得出一層、二層…與各層面積（層數、總面積驗算相符才補，補上的列仍請對照原件）。</li>
       <li><b>11/26 謄本辨識改用高精度模型</b>：「登記與稅務表單 → 從謄本帶入」旁可選「高精度／快速」。掃描檔、照片的錯字約少一半，掃描謄本的區段標題也不再被清空；第一次使用多下載約 21 MB。</li>
       <li><b>案件上方</b>：辦理進度（簽約→用印→完稅→送件→補正→辦結）、法定期限提醒、<b>快速登錄</b>（登記原因、記送件、收件字號）</li>
@@ -569,7 +577,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         <p v-if="rosterView.length > 500" class="note">畫面只列前 500 位，請用搜尋縮小範圍；匯出會包含全部 {{ rosterView.length }} 位。</p>
         <p class="note">資料來自各案件的權利人／義務人與仲介欄（與背表共用），這裡只能看；要改電話、Email、即時通或同意狀態，請點案件，在「登記表單」修改後存檔。行銷或資訊分享只寄給「同意」的客戶；客戶表示不想再收到時，請改成「不同意」（個人資料保護法第 20 條）。匯出的檔案含客戶個資，用完請刪除。Google 聯絡人自動同步是下一步。</p>
       </div>
-      <flow-today v-else-if="view === 'today' || !sel" :rows="cases" :get-form="rowForm" :track="rowTrack" :is-mine="isMine" :name="myName" :loading="loading" @open="openFromToday"></flow-today>
+      <flow-today v-else-if="view === 'today' || !sel" :rows="cases" :get-form="rowForm" :track="rowTrack" :is-mine="isMine" :name="myName" :loading="loading" :busy="todayBusy" :msg="todayMsg" :agents="scrivenerOptions" :agent="agentPref" @agent="setAgentPref" @fill="fillFromToday" @open="openFromToday"></flow-today>
       <template v-else>
         <div class="card">
           <div class="head">
@@ -601,6 +609,9 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             <div v-for="d in caseTrack.deadlines" :key="d.name" :class="d.cls" :title="d.law"><b>{{ d.name }}</b><span class="muted">{{ d.dueLabel }}</span><div class="r">{{ d.text }}</div></div>
           </div>
           <p class="note" style="margin:6px 0 0">進度與期限依背表的簽約、用印、完稅日期及紀錄簿「送件明細」推算（期限採計入起算日的保守算法，滑鼠停在卡片上可看法條）。正式期限以機關認定為準。</p>
+          <details v-if="w.notes" class="flow-notes" data-testid="flow-notes"><summary><b>背表特約</b> <span v-for="t in noteTags" :key="t" class="flow-pill warn" style="margin-left:4px">{{ t }}</span></summary><pre>{{ w.notes }}</pre></details>
+          <flow-infer v-if="inferNow && inferNow.n" :inf="inferNow" :agents="scrivenerOptions" :agent="agentPref" :need-agent="!agentName" :locked="!!sel.blocked || !!draft" :busy="saving" @agent="setAgentPref" @fill="inferFill"></flow-infer>
+          <p v-else-if="inferMsg" class="status" data-testid="flow-infer-msg">{{ inferMsg }}</p>
           <details class="d14-quick" :open="quickOpen" @toggle="quickOpen = $event.target.open" data-testid="d14-quick">
             <summary><b>快速登錄</b><span class="muted">　登記原因、送件、收件字號、補正、辦結</span><span v-if="!caseTypeName" class="d14-need">請先選登記原因</span><span v-else-if="!quickFilings.length" class="d14-need soft">尚未記送件</span></summary>
             <div class="d14-row">
@@ -1291,7 +1302,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
   createApp({
     components: { OnlineDesk: HGOnlineDesk.component, ImportEvidence: HGImportReview.evidenceComponent, 'hg-reg-notes': window.HGRegNotes?.component || { template: '<p class="muted">備註引用未載入，仍可直接編輯申請書備註。</p>' }, DeskTaxInputs: HGDeskTax.inputs,
-      FlowToday: HGFlowUI.Today, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
+      FlowToday: HGFlowUI.Today, FlowInfer: HGFlowUI.Infer, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
     setup() {
       const cases = ref([]), loading = ref(false), loadError = ref(''), loadedAt = ref('');
       const q = ref(''), scope = ref('active');
@@ -1364,7 +1375,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           deadlines.push({ name, law, cls, text, r: done ? null : r, dueLabel: due ? '期限 ' + d12Roc(due) + (note ? '（' + note + '）' : '') : '' });
         };
         if (!finished) {
-          const contract = d12Date(f.v50Reg && f.v50Reg.contractDate) || sign;
+          const contract = d12Date(f.v50Reg && f.v50Reg.contractDate);   // D20：只認公契立約日；私契簽約日常早好幾週，拿來推算會整批誤報逾期
           const cause = d12Date(f.v50Reg && f.v50Reg.causeDate);
           if (/繼承/.test(type)) add('繼承登記、遺產稅', null, D12_LAW.inherit, sent, '死亡日起 6 個月，請核對除戶謄本');
           else {
@@ -1878,7 +1889,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const flowErr = computed(() => flowChecks.value.filter(x => x.level === 'err').length), flowWarn = computed(() => flowChecks.value.filter(x => x.level === 'warn').length);
       const flowOpenDocs = computed(() => w.value ? (w.value.v50Reg.docs || []).filter(HGFlow.docOpen).length : 0);
       const flowSeq = computed(() => w.value ? HGFlow.linkSequence(w.value, caseTypeName.value) : []);
-      const flowDistricts = computed(() => [...flowIndex.value.districts].sort((a, b) => a.localeCompare(b, 'zh-Hant'))), flowSections = computed(() => [...flowIndex.value.sections].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+      const flowDistricts = computed(() => [...new Set([...HGSections.towns, ...flowIndex.value.districts])]), flowSections = computed(() => [...new Set([...((w.value && w.value.v50Props) || []).flatMap(p => HGSections.list(trim(p.district)).map(x => x.section)), ...flowIndex.value.sections])].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
       const flowReuse = computed(() => { const t = caseTypeName.value, no = sel.value && trim(sel.value.row['編號']), pick = m => { const x = m.get(t); return x && x.no && x.no !== no ? x : null; }; return t ? { attach: pick(flowIndex.value.attach), notes: pick(flowIndex.value.notes) } : {}; });
       const reuse = (key, x) => { if (trim(w.value.v50Reg[key]) === x.text) return; if (trim(w.value.v50Reg[key]) && !confirm('目前內容：\n' + w.value.v50Reg[key] + '\n\n改成 ' + x.no + ' 的內容：\n' + x.text + '？')) return; w.value.v50Reg[key] = x.text; };
       const flowJump = async (id, field) => {
@@ -1888,6 +1899,33 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         const anchor = document.getElementById(id) || document.querySelector('[data-testid="' + id + '"]'); if (!anchor) return;
         anchor.scrollIntoView({ block: 'center' }); const el = anchor.matches('input,select,textarea,button') ? anchor : anchor.querySelector('input:not([type=checkbox]):not([type=file]),select,textarea'); if (el) el.focus({ preventScroll: true });
         void field;
+      };
+      // D20 背表已有的資料一鍵帶入（HGInfer 只填空白；按了才寫，仍走同一套存檔檢查）
+      const AGENT_KEY = 'hgDeskAgent', agentPref = ref((() => { try { return localStorage.getItem(AGENT_KEY) || ''; } catch (e) { return ''; } })());
+      const setAgentPref = v => { agentPref.value = v; try { localStorage.setItem(AGENT_KEY, v); } catch (e) {} };
+      const inferNow = computed(() => w.value && sel.value && !sel.value.blocked ? HGInfer.infer(sel.value.row, w.value) : null), inferMsg = ref('');
+      const noteTags = computed(() => w.value ? HGInfer.noteTags(w.value.notes) : []);
+      watch(() => sel.value && sel.value.key, () => { inferMsg.value = ''; });
+      const inferFill = async save => {
+        const x = inferNow.value; if (!x || !x.n || saving.value || sel.value.blocked || draft.value) return;
+        const done = HGInfer.apply(w.value, x, agentPref.value); await Vue.nextTick();
+        if (save) await saveCase();
+        inferMsg.value = !save ? '已帶入：' + done.join('、') + '。確認後請按存檔。' : saveMsg.value.ok ? '已帶入並存檔：' + done.join('、') + '。下一步：從謄本帶入面積、權利範圍與所有權人。' : '';
+      };
+      const todayBusy = ref(null), todayMsg = ref('');
+      const fillFromToday = async row => {
+        if (saving.value || todayBusy.value || !confirmLeave()) return;
+        view.value = 'today'; todayBusy.value = row; todayMsg.value = '';
+        const name = trim(row['編號']) + ' ' + trim(row['案名'] || row['地址']);
+        try {
+          openRow(row);
+          if (sel.value.blocked) { todayMsg.value = name + '：' + sel.value.blocked; return; }
+          if (draft.value) { todayMsg.value = name + '：這台電腦有未存檔的草稿，請點進案件處理。'; return; }
+          const done = HGInfer.apply(w.value, HGInfer.infer(row, w.value), agentPref.value);
+          if (!done.length) { todayMsg.value = name + '：沒有可帶入的資料。'; return; }
+          await saveCase();
+          todayMsg.value = saveMsg.value.ok ? '已帶入並存檔：' + name + '（' + done.join('、') + '）' : name + '：' + saveMsg.value.msg;
+        } finally { todayBusy.value = null; }
       };
       const openFromToday = row => { if (saving.value) return; view.value = 'case'; openCase(row); };
       // 草稿：只存在這台電腦，存檔成功或換案就清掉，最多留 3 天
@@ -2781,7 +2819,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D19';
+      const APP_VER = 'desk-D20';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -2934,7 +2972,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
-        flowIndex, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, flowJump, openFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
+        flowIndex, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
         rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,

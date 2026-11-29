@@ -235,23 +235,42 @@
         <p class="status" role="status" data-testid="flow-tpl-msg">{{ tmsg }}</p></section></div>`
   };
 
+  /* D20：背表已有的資料一鍵帶入 */
+  const Infer = {
+    props: ['inf', 'agents', 'agent', 'needAgent', 'locked', 'busy'], emits: ['fill', 'agent'],
+    setup(p) { return { seats: computed(() => root.HGInfer.seatText(p.inf.props)) }; },
+    template: `<div class="flow-infer" data-testid="flow-infer"><b>背表已經有這些資料，按一下就帶進來，不用打字</b>
+      <ul><li v-if="inf.type">登記原因：<b>{{ inf.type }}</b><span class="muted">（{{ inf.why }}，不對請改選）</span></li><li v-if="inf.office">受理機關：<b>{{ inf.office }}</b><span class="muted">（{{ inf.officeWhy }}）</span></li>
+      <li v-if="inf.props.length">標的 {{ inf.props.length }} 筆：<b>{{ seats }}</b><span class="muted">　面積與權利範圍請用「從謄本帶入」</span></li><li v-if="inf.docs.length">收件文件清單 {{ inf.docs.length }} 項<span v-if="inf.got.length" class="muted">（背表已勾收到：{{ inf.got.join('、') }}）</span></li></ul>
+      <p v-for="x in inf.issues" :key="x" class="flow-sm badc">{{ x }}</p>
+      <div class="flow-bar"><label v-if="needAgent" class="flow-inline">登記代理人 <select :value="agent" :disabled="locked" @change="$emit('agent', $event.target.value)" data-testid="flow-infer-agent"><option value="">先不選</option><option v-for="a in agents" :key="a" :value="a">{{ a }}</option></select></label>
+      <button type="button" class="btn primary" :disabled="locked || busy" @click="$emit('fill', true)" data-testid="flow-infer-save">{{ busy ? '存檔中…' : '帶入並存檔' }}</button><button type="button" class="btn" :disabled="locked || busy" @click="$emit('fill', false)" data-testid="flow-infer-only">只帶入，我先看看</button></div></div>`
+  };
+
   /* 今日工作台（未選案件時） */
   const Today = {
-    props: ['rows', 'getForm', 'track', 'isMine', 'name', 'loading'], emits: ['open'],
+    props: ['rows', 'getForm', 'track', 'isMine', 'name', 'loading', 'busy', 'msg', 'agents', 'agent'], emits: ['open', 'fill', 'agent'],
     setup(p) {
       const mine = ref(false); const d = computed(() => F.dashboard(p.rows, p.getForm, p.track, new Date(new Date().setHours(0, 0, 0, 0)), mine.value ? p.isMine : null));
-      const boxes = computed(() => [['due', '期限 14 天內與已逾期', d.value.due], ['fixing', '補正中', d.value.fixing], ['waiting', '等客戶補文件', d.value.waiting], ['sent', '已送件、還沒登錄辦結', d.value.sent], ['todo', '資料待補（補了期限才會準）', d.value.todo]]);
-      const more = ref({});
-      return { mine, d, boxes, more, title: r => `${S(r['編號'])} ${S(r['案名']) || S(r['地址'])}` };
+      const all = computed(() => [['due', '法定期限 14 天內與已逾期', d.value.due], ['fixing', '補正中', d.value.fixing], ['closing', '尾款日 14 天內', d.value.closing], ['waiting', '等客戶補文件', d.value.waiting], ['sent', '已送件、還沒登錄辦結', d.value.sent], ['todo', '還沒建作業資料：按「帶入」就好', d.value.todo], ['past', '尾款日已過、背表還沒結案', d.value.past]]);
+      const boxes = computed(() => all.value.filter(b => b[2].length)), empty = computed(() => all.value.filter(b => !b[2].length && !['todo', 'past'].includes(b[0])).map(b => b[1].replace(/ 14 天內.*/, '快到')));
+      const more = ref({}), cache = new WeakMap();
+      const inf = r => { const h = cache.get(r); if (h && h.s === r._form_json) return h.x; const x = root.HGInfer ? root.HGInfer.infer(r, p.getForm(r) || {}) : { n: 0 }; cache.set(r, { s: r._form_json, x }); return x; };
+      const can = r => { const x = inf(r); return [x.type, x.office && x.office.replace(/^臺南市|地政事務所$/g, '') + '所', x.props && x.props.length && '標的 ' + x.props.length + ' 筆', x.docs && x.docs.length && '文件清單'].filter(Boolean).join('、'); };
+      return { mine, d, boxes, empty, more, inf, can, title: r => `${S(r['編號'])} ${S(r['案名']) || S(r['地址'])}` };
     },
     template: `<div class="card flow" data-testid="flow-today"><div class="head"><h2 style="margin:0">今天要處理的案件</h2><div class="actions"><label><input type="checkbox" v-model="mine" data-testid="flow-today-mine"> 只看我的（{{ name || '承辦' }}）</label></div></div>
       <p v-if="loading" class="muted">案件載入中…</p>
+      <p v-if="msg" class="status" role="status" data-testid="flow-today-msg">{{ msg }}</p>
+      <p v-if="!loading && empty.length" class="muted">目前沒有：{{ empty.join('、') }}</p>
       <div class="flow-today"><section v-for="b in boxes" :key="b[0]" class="flow-box" :class="'tb-' + b[0]" :data-testid="'flow-today-' + b[0]"><h3>{{ b[1] }} <span class="flow-pill" :class="b[2].length ? (b[0] === 'due' || b[0] === 'fixing' ? 'err' : 'warn') : 'ok'">{{ b[2].length }}</span></h3>
-        <button v-for="(x, i) in b[2].slice(0, more[b[0]] ? 200 : 6)" :key="i" type="button" class="flow-row" @click="$emit('open', x.row)"><b>{{ title(x.row) }}</b><span>{{ x.text }}</span><small>{{ x.row['承辦'] }}</small></button>
-        <p v-if="!b[2].length" class="muted">沒有</p><button v-if="b[2].length > 6" type="button" class="mini" @click="more = { ...more, [b[0]]: !more[b[0]] }">{{ more[b[0]] ? '收合' : '看全部 ' + b[2].length + ' 件' }}</button></section></div>
+        <label v-if="b[0] === 'todo'" class="flow-inline">登記代理人 <select :value="agent" @change="$emit('agent', $event.target.value)" data-testid="flow-today-agent"><option value="">先不選</option><option v-for="a in agents" :key="a" :value="a">{{ a }}</option></select></label>
+        <div v-for="(x, i) in b[2].slice(0, more[b[0]] ? 200 : 6)" :key="i" class="flow-rowwrap"><button type="button" class="flow-row" @click="$emit('open', x.row)"><b>{{ title(x.row) }}</b><span v-if="b[0] === 'todo' && can(x.row)" class="okc">可帶入：{{ can(x.row) }}</span><span v-else>{{ x.text }}</span><small>{{ x.row['承辦'] }}</small></button>
+          <button v-if="b[0] === 'todo' && can(x.row)" type="button" class="btn sm" :disabled="!!busy" @click="$emit('fill', x.row)" :data-testid="'flow-today-fill-' + i">{{ busy === x.row ? '存檔中' : '帶入' }}</button></div>
+        <p v-if="b[0] === 'past'" class="note">已交屋的請到背表按結案；還沒完成的請更新尾款日。</p><button v-if="b[2].length > 6" type="button" class="mini" @click="more = { ...more, [b[0]]: !more[b[0]] }">{{ more[b[0]] ? '收合' : '看全部 ' + b[2].length + ' 件' }}</button></section></div>
       <section class="flow-box" data-testid="flow-stat"><h3>辦案品質</h3><div class="kv"><div><b>本月送件</b>{{ d.stat.monthFiled }} 件</div><div><b>本月辦結</b>{{ d.stat.monthDone }} 件</div><div><b>累計登錄送件</b>{{ d.stat.filed }} 件</div><div><b>有補正紀錄的案件</b>{{ d.stat.fix }} 件</div></div>
         <template v-if="d.fixTop.length"><h4>最常被補正</h4><ol><li v-for="x in d.fixTop" :key="x.text">{{ x.text }}（{{ x.n }} 次）</li></ol></template><p v-else class="note">還沒有補正紀錄。收到補正通知時，到該案「收件檢核 → 補正紀錄」照抄一行，之後同類案件送件前就會提醒。</p></section>
       <p class="muted">從左側選案件也可以直接開始。作業台只會修改您選定的那一件，存檔時會先確認沒有人同時改過。</p></div>`
   };
-  root.HGFlowUI = { RocDate, PersonHint, PropHint, CasePanel, LinkedPanel, MoneyPanel, Today };
+  root.HGFlowUI = { RocDate, PersonHint, PropHint, CasePanel, LinkedPanel, MoneyPanel, Infer, Today };
 })(window);

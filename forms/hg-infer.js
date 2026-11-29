@@ -31,7 +31,7 @@
         const g = body.match(/^(.*?)段(?:(.+?)小段)?$/), name = g ? g[1] : body, sub = g ? S(g[2]) : '', d = town || district;
         const here = d ? SEC.find(name, sub, d) : [], any = here.length ? here : SEC.find(name, sub, '');
         if (here.length) cur = { district: d, section: here[0].section, subSection: here.length === 1 ? here[0].sub : sub };
-        else if (g && d) { cur = { district: d, section: name, subSection: sub }; issues.push(any.length ? `${d}查不到「${name}段」，同名地段在${[...new Set(any.map(x => x.district))].join('、')}，請核對。` : `${d}查不到「${name}段」，請核對段名。`); }
+        else if (g && d) { cur = { district: d, section: name, subSection: sub }; if (SEC.office(d)) issues.push(any.length ? `${d}查不到「${name}段」，同名地段在${[...new Set(any.map(x => x.district))].join('、')}，請核對。` : `${d}查不到「${name}段」，請核對段名。`); }
         else if (any.length && new Set(any.map(x => x.district)).size === 1) cur = { district: any[0].district, section: any[0].section, subSection: any.length === 1 ? any[0].sub : sub };
         else if (g) { cur = { district: '', section: name, subSection: sub }; issues.push(`「${name}段」所在的區還不能確定，請補鄉鎮市區。`); }
         else { cur = null; issues.push(`「${t.head}${t.nums.join('、')}」看不出是哪一段，沒有帶入。`); }

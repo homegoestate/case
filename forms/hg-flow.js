@@ -125,8 +125,11 @@
   const lands = w => arr(w && w.v50Props).filter(p => p && p.kind === '土地');
   const builds = w => arr(w && w.v50Props).filter(p => p && p.kind === '建物' && !p.common);
   const countOf = (n, w) => n === 'L' ? lands(w).length : n === 'B' ? builds(w).length : n === 'LB' ? lands(w).length + builds(w).length : n === 'S' ? Math.max(1, people(w.sellers).length) : n === 'P' ? Math.max(1, people(w.buyers).length) : n;
+  // 親屬間買賣（案名寫明）：二親等以內視同贈與，須有國稅局的同意移轉證明
+  const kinSale = (type, w) => S(type) === '買賣' && /二親等|父子|父女|母子|母女|兄弟|兄妹|姊妹|姐妹|姊弟|姐弟|夫妻|配偶|祖孫|親屬/.test(S(w && w.propertyName));
   function defaultDocs(type, w) {
-    return (DOCS[S(type)] || []).filter(d => !(d.need === 'L' && !lands(w).length) && !(d.need === 'B' && !builds(w).length))
+    const kin = kinSale(type, w) ? [D('kinTax', '非屬贈與財產同意移轉證明書（二親等買賣）', '機關', 1)] : [];
+    return [...(DOCS[S(type)] || []), ...kin].filter(d => !(d.need === 'L' && !lands(w).length) && !(d.need === 'B' && !builds(w).length))
       .map(d => ({ id: d.id, name: d.name, side: sideName(d.side, type), copies: String(countOf(d.n, w) || 1), attach: d.attach !== false, status: d.opt ? '視情形' : '未收', date: '', issued: '', note: '', track: !!d.issued }));
   }
   const docHint = (type, id) => ((DOCS[S(type)] || []).find(d => d.id === id) || {}).hint || '';
@@ -217,6 +220,9 @@
       if (miss.length) add('err', `標的第 ${i + 1} 筆（${seatOf(p) || '未填'}）缺：${miss.join('、')}。`, 'desk-props');
       else if (!share(p.transferShare)) add('warn', `標的第 ${i + 1} 筆權利範圍「${S(p.transferShare)}」無法判讀，建議寫「全部」或「1/2」。`, 'desk-props');
     });
+    const SEC = root.HGSections;
+    if (SEC) { const bad = new Set(); props.forEach(p => { if (has(p.section) && SEC.office(S(p.district)) && (!has(p.city) || /^[臺台]南市$/.test(S(p.city))) && !SEC.find(p.section, p.subSection, S(p.district)).length) bad.add(`${S(p.district)}${S(p.section).replace(/段$/, '')}段${has(p.subSection) ? S(p.subSection).replace(/小段$/, '') + '小段' : ''}`); }); if (bad.size) add('warn', `地段清單查不到「${[...bad].join('、')}」，請核對區、段、小段（國土測繪中心 115/11 清單，新重測地段除外）。`, 'desk-props'); }
+    const tags = S(w.notes); if (t.tax && /自用住?宅?用?地?稅率|自用稅率|自用住宅/.test(tags)) add('info', '背表特約提到自用住宅稅率：土增稅申報書請確認勾選自用，並備戶籍等證明。', 'd9-taxes');
     const dup = props.map(seatOf).filter((x, i, a) => x && a.indexOf(x) !== i); if (dup.length) add('warn', `標的重複：${[...new Set(dup)].join('、')}。`, 'desk-props');
     if (B.length && !L.length && t.ev === 'transfer') add('warn', '只有建物沒有土地；區分所有建物應與基地持分併同移轉（公寓大廈管理條例第4條、民法第799條）。', 'desk-props');
     const buyers = people(w.buyers), sellers = people(w.sellers), gift = isGift(type), inh = isInherit(type);
@@ -249,6 +255,7 @@
     if (S(w.contractDate) && cd && toDate(w.contractDate) && cd < toDate(w.contractDate)) add('warn', `公契立約日期早於簽約日（${roc(w.contractDate)}），請確認。`, 'desk-contract-date');
     if (t.deed && !has(reg.priceTotal)) add('err', gift ? '贈與權利價值未填。' : '公契買賣價款未填。', 'desk-price');
     if (!has(w.ledgerAuthority)) add('err', '受理地政事務所未選。', 'desk-office');
+    else if (root.HGSections && root.HGSections.office(S((L[0] || B[0] || {}).district))) { const d = S((L[0] || B[0]).district), o = root.HGSections.office(d); if (o !== S(w.ledgerAuthority) && o !== S(reg.jurisdiction)) add('warn', `${d}由「${o}」管轄，本案選「${S(w.ledgerAuthority)}」；跨所申請時請填「資料管轄機關」。`, 'desk-office'); }
     else if (ctx.officeOf) { const d = S((L[0] || B[0] || {}).district), o = d && ctx.officeOf(d); if (o && o.office !== S(w.ledgerAuthority) && o.n >= 3) add('warn', `${d} 過去 ${o.n} 件都送「${o.office}」，本案選「${S(w.ledgerAuthority)}」，請確認管轄或跨所。`, 'desk-office'); }
     if (ctx.dualOk === false) add('err', '買賣雙方各自委任的地政士尚未填妥（線上申報 → 承辦與委任）。', ''); else if (!ctx.dual && !has(w.ledgerRegistrationAgent) && !has(w.ledgerAgent)) add('err', '登記代理地政士未選。', 'desk-office');
     const att = S(reg.attachments).split('\n').filter(x => S(x)); if (!att.length && t.ev) add('warn', '申請書「附繳證件」還沒填，可在文件清單按「寫入申請書附繳證件」。', 'desk-attach'); if (att.length > 9) add('err', `附繳證件有 ${att.length} 項，申請書只有 9 格，請合併同類項目。`, 'desk-attach');
@@ -260,6 +267,8 @@
       if (B.length && !got('deed')) add('warn', '尚未登錄契稅的稅單或免稅證明。', 'd9-taxes');
     }
     if (type === '買賣') {
+      if (kinSale(type, w)) { const k = docs.find(d => d.id === 'kinTax'); if (!k || k.status !== '已收') add('warn', '案名寫明是親屬間買賣：二親等以內視同贈與，送件前要有國稅局「非屬贈與財產同意移轉證明書」或贈與稅繳（免）證明（遺產及贈與稅法第5條第6款、第42條）。', 'flow-docs'); }
+      else { const sur = list => new Set(list.filter(p => !isOrg(p)).map(p => S(p.name).slice(0, 1))), a = sur(sellers), b = [...sur(buyers)].filter(x => x && a.has(x)); if (b.length) add('info', `買賣雙方同姓「${b.join('、')}」，請確認是否為二親等以內親屬（視同贈與，遺產及贈與稅法第5條第6款）。`, 'desk-parties'); }
       const h = arr(reg.online && reg.online.history).some(e => e && e.track === 'price' && e.status !== '已撤回'); if (!h) add('warn', '實價登錄還沒有進度紀錄（買賣應隨登記申請一併申報，平均地權條例第47條）。', '');
       if (L.length && !/出租/.test(S(reg.applicationNotes))) add('info', '賣土地時，常見備註「本案土地確無出租，如有不實，出賣人願負法律責任」，請確認是否需要。', 'desk-reg-notes');
     }
@@ -570,7 +579,7 @@
 
   /* ---------- 今日工作台 ---------- */
   function dashboard(rows, get, track, today, mine) {
-    const out = { due: [], fixing: [], waiting: [], sent: [], todo: [], stat: { filed: 0, done: 0, fix: 0, monthFiled: 0, monthDone: 0 }, fixTop: [] }, t0 = today, ym = isoOf(t0).slice(0, 7), fixMap = new Map();
+    const out = { due: [], fixing: [], closing: [], waiting: [], sent: [], todo: [], past: [], stat: { filed: 0, done: 0, fix: 0, monthFiled: 0, monthDone: 0 }, fixTop: [] }, t0 = today, ym = isoOf(t0).slice(0, 7), fixMap = new Map();
     arr(rows).forEach(row => {
       const f = get(row), closed = has(row['結案時間']); if (!f) return;
       const reg = f.v50Reg || {}, fl = arr(f.v44Filings).filter(x => x && has(x.filedDate) && x.status !== '草稿' && x.status !== '已撤回');
@@ -583,14 +592,19 @@
       if (fl.some(x => x.status === '補正中')) out.fixing.push({ row, text: '補正中' });
       const open = arr(reg.docs).filter(docOpen); if (open.length) out.waiting.push({ row, n: open.length, text: open.slice(0, 3).map(d => S(d.name)).join('、') + (open.length > 3 ? `…共 ${open.length} 項` : '') });
       fl.filter(x => x.status === '已送件').forEach(x => { const d = toDate(x.filedDate); if (d) { const n = dayDiff(d, t0); if (n >= 5) out.sent.push({ row, n, text: `${S(x.kind) || '登記'} 送件 ${n} 天，尚未登錄辦結` }); } });
-      const miss = []; if (!S(reg.type) && !tr.type) miss.push('登記原因'); if (!has(f.ledgerAuthority)) miss.push('受理機關'); if (!arr(reg.docs).length && tr.type && !fl.length) miss.push('文件清單'); if (miss.length) out.todo.push({ row, text: '缺 ' + miss.join('、') });
+      // 尾款日：背表幾乎每件都有，不必另外登錄就能排工作
+      const cl = toDate(f.closingDate), cr = cl ? dayDiff(t0, cl) : null, ended = fl.length && fl.every(x => x.status === '已辦結');
+      if (cr !== null && cr >= 0 && cr <= 14) out.closing.push({ row, r: cr, text: `尾款日 ${roc(f.closingDate)}，${cr ? '剩 ' + cr + ' 天' : '今天'}` });
+      else if (cr !== null && cr < 0) out.past.push({ row, r: cr, text: `尾款日 ${roc(f.closingDate)} 已過 ${-cr} 天${ended ? '，已辦結' : ''}` });
+      if (cr !== null && cr < 0) return;
+      const miss = []; if (!S(reg.type) && !tr.type) miss.push('登記原因'); if (!has(f.ledgerAuthority)) miss.push('受理機關'); if (!arr(reg.docs).length && tr.type && !fl.length) miss.push('文件清單'); if (miss.length) out.todo.push({ row, r: cr === null ? 99999 : cr, text: '缺 ' + miss.join('、') });
     });
-    out.due.sort((a, b) => a.r - b.r); out.waiting.sort((a, b) => b.n - a.n); out.sent.sort((a, b) => b.n - a.n);
+    out.due.sort((a, b) => a.r - b.r); out.waiting.sort((a, b) => b.n - a.n); out.sent.sort((a, b) => b.n - a.n); out.closing.sort((a, b) => a.r - b.r); out.past.sort((a, b) => b.r - a.r); out.todo.sort((a, b) => a.r - b.r);
     out.fixTop = [...fixMap].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([text, n]) => ({ text, n }));
     return out;
   }
 
-  const api = { parseDate, toDate, isoOf, roc, rocLong, addDays, addMonths, dayDiff, share, addShare, shareText, shareNum, ping, TYPE, TYPES, typeInfo, isGift, isInherit, DOCS, docHint, prune, defaultDocs, mergeDocs, DOC_STATUS, docOpen, attachLines, attachParse,
+  const api = { parseDate, toDate, isoOf, roc, rocLong, addDays, addMonths, dayDiff, share, addShare, shareText, shareNum, ping, TYPE, TYPES, typeInfo, isGift, isInherit, kinSale, DOCS, docHint, prune, defaultDocs, mergeDocs, DOC_STATUS, docOpen, attachLines, attachParse,
     newLink, bankInfo, mortInfo, linkSequence, linkOrderIssue, partiesFor, bankParties, autoChecks, MANUAL, manualChecks, buildIndex, officeOf, personMatch, propMatch, propKey, normNo, fixHistory, declared, announced, fees, taxYear, handoverInit, handoverCalc, handoverBlocks,
     LETTERS, askText, mergeFields, mergeXml, mergeDocx, unzip, dashboard, people, lands, builds, isOrg, money, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HGFlow = api;
