@@ -223,6 +223,7 @@
     const SEC = root.HGSections;
     if (SEC) { const bad = new Set(); props.forEach(p => { if (has(p.section) && SEC.office(S(p.district)) && (!has(p.city) || /^[臺台]南市$/.test(S(p.city))) && !SEC.find(p.section, p.subSection, S(p.district)).length) bad.add(`${S(p.district)}${S(p.section).replace(/段$/, '')}段${has(p.subSection) ? S(p.subSection).replace(/小段$/, '') + '小段' : ''}`); }); if (bad.size) add('warn', `地段清單查不到「${[...bad].join('、')}」，請核對區、段、小段（國土測繪中心 115/11 清單，新重測地段除外）。`, 'desk-props'); }
     const tags = S(w.notes); if (t.tax && /自用住?宅?用?地?稅率|自用稅率|自用住宅/.test(tags)) add('info', '背表特約提到自用住宅稅率：土增稅申報書請確認勾選自用，並備戶籍等證明。', 'd9-taxes');
+    if (root.HGVillages) [...new Set([...B.map(p => S(p.address)), S(w.address)].filter(a => /^.{2}[縣市]/.test(a)))].forEach(a => { const v = root.HGVillages.check(a); if (v.fixed.length || v.issues.length) add('warn', `門牌「${a.slice(0, 14)}${a.length > 14 ? '…' : ''}」：${[...v.fixed.map(x => `「${x[0]}」是不是「${x[1]}」`), ...v.issues].join('；')}。`, 'desk-props'); });
     const dup = props.map(seatOf).filter((x, i, a) => x && a.indexOf(x) !== i); if (dup.length) add('warn', `標的重複：${[...new Set(dup)].join('、')}。`, 'desk-props');
     if (B.length && !L.length && t.ev === 'transfer') add('warn', '只有建物沒有土地；區分所有建物應與基地持分併同移轉（公寓大廈管理條例第4條、民法第799條）。', 'desk-props');
     const buyers = people(w.buyers), sellers = people(w.sellers), gift = isGift(type), inh = isInherit(type);

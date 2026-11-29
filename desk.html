@@ -290,7 +290,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-online-alerts.js?v=d10"></script>
 <script src="forms/hg-online-desk.js?v=d10"></script>
 <script src="forms/hg-desk-docs.js?v=d21"></script>
-<script src="forms/hg-flow.js?v=d24"></script>
+<script src="forms/hg-flow.js?v=d25"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
 <script src="forms/hg-infer.js?v=d21"></script>
 <script src="forms/hg-flow-ui.js?v=d23"></script>
@@ -894,7 +894,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             </div>
           </div>
           <div class="status" role="status" data-testid="desk-gen-status">{{ genMsg }}</div>
-          <p class="note">表單採用畫面目前的資料。按上方「存檔」可保留本次修改，已開啟的背表請重新整理。PDF 經手改後，請另存檔案。登記申請書及公契的最後一頁為內部覆核單，送件前請移除。</p>
+          <p class="note">表單採用畫面目前的資料。按上方「存檔」可保留本次修改，已開啟的背表請重新整理。列印請選「實際大小／100%」，不要選「縮放至頁面」，位置才會對。PDF 經手改後，請另存檔案。登記申請書及公契的最後一頁為內部覆核單，送件前請移除。</p>
           <dialog ref="pdfDialog" class="d9-form-preview" @close="releasePreview">
             <div class="d9-actions"><b>{{ pdfPreview.name }}</b><span><a :href="pdfPreview.url" :download="pdfPreview.name">下載這份 PDF</a>　<button type="button" class="btn" @click="pdfDialog.close()">關閉</button></span></div>
             <iframe v-if="pdfPreview.url" :src="pdfPreview.url" title="文件 PDF 預覽"></iframe>
@@ -2853,7 +2853,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D24';
+      const APP_VER = 'desk-D25';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
