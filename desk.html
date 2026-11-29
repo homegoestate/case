@@ -290,10 +290,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-online-alerts.js?v=d10"></script>
 <script src="forms/hg-online-desk.js?v=d10"></script>
 <script src="forms/hg-desk-docs.js?v=d21"></script>
-<script src="forms/hg-flow.js?v=d21"></script>
+<script src="forms/hg-flow.js?v=d23"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
 <script src="forms/hg-infer.js?v=d21"></script>
-<script src="forms/hg-flow-ui.js?v=d21"></script>
+<script src="forms/hg-flow-ui.js?v=d23"></script>
 <style>
 /* D19：辦案流程（收件檢核、連件、規費交屋、範本、今日工作台、民國日期） */
 .flow-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}@media(max-width:1180px){.flow-cols{grid-template-columns:minmax(0,1fr)}}
@@ -427,7 +427,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
-    <b>作業台更新（11/29）</b>　打開案件按<b>「帶入並存檔」</b>，登記原因、標的、受理機關、文件清單直接從背表帶進來，不用重打。
+    <b>作業台更新（11/29）</b>　在辦案件的登記原因、標的、受理機關、文件清單<b>已經從背表帶好了</b>，請直接用；之後的新案件，打開按<b>「帶入並存檔」</b>就好。
     <details><summary>看其他更新</summary><ul>
       <li><b>今天要處理</b>：改用背表的尾款日排工作；還沒建資料的案件可以在清單直接按「帶入」。</li>
       <li><b>期限</b>：只用公契立約日推算，不再拿簽約日誤報逾期。</li>
@@ -1945,7 +1945,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           todayMsg.value = saveMsg.value.ok ? '已帶入並存檔：' + name + '（' + done.join('、') + '）' : name + '：' + saveMsg.value.msg;
         } finally { todayBusy.value = null; }
       };
-      const openFromToday = row => { if (saving.value) return; view.value = 'case'; openCase(row); };
+      const openFromToday = (row, box) => { if (saving.value) return; view.value = 'case'; openCase(row); if (['closing', 'waiting', 'fixing'].includes(box) && sel.value && sel.value.row === row) tab.value = 'flow'; };
       // 草稿：只存在這台電腦，存檔成功或換案就清掉，最多留 3 天
       const DRAFT_KEY = 'hgDeskDraft:', draft = ref(null);
       const fnv = s => { let n = 2166136261; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 16777619); return s.length + '-' + (n >>> 0).toString(16); };
@@ -2837,7 +2837,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D22';
+      const APP_VER = 'desk-D23';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}

@@ -590,16 +590,19 @@
       const tr = track(row), soon = tr.deadlines.filter(d => d.r !== null && d.r <= 14 && d.cls !== 'done').sort((a, b) => a.r - b.r)[0];
       if (soon) out.due.push({ row, r: soon.r, text: soon.name + ' ' + soon.text });
       if (fl.some(x => x.status === '補正中')) out.fixing.push({ row, text: '補正中' });
-      const open = arr(reg.docs).filter(docOpen); if (open.length) out.waiting.push({ row, n: open.length, text: open.slice(0, 3).map(d => S(d.name)).join('、') + (open.length > 3 ? `…共 ${open.length} 項` : '') });
       fl.filter(x => x.status === '已送件').forEach(x => { const d = toDate(x.filedDate); if (d) { const n = dayDiff(d, t0); if (n >= 5) out.sent.push({ row, n, text: `${S(x.kind) || '登記'} 送件 ${n} 天，尚未登錄辦結` }); } });
       // 尾款日：背表幾乎每件都有，不必另外登錄就能排工作
       const cl = toDate(f.closingDate), cr = cl ? dayDiff(t0, cl) : null, ended = fl.length && fl.every(x => x.status === '已辦結');
-      if (cr !== null && cr >= 0 && cr <= 14) out.closing.push({ row, r: cr, text: `尾款日 ${roc(f.closingDate)}，${cr ? '剩 ' + cr + ' 天' : '今天'}` });
+      // 客戶要給的文件（自備、機關、銀行的不算）；只列該催的：尾款 45 天內，或已經開始收件
+      const docs = arr(reg.docs), open = docs.filter(d => docOpen(d) && !['自備', '機關', '銀行'].includes(S(d.side))), started = docs.some(d => d.status === '已收');
+      const left = open.length ? open.slice(0, 2).map(d => S(d.name)).join('、') + (open.length > 2 ? `…共 ${open.length} 項` : '') : '';
+      if (open.length && !fl.length && (cr === null ? started : cr > 14 && (cr <= 45 || started))) out.waiting.push({ row, r: cr === null ? 99999 : cr, n: open.length, text: (cr === null ? '' : `尾款日 ${roc(f.closingDate)}，`) + '未收：' + left });
+      if (cr !== null && cr >= 0 && cr <= 14) out.closing.push({ row, r: cr, text: `尾款日 ${roc(f.closingDate)}，${cr ? '剩 ' + cr + ' 天' : '今天'}${open.length && !fl.length ? `；客戶文件未收 ${open.length} 項` : ''}` });
       else if (cr !== null && cr < 0) out.past.push({ row, r: cr, text: `尾款日 ${roc(f.closingDate)} 已過 ${-cr} 天${ended ? '，已辦結' : ''}` });
       if (cr !== null && cr < 0) return;
       const miss = []; if (!S(reg.type) && !tr.type) miss.push('登記原因'); if (!has(f.ledgerAuthority)) miss.push('受理機關'); if (!arr(reg.docs).length && tr.type && !fl.length) miss.push('文件清單'); if (miss.length) out.todo.push({ row, r: cr === null ? 99999 : cr, text: '缺 ' + miss.join('、') });
     });
-    out.due.sort((a, b) => a.r - b.r); out.waiting.sort((a, b) => b.n - a.n); out.sent.sort((a, b) => b.n - a.n); out.closing.sort((a, b) => a.r - b.r); out.past.sort((a, b) => b.r - a.r); out.todo.sort((a, b) => a.r - b.r);
+    out.due.sort((a, b) => a.r - b.r); out.waiting.sort((a, b) => a.r - b.r); out.sent.sort((a, b) => b.n - a.n); out.closing.sort((a, b) => a.r - b.r); out.past.sort((a, b) => b.r - a.r); out.todo.sort((a, b) => a.r - b.r);
     out.fixTop = [...fixMap].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([text, n]) => ({ text, n }));
     return out;
   }
