@@ -242,5 +242,5 @@ async function compareArchive(input, currentIds) {
   }
   return {rows,missingFiles:expected.filter(id => !seen.has(id)),groupCount:groupIds.size,pathDifferences,repeated,otherFiles,stampFiles,extraVariants};
 }
-root.HGOnlineTaxFormat = Object.freeze({keys:detailLayouts, encodeBig5Strict, parseHeader, writeFilingArchive, compareArchive});
+root.HGOnlineTaxFormat = Object.freeze({keys:detailLayouts, encodeBig5Strict, parseHeader, readFilingArchive, writeFilingArchive, compareArchive});
 })(typeof window === "object" ? window : globalThis);
