@@ -277,18 +277,20 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .reg-notes label.reg-notes-check{display:flex;align-items:baseline;gap:6px;margin:8px 0}
 .reg-notes label.reg-notes-check input{width:auto}
 </style>
-<script src="forms/hg-transcript.js?v=d11"></script>
+<script src="forms/hg-transcript.js?v=d26"></script>
 <script src="forms/hg-import-review.js?v=d21"></script>
 <script src="forms/hg-feedback.js?v=d8"></script>
 <script src="forms/hg-tax-pdf.js?v=d22"></script>
 <script src="forms/hg-land-tax.js?v=d22"></script>
 <script src="forms/hg-deed-tax.js?v=d22"></script>
 <script src="forms/hg-desk-tax.js?v=d21"></script>
-<script src="forms/hg-online-tax-format.js?v=d10"></script>
-<script src="forms/hg-online-tax.js?v=d10"></script>
-<script src="forms/hg-online-price.js?v=d10"></script>
+<script src="forms/hg-online-tax-format.js?v=d26"></script>
+<script src="forms/hg-seccodes.js?v=d26"></script>
+<script src="forms/hg-filing-tax.js?v=d26"></script>
+<script src="forms/hg-online-tax.js?v=d26"></script>
+<script src="forms/hg-online-price.js?v=d26"></script>
 <script src="forms/hg-online-alerts.js?v=d10"></script>
-<script src="forms/hg-online-desk.js?v=d10"></script>
+<script src="forms/hg-online-desk.js?v=d26"></script>
 <script src="forms/hg-desk-docs.js?v=d21"></script>
 <script src="forms/hg-flow.js?v=d25"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
@@ -296,7 +298,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-flow-ui.js?v=d23"></script>
 <script src="forms/hg-villages.js?v=d24"></script>
 <script src="forms/hg-idcard.js?v=d24"></script>
-<script src="forms/hg-kcku.js?v=d24"></script>
+<script src="forms/hg-kcku.js?v=d26"></script>
 <script src="forms/hg-intake-ui.js?v=d24"></script>
 <style>
 /* D19：辦案流程（收件檢核、連件、規費交屋、範本、今日工作台、民國日期） */
@@ -348,7 +350,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .online-desk .online-price button:disabled{opacity:.52}
 .online-nav{margin:14px 0}.online-panel summary{cursor:pointer;font-weight:700;color:var(--navy)}.online-panel[open] summary{margin-bottom:12px}
 .online-task{margin:10px 0}.online-task .online-check{display:flex;align-items:center;gap:8px}.online-check input{width:auto}
-.online-desk input,.online-desk select{max-width:100%}.online-history li{margin:8px 0;overflow-wrap:anywhere}.online-desk a{color:#16527a}
+.d26-tax .d26-item{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fff}.d26-item legend{font-weight:700;color:var(--navy);padding:0 6px}.d26-tax .scroll{overflow-x:auto}.d26-table{border-collapse:collapse;min-width:460px;width:100%;margin:6px 0}.d26-table caption{text-align:left;font-size:12.5px;color:var(--muted);padding:4px 0}.d26-table th{font-size:12px;text-align:left;color:#475569;font-weight:600;padding:2px 4px}.d26-table td{padding:2px 4px}.d26-table input,.d26-table select{width:100%;min-width:6.5em}.d26-next{font-size:13.5px;line-height:1.8}.d26-tax .flow-auto li{overflow-wrap:anywhere}
+.online-desk .online-panel>label.online-check{display:flex;align-items:center;gap:8px;margin:8px 0}.online-desk input,.online-desk select{max-width:100%}.online-history li{margin:8px 0;overflow-wrap:anywhere}.online-desk a{color:#16527a}
 </style>
 <style>
 .d9-jump,.d9-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -433,6 +436,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
     <b>作業台更新（11/29）</b>　在辦案件的登記原因、標的、受理機關、文件清單<b>已經從背表帶好了</b>，請直接用；之後的新案件，打開按<b>「帶入並存檔」</b>就好。
+    <div data-testid="d26-new"><b>新：「線上申報」可以直接產生申報檔。</b>地方稅產一個 ZIP（土增稅、契稅、印花稅），到官網「整批案件上傳」匯入；實價登錄產一個 JSON，到申報網匯入。檔案只在這台電腦產生，含個資，申報完請刪除。</div>
     <details><summary>看其他更新</summary><ul>
       <li><b>身分證、印鑑證明影本</b>：「登記與稅務表單 → 3. 權利人／義務人」選影本，姓名、證號、出生、住址辨識後核對帶入，並勾收文件；影像不上傳。</li>
       <li><b>住址</b>：內建全國 368 個鄉鎮市區、7,781 個村里，打錯或辨識錯會提醒。</li>
@@ -659,7 +663,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         <div class="card" v-if="tab === 'flow'" data-testid="desk-flow"><flow-case :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked" @jump="flowJump"></flow-case></div>
         <div class="card" v-if="tab === 'money'" data-testid="desk-money"><flow-money :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked"></flow-money></div>
         <div class="card" v-show="tab === 'online'" data-testid="desk-online">
-          <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" @forms="tab = 'forms'"></online-desk>
+          <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" :agent-person="agentPerson" @forms="$event ? flowJump($event) : (tab = 'forms')"></online-desk>
         </div>
         <div class="card" v-show="tab === 'forms'" data-testid="desk-forms">
           <nav class="d9-jump" aria-label="登記表單區段"><a href="#d9-registration">登記資料與備註</a> · <a href="#flow-linked-top">連件</a> · <a href="#d9-taxes">稅務資料</a> · <a href="#d9-outputs">預覽及下載表單</a></nav>
@@ -2237,7 +2241,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           const match = matchProp(d.row);
           if (match.issue) return;
           const row = {};
-          for (const k of ['kind','city','district','section','subSection','number','transferShare','area','address','mainArea','attachedArea','common','commonOf']) {
+          for (const k of ['kind','city','district','section','subSection','number','transferShare','area','address','mainArea','attachedArea','common','commonOf','parkNote']) {
             if (d.row[k] != null) row[k] = trim(d.row[k]);
           }
           if (!row.common) { delete row.common; delete row.commonOf; }
@@ -2853,7 +2857,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D25';
+      const APP_VER = 'desk-D26';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -3006,7 +3010,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
-        flowIndex, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
+        flowIndex, agentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,

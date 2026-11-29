@@ -126,6 +126,8 @@
     return sections(c, t).filter(x => x.key === k && (s ? x.subKey === s : true)).filter((x, i, all) => s || !all.some(y => !y.subKey) || !x.subKey);
   }
   function byCode(cityCode, townCode) { for (const c of cities) if (DATA[c][0] === cityCode) for (const t of Object.keys(DATA[c][1])) if (DATA[c][1][t][0] === townCode) return town(c, t); return null; }
-  const api = { date: '2026-11-29', cities, town, byCode, sections, find, norm };
+  // 只知道縣市與段名時，找出可能的鄉鎮市區
+  const where = (c, section, sub) => { const x = DATA[city(c)]; return x ? Object.keys(x[1]).filter(t => find(c, t, section, sub).length) : []; };
+  const api = { date: '2026-11-29', cities, town, byCode, sections, find, where, norm };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HGSecCodes = api;
 })(typeof window !== 'undefined' ? window : globalThis);

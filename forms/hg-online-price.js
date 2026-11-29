@@ -83,6 +83,17 @@
     if (cityOnly) return { x45:cityOnly.cityCode,x45c:cityOnly.city,x46:cityOnly.townCode,x46c:cityOnly.town,addr:raw.slice(cityOnly.city.length).trim() };
     return { x45:'',x45c:'',x46:'',x46c:'',addr:'' };
   }
+  // D26：能從案件推得的先帶入，同仁只補推不出來的欄位；帶入值都可改，改過以承辦填的為準
+  const phoneOf = v => clean(v).normalize('NFKC').split(/[、,;\/\s]+/)[0].replace(/(?:#|轉).*$/,'').replace(/[^\d-]/g,'');
+  const addrOf = p => place(clean(p.taxMailAddress || p.ledgerHome).replace(/\s+/g,'').replace(/^\d{3,6}/,''));
+  const MONTHS = 'hgPriceMonths', lastMonths = () => { try { const v=root.localStorage.getItem(MONTHS)||''; return /^\d{1,2}$/.test(v)?v:''; } catch { return ''; } };
+  function parkingOf(props) {
+    const notes = props.map(p=>clean(p.parkNote)).filter(Boolean).join('；').normalize('NFKC');
+    if (!/車位|停車/.test(notes)) return {count:'',floor:''};
+    const spots = new Set([...notes.matchAll(/車位(?:編號)?[:：]?(?:第)?\s*([A-Za-z]?\d{0,2}[-－之]?\d{1,4})/g)].map(m=>m[1].toUpperCase()));
+    const floors = new Set([...notes.matchAll(/B([1-5])(?=[-－之F層\s、,，]|\d)|地下([一二三四五])[樓層]/gi)].map(m=>'B'+(m[1]||'一二三四五'.indexOf(m[2])+1)));
+    return {count:String(spots.size||1),floor:floors.size===1?[...floors][0]:''};
+  }
   const integer = s => /^\d+$/.test(s);
   const positive = s => integer(s) && /[1-9]/.test(s);
   const sourceDraft = work => work?.v50Reg?.online?.price || {};
@@ -102,7 +113,7 @@
     const props = (work.v50Props || []).filter(p => p && (p.city || p.district || p.number));
     const locales = unique(props.filter(p=>p.city&&p.district).map(p=>place(p.city)+'|'+clean(p.district)));
     const [fromCity,fromTown] = locales.length === 1 ? locales[0].split('|') : ['',''];
-    const scope = field(a,'scope','申報範圍',{options:choices([['one','一張申報書，交易總價合併申報'],['split','有個別價格、分件或須填基地持分對照']])});
+    const scope = field(a,'scope','申報範圍',{fallback:props.length && props.filter(p=>p.kind==='建物'&&!p.common).length<=1?'one':'',options:choices([['one','一張申報書，交易總價合併申報'],['split','有個別價格、分件或須填基地持分對照']])});
     check(scope==='one',scope==='split'?'涉及分張申報或個別地建號、基地持分，請下載核對清單，在官網依契約分張填寫。':'請核對本案申報範圍。');
     check(locales.length<=1,'標的跨行政區。請下載核對清單，在官網確認分件及併案價款。');
     const city=field(a,'city','標的縣市',{fallback:fromCity,options:unique(regions.map(r=>r.city)).map(n=>choice(n,n))});
@@ -114,7 +125,7 @@
     const offices=towns.filter(r=>r.town===town);
     const full=place(work.ledgerAuthority);
     const matched=offices.find(r=>full === r.city+place(r.office) || full === place(r.office));
-    const officeCode=field(a,'office','受理地所',{fallback:matched?.officeCode || (!full && unique(offices.map(r=>r.officeCode)).length===1?offices[0].officeCode:''),options:offices.map(r=>choice(r.office,r.officeCode))});
+    const officeCode=field(a,'office','受理地所',{fallback:matched?.officeCode || (unique(offices.map(r=>r.officeCode)).length===1?offices[0].officeCode:''),options:offices.map(r=>choice(r.office,r.officeCode))});
     const office=offices.find(r=>r.officeCode===officeCode);
     check(office, '請核對標的轄區並選擇受理地所。');
     c.case_type='A'; c.p1ma_caseSeq='01';
@@ -125,7 +136,7 @@
     const rawTotal=field(a,'total','實際成交總價（含車位，元）',{fallback:yuan(work.totalPrice),inputmode:'numeric'});
     c.p1ma_totprice=/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(rawTotal)?rawTotal.replace(/,/g,''):'';
     check(positive(c.p1ma_totprice),'請核對私契成交總價，填入大於零的整數元。');
-    const kind=field(a,'kind','交易標的類型',{options:choices([['building','含建物'],['land','僅有土地'],['parking','僅有車位']]),fallback:props.some(p=>p.kind==='建物'&&!p.common)?'building':''});
+    const kind=field(a,'kind','交易標的類型',{options:choices([['building','含建物'],['land','僅有土地'],['parking','僅有車位']]),fallback:props.some(p=>p.kind==='建物'&&!p.common)?'building':props.length&&props.every(p=>p.kind==='土地')?'land':''});
     check(['building','land','parking'].includes(kind),'請核對交易標的類型。');
     c.caseflag3=kind==='land'?'3':''; c.caseflag5=kind==='parking'?'5':''; c.p1sp_code0801=kind==='parking'?'Y':'';
     function addressFields(row, prefix, value) {
@@ -147,9 +158,9 @@
         set('seq',String(i+1));set('sign','');
         const name=field(group,id+'name',label+'姓名／名稱',{fallback:p.name});
         const ident=field(group,id+'id',label+'統一編號',{fallback:p.ledgerId});
-        const phone=field(group,id+'tel',label+'聯絡電話',{fallback:p.phone});
-        const mail=field(group,id+'mail',label+'電子信箱',{fallback:p.email});
-        const addr=field(group,id+'addr',label+'通訊地址（含縣市、行政區）',{fallback:p.taxMailAddress});
+        const phone=field(group,id+'tel',label+'聯絡電話',{fallback:phoneOf(p.phone),optional:i>0});
+        const mail=field(group,id+'mail',label+'電子信箱',{fallback:p.email,optional:true});
+        const addr=field(group,id+'addr',label+'通訊地址（含縣市、行政區）',{fallback:addrOf(p),optional:i>0});
         set('name',name);set('id',ident);set('tel',phone);set('mail',mail);
         check(name && ident && !/[*＊●○□?？]/.test(ident),label+'請核對姓名／名稱及完整統一編號。');
         const validAddr=addressFields(row,prefix,addr);
@@ -173,20 +184,20 @@
       const key='agent|'+JSON.stringify([slot,clean(agency?.[slot])])+'|';
       c.agents_name=verified?clean(agency[slot]):'';
       c.agents_idNo=field(ag,key+'id','受任人統一編號',{fallback:profile.id});
-      c.agents_tel=field(ag,key+'tel','受任人聯絡電話',{fallback:profile.phone});
-      c.agents_mail=field(ag,key+'mail','受任人電子信箱',{fallback:profile.email});
+      c.agents_tel=field(ag,key+'tel','受任人聯絡電話',{fallback:phoneOf(profile.phone)});
+      c.agents_mail=field(ag,key+'mail','受任人電子信箱',{fallback:profile.email,optional:true});
       if(c.agents_mail)check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.agents_mail),'請檢查受任人電子信箱。');
       const ad=field(ag,key+'addr','受任人通訊地址（含縣市、行政區）',{fallback:profile.address});
       const okAddr=addressFields(c,'agents',ad);
       check(c.agents_idNo && !/[*＊●○□?？]/.test(c.agents_idNo) && c.agents_tel && okAddr,'請核對受任人完整統一編號、電話及通訊地址。');
-      const doc=field(ag,key+'entrust','委任方式',{options:choices([['1','以申報書委任'],['2','另附委託書']])});
+      const doc=field(ag,key+'entrust','委任方式',{fallback:'1',options:choices([['1','以申報書委任'],['2','另附委託書']])});
       check(['1','2'].includes(doc),'請依實際委任文件選擇委任方式。');
-      if(doc==='1'){ c.agent_entrust1='1';c.agent_month=field(ag,key+'months','委任更正申報期間（月）',{inputmode:'numeric'});check(integer(c.agent_month),'請依委任內容填寫更正申報月數。'); }
+      if(doc==='1'){ c.agent_entrust1='1';c.agent_month=field(ag,key+'months','委任更正申報期間（月）',{inputmode:'numeric',fallback:lastMonths()});check(integer(c.agent_month),'請依委任內容填寫更正申報月數。'); }
       if(doc==='2') c.agent_entrust2='1';
     }
     const b=addGroup('建物與車位');
     if(kind==='building'){
-      const layout=field(b,'layout','現況格局',{options:choices([['rooms','有隔間'],['open','無隔間']])});
+      const layout=field(b,'layout','現況格局',{fallback:['room0','room1','room2'].some(k=>clean(src[k]))?'rooms':'',options:choices([['rooms','有隔間'],['open','無隔間']])});
       check(['rooms','open'].includes(layout),'請確認現況有無隔間。');
       if(layout==='open') c.p1ma_build4='Y';
       if(layout==='rooms') for(const [i,label] of ['房','廳','衛'].entries()){
@@ -197,7 +208,8 @@
         c[name]=field(b,name,label,{options:yesNo});check(['1','0'].includes(c[name]),'請核對有無'+label+'。');
       }
     }
-    c.p1ma_parkflag=kind==='parking'?'01':field(b,'park','有無車位交易',{options:choices([['01','有車位'],['2','無車位']])});
+    const spots=parkingOf(props);
+    c.p1ma_parkflag=kind==='parking'?'01':field(b,'park','有無車位交易',{fallback:spots.count?'01':kind==='land'?'2':'',options:choices([['01','有車位'],['2','無車位']])});
     check(['01','2'].includes(c.p1ma_parkflag),'請依契約核對有無車位交易。');
     const case_park=[];
     if(c.p1ma_parkflag==='01'){
@@ -208,19 +220,19 @@
         check(positive(c.p1ma_parkprice),'請填單獨計價的車位交易總價。');
         if(positive(c.p1ma_parkprice)&&positive(c.p1ma_totprice))check(BigInt(c.p1ma_parkprice)<=BigInt(c.p1ma_totprice),'車位交易總價超過成交總價。');
       }
-      const count=field(b,'parkCount','車位個數',{inputmode:'numeric'});
+      const count=field(b,'parkCount','車位個數',{inputmode:'numeric',fallback:spots.count});
       const n=Number(count);check(positive(count)&&n<=100,'請填車位個數（本機一次支援 1 至 100 個）。');
       if(positive(count)&&n<=100){
         c.p1ma_cntpark=String(n);
         for(let i=1;i<=n;i++){
           const k='park'+i+'-',label='車位 '+i+' ';
           const type=field(b,k+'type',label+'類別',{options:parkingTypes.map((s,i)=>choice(s,String(i+1)))});
-          const floor=field(b,k+'floor',label+'樓層',{options:Object.entries(floors).map(([v,t])=>choice(t,v))});
+          const floor=field(b,k+'floor',label+'樓層',{fallback:spots.floor,options:Object.entries(floors).map(([v,t])=>choice(t,v))});
           check(parkingTypes[Number(type)-1]&&floors[floor],label+'請選擇類別、樓層。');
           const other=type==='7'?field(b,k+'other',label+'其他類別說明'):'';
           if(type==='7')check(other,label+'請補其他類別說明。');
-          const price=c.p1ma_parkflag2==='0'?field(b,k+'price',label+'價格（無法拆算可留白）',{inputmode:'numeric'}):'';
-          const area=field(b,k+'area',label+'面積（㎡，無法拆算可留白）',{inputmode:'decimal'});
+          const price=c.p1ma_parkflag2==='0'?field(b,k+'price',label+'價格（無法拆算可留白）',{inputmode:'numeric',optional:true}):'';
+          const area=field(b,k+'area',label+'面積（㎡，無法拆算可留白）',{inputmode:'decimal',optional:true});
           if(price)check(integer(price),label+'價格須為整數元。');
           if(area)check(/^\d+(?:\.\d+)?$/.test(area),label+'面積請填平方公尺。');
           case_park.push({car_seq:String(i),car_type:type,car_typec:parkingTypes[Number(type)-1]||'',car_typeText:other,car_price:price,car_area:area,car_floor:floor,car_floorc:floors[floor]||''});
@@ -235,14 +247,14 @@
     for(const {items} of specialGroups)for(const {code,label} of items)if(codes[code]===true){
       c['p1sp_code'+code]='Y';
       if(code.startsWith('01')){
-        const v=field(sp,'fee'+code,label+'金額（含於總價且無法拆算可留白）',{inputmode:'numeric'});
+        const v=field(sp,'fee'+code,label+'金額（含於總價且無法拆算可留白）',{inputmode:'numeric',optional:true});
         if(v)check(integer(v),label+'金額請填整數元。');c['p1sp_price'+code]=v;
       }
       if(code==='0106'){c.p1sp_desc0106=field(sp,'feeOther','其他費用種類');check(c.p1sp_desc0106,'請填其他費用種類。');}
     }
-    const presale=field(sp,'presale','原預售屋申報書序號（適用才填）');
+    const presale=field(sp,'presale','原預售屋申報書序號（適用才填）',{optional:true});
     if(presale){c.p1sp_code0901='Y';c.p1sp_code0901no=presale;}
-    c.p1ma_note=field(sp,'note','其他實際交易情形（最多 200 字）');
+    c.p1ma_note=field(sp,'note','其他實際交易情形（最多 200 字）',{optional:true});
     check(Array.from(c.p1ma_note).length<=200,'其他實際交易說明超過 200 字。');
     const master={case_type:'A',case_no:'',case_kind:who,case_x45:c.case_x45,case_unit:c.case_unit,caseflag:'',apply_caid:'',notify_type:'',tab_cnt:1};
     return {document:{case_master:master,case_detail:{tab1:{case_content:c,buyer,seller,case_park}}},groups,issues,scope,props,agentName:c.agents_name,specialGroups};
@@ -356,12 +368,24 @@
     return {name:'D1-數位櫃臺五區逐欄交接.txt',bytes:new TextEncoder().encode('\uFEFF'+lines.join('\r\n')),mime:'text/plain;charset=utf-8'};
   }
 
+  // 官方範例（V1120218）的欄位清單，順序不同也不放行，避免改版或程式誤改時送出錯檔
+  const CONTENT_KEYS=Object.keys(baseContent()), PERSON=['seq','sign','name','id','tel','mail','x45','x45c','x46','x46c','addr'], MASTER='case_type case_no case_kind case_x45 case_unit caseflag apply_caid notify_type tab_cnt'.split(' '), PARK='car_seq car_type car_typec car_typeText car_price car_area car_floor car_floorc'.split(' ');
+  function selfCheck(bytes,doc) {
+    const bad=m=>{throw Error('產檔自我檢查不通過（'+m+'），沒有輸出檔案。');}, same=(o,list)=>Object.keys(o).sort().join()===[...list].sort().join();
+    let back; try{back=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{bad('格式');}
+    if(JSON.stringify(back)!==JSON.stringify(doc))bad('內容');
+    const t=back.case_detail?.tab1; if(!same(back.case_master,MASTER)||!t||!same(t.case_content,CONTENT_KEYS))bad('案件欄位');
+    if(!t.buyer.length||!t.seller.length||t.buyer.some(x=>!same(x,PERSON.map(k=>'buy_'+k)))||t.seller.some(x=>!same(x,PERSON.map(k=>'sell_'+k)))||t.case_park.some(x=>!same(x,PARK)))bad('當事人或車位欄位');
+    if(back.case_master.case_unit!==t.case_content.case_unit||!/^[A-Z]{2}$/.test(t.case_content.case_unit)||!/^\d{7}$/.test(t.case_content.p1ma_date)||!/^[1-9]\d*$/.test(t.case_content.p1ma_totprice))bad('機關、日期或總價');
+    if((back.case_master.case_kind==='20')!==!!t.case_content.agents_name)bad('申報身分');
+  }
   function artifact(work,agency,format) {
     if(sourceDraft(work).channel!=='A2')throw Error('請先選擇 A2 線上登錄、紙本送件。');
     const result=projection(work,agency);
     if(result.issues.length) throw new Error(result.issues.join('\n'));
     if(!['json','zip'].includes(format)) throw new Error('請選擇 JSON 或 ZIP。');
     const bytes=new TextEncoder().encode(JSON.stringify(result.document,null,2));
+    selfCheck(bytes,result.document);
     const base='RPS0401_'+result.document.case_detail.tab1.case_content.p1ma_date;
     return format==='zip' ? { name:base+'.zip', bytes:writeFilingArchive([{name:base+'.json',bytes}]), mime:'application/zip' }
       : { name:base+'.json', bytes,mime:'application/json;charset=utf-8' };
@@ -391,8 +415,8 @@
     document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
   }
   const component={
-    props:{work:{type:Object,required:true},agency:Object,locked:Boolean},emits:['prepared'],
-    data(){return {approved:'',message:'',showMissing:false,group:'交易與受理機關',d1Group:'申報案件基本資訊',d1Manual,copyFallback:''};},
+    props:{work:{type:Object,required:true},agency:Object,locked:Boolean,confirmable:Boolean},emits:['prepared','confirm'],
+    data(){return {touched:{},layoutText:'',approved:'',message:'',showMissing:false,group:'交易與受理機關',d1Group:'申報案件基本資訊',d1Manual,copyFallback:''};},
     computed:{
       result(){return projection(this.work,this.agency);},
       draft(){return sourceDraft(this.work);},
@@ -400,11 +424,13 @@
       digital(){return digitalHandoff(this.work,this.agency,this.result);},
       d1Current(){return this.digital.groups.find(g=>g.title===this.d1Group)||this.digital.groups[0];},
       current(){return this.result.groups.find(g=>g.title===this.group)||this.result.groups[0];},
+      todo(){return this.result.groups.flatMap(g=>g.fields.filter(f=>!f.value&&!f.optional||this.touched[f.key]).map(f=>({...f,groupTitle:g.title})));},
+      filled(){return this.result.groups.reduce((n,g)=>n+g.fields.filter(f=>f.value).length,0);},
       fingerprint(){return JSON.stringify([this.result.document,this.result.groups.map(g=>g.fields.map(f=>f.value)),this.result.props,this.result.issues,this.agency?.verified?.price,this.draft.splitNote]);},
       ready(){return this.channel==='A2' && !this.locked && !this.result.issues.length && this.approved===this.fingerprint;}
     },
     watch:{
-      work(){this.resetReview();this.group='交易與受理機關';this.d1Group='申報案件基本資訊';this.copyFallback='';this.showMissing=false;},
+      work(){this.touched={};this.resetReview();this.group='交易與受理機關';this.d1Group='申報案件基本資訊';this.copyFallback='';this.showMissing=false;},
       fingerprint(){this.resetReview();}
     },
     methods:{
@@ -441,6 +467,9 @@
         if(part){d[part]??={};d[part][key]=value;}else d[key]=value;
         this.resetReview();
       },
+      put(key,value){this.touched[key]=true;this.write('values',key,value);if(/\|months$/.test(key)&&/^\d{1,2}$/.test(value)){try{root.localStorage.setItem(MONTHS,value);}catch{}}},
+      preset(values){for(const [k,v] of Object.entries(values))this.put(k,v);},
+      applyLayout(){const m=/^(\d{1,2})\D+(\d{1,2})\D+(\d{1,2})/.exec(clean(this.layoutText).normalize('NFKC'));if(!m){this.message='格局請填「3房2廳2衛」這樣的寫法。';return;}this.preset({layout:'rooms',room0:m[1],room1:m[2],room2:m[3]});this.layoutText='';},
       restore(key){if(!this.locked && this.draft.values){delete this.draft.values[key];this.resetReview();}},
       check(){this.showMissing=true;this.message=this.result.issues.length?'請處理下列項目。':'欄位檢查完成，請核對後勾選下載。';},
       prepare(format){
@@ -488,6 +517,21 @@
       <template v-if="channel==='A2'">
       <p>買賣雙方共同申報。A2 在申報網匯入、取得序號後，列印簽章並隨登記案件送件。</p>
       <fieldset :disabled="locked" style="border:0;padding:0;min-width:0">
+        <div class="online-panel" data-testid="d26-price">
+          <h3>一鍵產生實價登錄申報檔（JSON）</h3>
+          <p>已從案件帶入 {{filled}} 格（雙方姓名、證號、電話、地址、總價、日期、地所、地政士）。{{todo.length?'只需補下面這些：':'需要的欄位都齊了。'}}</p>
+          <label class="online-check" v-if="confirmable && !agency?.verified?.price"><input type="checkbox" :checked="false" @change="$emit('confirm',$event.target.checked)" data-testid="d26-price-confirm"> 已核對本案實價申報委任（{{agency?.primary}}地政士受雙方委任申報）</label>
+          <div v-if="!result.document.case_detail.tab1.case_content.caseflag3 && !result.document.case_detail.tab1.case_content.caseflag5" class="d9-actions"><label>格局 <input v-model="layoutText" placeholder="3房2廳2衛" style="width:9em" data-testid="d26-layout" @keydown.enter.prevent="applyLayout"></label><button type="button" class="mini" @click="applyLayout" data-testid="d26-layout-go">帶入格局</button>
+            <button type="button" class="mini" @click="preset({p1ma_manage:'1',p1ma_build11:'1'})" data-testid="d26-tower">大樓：有管理組織、有電梯</button> <button type="button" class="mini" @click="preset({p1ma_manage:'0',p1ma_build11:'0',park:'2'})" data-testid="d26-house">透天：無管理組織、無電梯、無車位交易</button></div>
+          <div class="grid2"><label v-for="f in todo" :key="f.key">{{f.label}}
+            <select v-if="f.options" :value="f.value" :data-price-todo="f.key" @change="put(f.key,$event.target.value)"><option value="">請選擇</option><option v-for="o in f.options" :key="o.value" :value="o.value">{{o.label}}</option></select>
+            <input v-else :type="f.type||'text'" :value="f.value" :inputmode="f.inputmode" :data-price-todo="f.key" @change="put(f.key,$event.target.value)"></label></div>
+          <ul v-if="result.issues.length" class="flow-auto" data-testid="d26-price-issues"><li v-for="x in result.issues" :key="x" class="err">{{x}}</li></ul>
+          <label class="online-check"><input type="checkbox" data-testid="price-reviewed" :disabled="!!result.issues.length" :checked="approved===fingerprint" @change="approved=$event.target.checked?fingerprint:''"> 我已核對實際價款、全體當事人、申報身分、車位與特殊交易。</label>
+          <p class="d9-actions"><button type="button" :disabled="!ready" data-testid="price-json" @click="prepare('json')">下載買賣申報 JSON</button> <button type="button" :disabled="!ready" data-testid="price-zip" @click="prepare('zip')">下載備存 ZIP</button></p>
+          <p class="note">檔案含身分證字號與地址，匯入後請從「下載」資料夾刪除。</p>
+        </div>
+        <details class="online-panel"><summary>核對全部欄位、特殊交易與備註</summary>
         <label>選擇要核對的資料 <select v-model="group" data-testid="price-group"><option v-for="g in result.groups" :key="g.title">{{ g.title }}</option></select></label>
         <div v-if="current.title==='交易與受理機關'" class="note">成交總價由背表的萬元換為元，以實際買賣契約為準。公契列載的價款與日期另行保存。</div>
         <div v-if="current.title==='申報人與委任' && result.agentName" class="note">已核對委任的受任人　{{ result.agentName }}</div>
@@ -503,8 +547,7 @@
         <label v-if="result.scope==='split'">個別價款、地建號及基地持分（供分張核對）<textarea :value="draft.splitNote||''" rows="3" @input="write(null,'splitNote',$event.target.value)"></textarea></label>
         <p><button type="button" class="mini" data-testid="price-check" @click="check">檢查實價欄位</button> <button type="button" class="mini" @click="manual">下載逐欄核對清單</button></p>
         <ul v-if="showMissing && result.issues.length" role="alert" data-testid="price-missing"><li v-for="item in result.issues" :key="item">{{ item }}</li></ul>
-        <label><input type="checkbox" data-testid="price-reviewed" :disabled="!!result.issues.length" :checked="approved===fingerprint" @change="approved=$event.target.checked?fingerprint:''"> 我已核對實際價款、全體當事人、申報身分、車位與特殊交易。</label>
-        <p><button type="button" :disabled="!ready" data-testid="price-json" @click="prepare('json')">下載買賣申報 JSON</button> <button type="button" :disabled="!ready" data-testid="price-zip" @click="prepare('zip')">下載備存 ZIP</button></p>
+        </details>
       </fieldset>
       <p class="note">本機依 V1120218 格式產生單張 A2 申報資料。請將 JSON 帶到申報網，匯入後核對受理機關、標的與金額。申報書序號及紙本收件結果由機關提供。</p>
       <p><a href="https://vlir.land.moi.gov.tw/" target="_blank" rel="noopener noreferrer">進入內政部申報網</a> · <a href="https://www.land.moi.gov.tw/chhtml/content/10?mcid=4716" target="_blank" rel="noopener noreferrer">地政司檔案格式</a> · <a href="https://land.tainan.gov.tw/cp.aspx?Create=1&amp;n=32427" target="_blank" rel="noopener noreferrer">臺南市申報方式</a></p>
@@ -512,7 +555,7 @@
       <p role="status">{{ message }}</p>
     </section>`
   };
-  const api={component,projection,artifact,handoff,digitalHandoff,digitalFile,yuan,rocDate,splitAddress};
+  const api={component,projection,artifact,handoff,digitalHandoff,digitalFile,yuan,rocDate,splitAddress,parkingOf,selfCheck};
   root.HGOnlinePrice=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

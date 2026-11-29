@@ -1110,6 +1110,7 @@ function hgTranscriptToDesk(text, opt) {
           if (row.attachedArea && unchanged('accessoryAreas')) {
             buildingFacts.accessories = d.accessoryAreas.map(function (a) { return {label:a.kind, area:String(a.areaM2)}; });
           }
+          if (d.structure && unchanged('structure')) buildingFacts.structure = d.structure;
           if (Object.keys(buildingFacts).length) {
             buildingFacts.sourceProperty = hgSourceProperty(row);
             row.transcriptBuilding = buildingFacts;
@@ -1144,7 +1145,7 @@ function hgTranscriptToDesk(text, opt) {
         if (!cp.area) ci.push('沒有讀到共有部分面積，請看原件補上。');
         if (!cp.share) ci.push('沒有讀到共有部分的權利範圍，請看原件補上。');
         else ci.push('面積是共有部分的總面積，移轉權利範圍帶謄本的共有部分權利範圍，請核對。');
-        if (/停車|車位/.test(cp.note)) ci.push('含停車位：' + cp.note);
+        if (/停車|車位/.test(cp.note)) { ci.push('含停車位：' + cp.note); crow.parkNote = cp.note.slice(0, 120); }
         docs.push({ key: (d.key || number) + '#共有' + (i + 1), common: true, row: crow, owners: [], rights: [], rightsState: 'n/a', rightsText: '', note: cp.note,
           sources: cp.sources.map(withOrigin), reviewReasons: ci.concat(cp.reviewReasons), landRefs: [], issues: ci.concat(cp.reviewReasons) });
       });

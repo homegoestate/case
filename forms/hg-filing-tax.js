@@ -160,7 +160,7 @@
     const groupOf = t => { const k = t.cityCode + t.townCode; if (!groups.has(k)) groups.set(k, { town: t, lands: [], builds: [] }); return groups.get(k); };
     function locate(p) {
       const label = seat(p), t = SEC.town(p.city, p.district);
-      if (!S(p.city) || !S(p.district)) { err(label + '：縣市或鄉鎮市區未填。', 'props'); return null; }
+      if (!S(p.city) || !S(p.district)) { const maybe = S(p.city) ? SEC.where(p.city, p.section, p.subSection) : []; err(label + '：縣市或鄉鎮市區未填' + (maybe.length && maybe.length < 4 ? `（「${S(p.section)}」在${maybe.join('、')}）` : '') + '。', 'props'); return null; }
       if (!t) { err(`${label}：${S(p.city)}${S(p.district)}不在內建代碼（目前為臺南、高雄、嘉義），請在官網填報。`, 'manual'); return null; }
       const hits = SEC.find(p.city, p.district, p.section, p.subSection);
       if (hits.length !== 1) { err(hits.length ? `${label}：「${S(p.section)}」有 ${hits.length} 個小段（${hits.map(x => x.sub).join('、')}），請補小段。` : `${label}：${S(p.district)}查不到「${S(p.section)}${S(p.subSection)}」，請核對段名。`, 'props'); return null; }

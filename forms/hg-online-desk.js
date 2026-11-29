@@ -48,7 +48,7 @@
     }),note:delegationNote(a),phone:['primary','secondary'].includes(a.registrationLead) ? a.profiles[a.registrationLead].phone || '' : ''};
   }
   const component = {
-    props:['work','operator','locked'], emits:['forms'], components:{TaxOnline:root.HGOnlineTax.component,PriceOnline:root.HGOnlinePrice.component,AlertsOnline:root.HGOnlineAlerts.component},
+    props:['work','operator','locked','agentPerson'], emits:['forms'], components:{TaxOnline:root.HGOnlineTax.component,PriceOnline:root.HGOnlinePrice.component,AlertsOnline:root.HGOnlineAlerts.component},
     setup(props) {
       const {ref, computed, watch} = root.Vue;
       const o = computed(() => props.work.v50Reg.online), a = computed(() => o.value.agency);
@@ -66,7 +66,9 @@
       watch(() => ['tax','price'].map(k=>scopeStamp(props.work,a.value,k)),() => {
         for (const k of ['tax','price']) if (a.value.confirmations[k] && !confirmed(k)) delete a.value.confirmations[k];
       },{flush:'sync'});
-      const agency = computed(() => ({...a.value,verified:{tax:confirmed('tax'),price:confirmed('price')}}));
+      // D26：本案沒填地政士資料時，先用以前辦過的同一位地政士資料（不寫入本案，填了以本案為準）
+      const profiles = computed(() => { const g = props.agentPerson || {}, out = {...a.value.profiles}; if (clean(g.name) && clean(g.name) === clean(a.value.primary)) { const p = out.primary || {}; out.primary = {...p, id:clean(p.id) || clean(g.identityNo), birth:p.birth || g.birthDate || '', address:clean(p.address) || clean(g.address), phone:clean(p.phone) || clean(g.phone)}; } return out; });
+      const agency = computed(() => ({...a.value,profiles:profiles.value,verified:{tax:confirmed('tax'),price:confirmed('price')}}));
       function confirmScope(k, enabled) {
         if (!enabled) {delete a.value.confirmations[k];return;}
         a.value.confirmations[k] = {stamp:scopeStamp(props.work,a.value,k),by:props.operator,at:new Date().toISOString()};
@@ -127,7 +129,7 @@
         time:s=>new Date(s).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})};
     },
     template:`<div class="online-desk">
-      <div class="online-title"><div><h2>線上申報工作台</h2><p>先確認本案的土地、建物和當事人，再依各機關的方式送件。已取得的案號與補正事項可留給下一位承辦。</p></div><button type="button" class="btn" @click="$emit('forms')">查看或修改本案共用資料</button></div>
+      <div class="online-title"><div><h2>線上申報工作台</h2><p>先確認本案的土地、建物和當事人，再依各機關的方式送件。已取得的案號與補正事項可留給下一位承辦。</p></div><button type="button" class="btn" @click="$emit('forms','')">查看或修改本案共用資料</button></div>
       <p v-if="locked" class="alert warn">{{ locked }}</p><fieldset :disabled="!!locked">
       <details data-testid="agency" class="online-panel"><summary>承辦與委任　{{a.mode === 'dual' ? '買賣雙方各自委任' : '單一地政士'}}　{{a.primary || '待指定'}}{{a.mode==='dual' && a.secondary ? '、'+a.secondary : ''}}</summary>
         <div class="grid"><label>委任方式<select aria-label="委任方式" :value="a.mode" @change="setMode($event.target.value)"><option value="single">單一地政士</option><option value="dual">雙地政士（買賣雙方各自委任）</option></select></label>
@@ -140,8 +142,8 @@
         <label v-if="k!=='alerts'" class="online-check"><input type="checkbox" :data-testid="'scope-'+k" :disabled="!validNames(a) || !a.roles[k]" :checked="confirmed(k)" @change="confirmScope(k,$event.target.checked)">已依本項委任文件核對申報人、範圍及代理人</label></div>
         <p class="note">雙地政士登記草稿會在申請人欄分列兩位代理人，簽章及主辦協議由當事人核對。各項線上申報另依該項委任辦理。 <a href="https://dsland.land.taichung.gov.tw/news/?id=4987&mode=data&parent_id=10024&type_id=10025" target="_blank" rel="noopener">地政機關雙地政士送件說明</a></p></details>
       <nav class="online-nav" aria-label="申報作業"><button v-for="(name,k) in trackNames" :key="k" class="btn" :class="{primary:step===k}" :aria-pressed="step===k" :data-testid="'work-'+k" @click="selectStep(k)">{{name}}</button></nav>
-      <tax-online v-if="step==='tax'" :work="work" :agency="agency" :locked="!!locked" @prepared="prepared('tax',$event)"></tax-online>
-      <price-online v-if="step==='price'" :work="work" :agency="agency" :locked="!!locked" @prepared="prepared('price',$event)"></price-online>
+      <tax-online v-if="step==='tax'" :work="work" :agency="agency" :confirmable="validNames(a) && !!a.roles.tax" @confirm="confirmScope('tax',$event)" @jump="$emit('forms',$event)" @prepared="prepared('tax',$event)"></tax-online>
+      <price-online v-if="step==='price'" :work="work" :agency="agency" :locked="!!locked" :confirmable="validNames(a) && !!a.roles.price" @confirm="confirmScope('price',$event)" @prepared="prepared('price',$event)"></price-online>
       <alerts-online v-if="step==='alerts'" :work="work" :agency="agency" :locked="!!locked" @prepared="prepared('alerts',$event)"></alerts-online>
       <p v-if="o.prepared[step]" class="note">最近準備檔案　{{o.prepared[step].file}}　{{time(o.prepared[step].at)}}。送件進度依下方機關憑據登記。</p>
       <section class="online-panel"><h3>機關回執與補正追蹤</h3><div class="grid">
