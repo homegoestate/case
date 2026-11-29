@@ -289,7 +289,7 @@
             <div class="grid">
               <label>本筆土地契約所載金額（元）<input inputmode="decimal" data-testid="d9-land-price" :value="tax.parcel.landDraft?.contractAmount" @input="setParcel('contractAmount',$event.target.value)"></label>
               <label>本次移轉面積（㎡）<input aria-label="本次移轉面積（㎡）" inputmode="decimal" data-testid="d12-transfer-area" :value="tax.parcel.landDraft?.transferArea" @input="setParcel('transferArea',$event.target.value)"></label>
-              <label>前次移轉原因發生日期<input type="date" :value="tax.parcel.landDraft?.previousDate" @input="setParcel('previousDate',$event.target.value)"></label>
+              <label>前次移轉原因發生日期<roc-date :model-value="tax.parcel.landDraft?.previousDate" @update:model-value="setParcel('previousDate',$event)"></roc-date></label>
               <label>原規定地價／前次移轉現值（元／㎡）<input inputmode="decimal" :value="tax.parcel.landDraft?.previousUnitValue" @input="setParcel('previousUnitValue',$event.target.value)"></label>
               <label>申報移轉現值方式<select :value="tax.parcel.landDraft?.declaredMode || ''" @change="setParcel('declaredMode',$event.target.value)"><option value="">待確認</option><option>公告土地現值</option><option>每平方公尺</option></select></label>
               <label>申報移轉現值單價（元／㎡）<input inputmode="decimal" :value="tax.parcel.landDraft?.declaredUnitValue" @input="setParcel('declaredUnitValue',$event.target.value)" placeholder="按每平方公尺申報時填寫"></label>
@@ -314,7 +314,7 @@
               <label>房屋稅籍編號<input inputmode="numeric" data-testid="d9-tax-no" :value="tax.selected.deedDraft?.taxNo" @input="put(tax.selected,'taxNo',$event.target.value)"></label>
               <label>房屋稅單所載地址<input :value="tax.selected.deedDraft?.houseAddress" :placeholder="tax.selected.address || '請核對房屋稅單'" @input="put(tax.selected,'houseAddress',$event.target.value)"></label>
               <label>房屋契約移轉價格（元）<input data-testid="d9-deed-price" inputmode="decimal" :value="tax.selected.deedDraft?.transferPrice" @input="put(tax.selected,'transferPrice',$event.target.value)" placeholder="依本戶契約填寫"></label>
-              <label>申報日期<input type="date" :value="tax.selected.deedDraft?.filingDate" @input="put(tax.selected,'filingDate',$event.target.value)"></label>
+              <label>申報日期<roc-date :model-value="tax.selected.deedDraft?.filingDate" @update:model-value="put(tax.selected,'filingDate',$event)"></roc-date></label>
               <label>申報契別<select :value="tax.selected.deedDraft?.caseType || ''" @change="put(tax.selected,'caseType',$event.target.value)"><option value="">待承辦核對</option><option>買賣</option><option>二親等間買賣</option><option>贈與</option><option>配偶贈與</option></select></label>
             </div>
             <template v-if="tax.buildings.length>1"><p>本戶共有部分：{{tax.matched.map(label).join('、') || '無已配對明細'}}</p><label><input type="checkbox" :checked="tax.reviewed" @change="tax.mark($event.target.checked)"> 我已核對本戶適用本案列示的買賣雙方與共有部分</label></template>
@@ -337,7 +337,7 @@
             <div class="grid">
               <label>文件種類<select v-model="entry.status"><option value="">請選擇</option><option>繳款書</option><option>繳納證明</option><option>免稅證明</option><option v-if="r.key==='landReceipt'">不課徵證明</option></select></label>
               <label>文件字號<input v-model.trim="entry.number"></label>
-              <label>文件日期<input type="date" v-model="entry.date"></label>
+              <label>文件日期<roc-date v-model="entry.date"></roc-date></label>
               <label>原件所載稅額（元）<input inputmode="numeric" v-model.trim="entry.amount"></label>
               <label>本案稅單附件<select v-model="entry.fileId"><option value="">請選取</option><option v-if="entry.fileId && !originals.some(f=>f.file_id===entry.fileId)" :value="entry.fileId">原連結待核對</option><option v-for="f in originals" :value="f.file_id">{{f.name}}</option></select></label>
             </div>

@@ -266,7 +266,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 })();
 </script>
 <script src="forms/vue.global.js"></script>
-<script src="forms/hg-forms-desk.js?v=d16"></script>
+<script src="forms/hg-forms-desk.js?v=d19"></script>
 <script src="forms/hg-reg-notes.js?v=d15"></script>
 <style>
 .reg-notes{margin:12px 0;padding:9px 12px;border:1px solid var(--line,#ced9dd);border-radius:6px}
@@ -283,13 +283,46 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-tax-pdf.js?v=d9"></script>
 <script src="forms/hg-land-tax.js?v=d9"></script>
 <script src="forms/hg-deed-tax.js?v=d9"></script>
-<script src="forms/hg-desk-tax.js?v=d9"></script>
+<script src="forms/hg-desk-tax.js?v=d19"></script>
 <script src="forms/hg-online-tax-format.js?v=d10"></script>
 <script src="forms/hg-online-tax.js?v=d10"></script>
 <script src="forms/hg-online-price.js?v=d10"></script>
 <script src="forms/hg-online-alerts.js?v=d10"></script>
 <script src="forms/hg-online-desk.js?v=d10"></script>
 <script src="forms/hg-desk-docs.js?v=d16"></script>
+<script src="forms/hg-flow.js?v=d19"></script>
+<script src="forms/hg-flow-ui.js?v=d19"></script>
+<style>
+/* D19：辦案流程（收件檢核、連件、規費交屋、範本、今日工作台、民國日期） */
+.flow-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}@media(max-width:1180px){.flow-cols{grid-template-columns:minmax(0,1fr)}}
+.flow-box{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;margin-bottom:12px;min-width:0}
+.card .flow-box h3{margin:0 0 8px}.flow-box h4{margin:10px 0 4px;color:var(--navy);font-size:13.5px}
+.flow-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.flow-pill{display:inline-block;border-radius:999px;padding:0 9px;font-size:12px;font-weight:700;background:#eef2f6;color:#475569}
+.flow-pill.err{background:#fee2e2;color:#991b1b}.flow-pill.warn{background:#fef3c7;color:#92400e}.flow-pill.ok{background:#dcfce7;color:#166534}
+.flow-sm{font-size:12px}.flow-inline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}
+.flow-docs-table{min-width:600px!important}.flow-docs-table input,.flow-docs-table select{min-width:0!important}.flow-docs-table td{vertical-align:top}.flow-docs-table td.c{text-align:center}.flow-docs-table td.c input{width:18px;min-width:18px;height:18px;margin-top:4px}
+.flow-docs-table select{padding:4px;border:1px solid var(--line-2);border-radius:4px;font-size:12.5px}
+.flow-docs-table tr.st-已收 td{background:#f0fdf4}.flow-docs-table tr.st-免附 td,.flow-docs-table tr.st-已退還 td{opacity:.55}
+.flow-auto{list-style:none;margin:0;padding:0}.flow-auto li{padding:5px 8px;border-left:3px solid #cbd5e1;margin:4px 0;font-size:13px;background:#f8fafc}
+.flow-auto li.err{border-color:#dc2626;background:#fef2f2}.flow-auto li.warn{border-color:#f59e0b;background:#fffbeb}.flow-auto li.info{border-color:#60a5fa;background:#eff6ff}
+.flow-chk{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13px;border-bottom:1px dashed #eef2f6}.flow-chk input{margin-top:3px;flex:none}.flow-chk small{display:block;color:var(--muted);font-size:11.5px}
+.flow-hist{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px}.flow-hist label{display:block;margin:3px 0}
+.flow-fixes{margin:6px 0;padding-left:18px;font-size:13px}
+.flow-link{border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fbfdff}.flow-link.main{background:#eff6ff}.flow-link .mini{margin-left:4px}
+.flow-sub{border-left:3px solid var(--navy);padding:4px 0 4px 12px;margin:10px 0}
+.flow-hint{font-size:12.5px;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:4px 8px;margin:4px 0}
+.flow-today{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px}
+.flow-row{display:block;width:100%;text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:6px 9px;margin:4px 0;font-size:13px}.flow-row:hover{background:#f1f6fb}
+.flow-row b{display:block;color:var(--navy)}.flow-row span{display:block;color:#9a3412;font-size:12.5px}.flow-row small{color:var(--muted)}
+.flow-fields{border:1px dashed var(--line-2);border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:5px}.flow-fields>div{flex-basis:100%;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.flow-draft{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
+.roc{display:inline-flex;align-items:center;position:relative;min-width:0;width:100%;max-width:190px}.roc>input[type=text]{flex:1;min-width:0;width:100%;border:1px solid var(--line-2);border-radius:6px 0 0 6px;padding:6px 8px;font-size:13.5px;font-weight:400;color:#1f2937;background:#fff}
+.roc.bad>input[type=text]{border-color:#dc2626;background:#fef2f2}.roc-btn{border:1px solid var(--line-2);border-left:0;border-radius:0 6px 6px 0;background:#f8fafc;padding:6px 7px;font-size:12px;line-height:1.2}
+.roc>input.roc-native{position:absolute!important;right:0;bottom:0;width:1px!important;min-width:1px!important;height:1px!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
+.inline .roc{flex:1}.flow-docs-table .roc{width:112px}.flow-docs-table .roc>input[type=text]{padding:4px 5px;font-size:12.5px}.flow-docs-table .roc-btn{padding:4px 5px}.d14-filing .roc{width:150px}
+.tabs{flex-wrap:wrap}
+</style>
 <style>
 .online-desk fieldset{border:0;padding:0;margin:0;min-width:0}
 .online-title,.online-task,.online-nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -379,6 +412,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       <span v-if="operator">已登入：{{ operator }}　<a href="#" @click.prevent="signOut">登出</a></span>
       <a href="#" @click.prevent="openFeedback()" data-testid="desk-fb-link">意見回報{{ fbBadge ? '（' + fbBadge + ' 則新回覆）' : '' }}</a>
       <a href="#" :class="{on: view === 'feedback'}" @click.prevent="openFbView" data-testid="desk-fb-view-link">回報紀錄{{ fbOpenCount ? '（待處理 ' + fbOpenCount + '）' : '' }}</a>
+      <a href="#" :class="{on: view === 'today'}" @click.prevent="view = 'today'" data-testid="desk-today-link">今天要處理</a>
       <a href="#" :class="{on: view === 'roster'}" @click.prevent="toggleRoster" data-testid="desk-roster-link">{{ view === 'roster' ? '回到案件' : '客戶名冊' }}</a>
       <a href="./" target="_blank" rel="noopener">開啟背表</a>
       <a href="../mainmanagement/" target="_blank" rel="noopener">總管理</a>
@@ -387,8 +421,16 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
-    <b>作業台本次更新（11/25～11/26）</b>　先在左側點一件案件，就會看到：
+    <b>作業台本次更新（11/29）</b>　把顧代書與同業軟體的辦案細節補進來：
     <ul>
+      <li><b>今天要處理</b>：一打開就列出快到期、補正中、等客戶補文件、已送件未登錄辦結的案件。</li>
+      <li><b>連件</b>：買賣加貸款設定、加塗銷不必另開案件重打；申請書自動填「共 N 件第 M 件」，並可產生<b>抵押權設定契約書、登記清冊</b>（內政部原表）。</li>
+      <li><b>收件檢核</b>：依登記原因帶出應備文件、打勾收件、一鍵寫入附繳證件與份數、產生補件通知；送件前自動檢查必改與待確認項目。</li>
+      <li><b>補正紀錄</b>：照補正通知記一行，之後同案型、同一所的案件送件前會提醒。</li>
+      <li><b>規費・交屋・範本</b>：登記費、書狀費、印花稅試算；交屋稅費按日分算；公司自己的 Word 範本套印。</li>
+      <li><b>少打字</b>：日期直接打民國（1151129）；以前辦過的客戶、地建號、銀行、地政士資料一鍵帶入；Ctrl+S 存檔，忘了存也會留草稿。</li>
+    </ul>
+    <details><summary>11/25～11/26 的更新</summary><ul>
       <li><b>11/26 掃描謄本的層次面積表</b>：表格列很密時也讀得出一層、二層…與各層面積（層數、總面積驗算相符才補，補上的列仍請對照原件）。</li>
       <li><b>11/26 謄本辨識改用高精度模型</b>：「登記與稅務表單 → 從謄本帶入」旁可選「高精度／快速」。掃描檔、照片的錯字約少一半，掃描謄本的區段標題也不再被清空；第一次使用多下載約 21 MB。</li>
       <li><b>案件上方</b>：辦理進度（簽約→用印→完稅→送件→補正→辦結）、法定期限提醒、<b>快速登錄</b>（登記原因、記送件、收件字號）</li>
@@ -396,7 +438,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       <li><b>登記與稅務表單</b>：依登記原因自動列出適用書表（買賣公契／<b>贈與公契</b>、申請書含分割繼承），一次下載、申請書備註可引用切結用語</li>
       <li><b>私契・繼承・贈與・存檔</b>：私契 Word、房地合一試算、<b>繼承系統表（自動算應繼分）、遺產分割協議書、贈與稅試算</b>、案件檔案包 ZIP、PDF 存到本案文件</li>
       <li><b>收費與收據</b>：應收、已收、未收代書費</li>
-    </ul>
+    </ul></details>
     <button type="button" class="btn sm" @click="dismissNew" data-testid="d16-dismiss">知道了</button>
   </div>
   <div class="wrap">
@@ -527,7 +569,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         <p v-if="rosterView.length > 500" class="note">畫面只列前 500 位，請用搜尋縮小範圍；匯出會包含全部 {{ rosterView.length }} 位。</p>
         <p class="note">資料來自各案件的權利人／義務人與仲介欄（與背表共用），這裡只能看；要改電話、Email、即時通或同意狀態，請點案件，在「登記表單」修改後存檔。行銷或資訊分享只寄給「同意」的客戶；客戶表示不想再收到時，請改成「不同意」（個人資料保護法第 20 條）。匯出的檔案含客戶個資，用完請刪除。Google 聯絡人自動同步是下一步。</p>
       </div>
-      <div v-else-if="!sel" class="card empty" data-testid="desk-empty">請從左側選擇一件案件。<br>作業台只會修改您選定的這一件，存檔時會先確認沒有人同時改過。</div>
+      <flow-today v-else-if="view === 'today' || !sel" :rows="cases" :get-form="rowForm" :track="rowTrack" :is-mine="isMine" :name="myName" :loading="loading" @open="openFromToday"></flow-today>
       <template v-else>
         <div class="card">
           <div class="head">
@@ -541,11 +583,14 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
               <button type="button" class="btn primary" @click="saveCase" :disabled="saving || !dirty || !!sel.blocked" data-testid="desk-save">{{ saving ? '存檔中…' : '存檔' }}</button>
             </div>
           </div>
+          <div v-if="draft" class="flow-draft" data-testid="flow-draft">這台電腦留有 {{ draft.at }} 還沒存檔的修改{{ draft.stale ? '，但案件之後已被別人存過，不能直接恢復' : '' }}。
+            <button v-if="!draft.stale" type="button" class="btn sm primary" @click="draftRestore" data-testid="flow-draft-restore">恢復</button> <button type="button" class="btn sm" @click="draftExport">另存草稿檔</button> <button type="button" class="btn sm" @click="draftDrop">不要了</button></div>
           <div class="kv">
             <div><b>簽約日</b>{{ sel.row['簽約日'] || '—' }}</div>
             <div><b>成交總價</b>{{ w.totalPrice ? w.totalPrice + ' 萬' : '—' }}</div>
             <div><b>承辦</b>{{ sel.row['承辦'] || '—' }}</div>
             <div><b>受託業務</b>{{ w.ledgerService || '—' }}</div>
+            <div><b>送件前檢核</b><a href="#" class="linkbtn" @click.prevent="tab = 'flow'" data-testid="flow-head">{{ flowErr ? '必改 ' + flowErr + '，' : '' }}{{ flowWarn ? '請確認 ' + flowWarn + '，' : '' }}未收文件 {{ flowOpenDocs }}</a></div>
             <div><b>最後修改</b>{{ sel.row._updatedBy || '—' }} {{ sel.row._updatedAt || '' }}</div>
             <div><b>未收代書費</b><a href="#" class="linkbtn" @click.prevent="openReceiptsTab" data-testid="d13-head-unpaid">{{ !caseFee.due ? '未設定應收' : caseFee.unpaid ? money(caseFee.unpaid) + ' 元' : '已收齊' }}</a></div>
           </div>
@@ -559,15 +604,16 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <details class="d14-quick" :open="quickOpen" @toggle="quickOpen = $event.target.open" data-testid="d14-quick">
             <summary><b>快速登錄</b><span class="muted">　登記原因、送件、收件字號、補正、辦結</span><span v-if="!caseTypeName" class="d14-need">請先選登記原因</span><span v-else-if="!quickFilings.length" class="d14-need soft">尚未記送件</span></summary>
             <div class="d14-row">
-              <label>登記原因<select v-model="w.v50Reg.type" :disabled="!!sel.blocked" data-testid="d14-type"><option value="">{{ autoType ? '依受託業務（' + autoType + '）' : '請選擇' }}</option><option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option></select></label>
-              <button type="button" class="btn" @click="quickAddFiling" :disabled="!!sel.blocked" data-testid="d14-add">＋記送件（今天）</button>
+              <label>登記原因<select v-model="w.v50Reg.type" :disabled="!!sel.blocked" data-testid="d14-type"><option value="">{{ autoType ? '依受託業務（' + autoType + '）' : '請選擇' }}</option><option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option><option v-if="w.v50Reg.type && !TYPES.includes(w.v50Reg.type)" :value="w.v50Reg.type">{{ w.v50Reg.type }}</option></select></label>
+              <button type="button" class="btn" @click="quickAddFiling" :disabled="!!sel.blocked" data-testid="d14-add">＋記送件（今天）{{ flowSeq.length > 1 ? '，連件 ' + flowSeq.length + ' 件' : '' }}</button>
             </div>
             <div v-for="(f, i) in quickFilings" :key="f.id || i" class="d14-filing" :data-testid="'d14-filing-' + i">
               <label>類別<select v-model="f.kind" :disabled="!!sel.blocked"><option value="">請選擇</option><option v-for="k in FILING_KINDS" :key="k" :value="k">{{ k }}</option><option v-if="f.kind && !FILING_KINDS.includes(f.kind)" :value="f.kind">{{ f.kind }}</option></select></label>
-              <label>送件日<input type="date" v-model="f.filedDate" :disabled="!!sel.blocked"></label>
+              <label>送件日<roc-date v-model="f.filedDate" :disabled="!!sel.blocked"></roc-date></label>
               <label>收件字號<input v-model.trim="f.receipt" placeholder="例 南登字第 01234 號" :disabled="!!sel.blocked" :data-testid="'d14-receipt-' + i"></label>
               <label>辦理進度<select :value="f.status" @change="quickSetStatus(f, $event.target.value)" :disabled="!!sel.blocked" :data-testid="'d14-status-' + i"><option v-for="s in FILING_STATUS" :key="s" :value="s">{{ s }}</option></select></label>
-              <label v-if="f.status === '已辦結'">辦結日<input type="date" v-model="f.completedDate" :disabled="!!sel.blocked"></label>
+              <label v-if="f.status === '已辦結'">辦結日<roc-date v-model="f.completedDate" :disabled="!!sel.blocked"></roc-date></label>
+              <button v-if="f.status === '補正中'" type="button" class="mini" @click="tab = 'flow'">記補正事項</button>
               <span v-if="quickMissing(f).length" class="d14-miss">背表年度統計還缺：{{ quickMissing(f).join('、') }}</span>
               <span v-else class="muted">{{ f.verified === '已覆核' ? '背表已覆核' : '待背表收件覆核' }}</span>
             </div>
@@ -577,20 +623,23 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         </div>
 
         <div class="tabs">
-          <button type="button" :class="{on: tab === 'online'}" @click="tab = 'online'" data-testid="desk-tab-online">線上申報</button>
+          <button type="button" :class="{on: tab === 'flow'}" @click="tab = 'flow'" data-testid="desk-tab-flow">收件檢核<span v-if="flowErr" class="d13-dot" title="有必改項目">●</span></button>
           <button type="button" :class="{on: tab === 'forms'}" @click="tab = 'forms'" data-testid="desk-tab-forms">登記與稅務表單</button>
-          <button type="button" :class="{on: tab === 'docs'}" @click="tab = 'docs'" data-testid="desk-tab-docs">{{ isInherit ? '繼承書表・存檔' : caseTypeName === '贈與' ? '贈與稅・存檔' : '私契・房地合一・存檔' }}</button>
+          <button type="button" :class="{on: tab === 'online'}" @click="tab = 'online'" data-testid="desk-tab-online">線上申報</button>
+          <button type="button" :class="{on: tab === 'money'}" @click="tab = 'money'" data-testid="desk-tab-money">規費・交屋・範本</button>
+          <button type="button" :class="{on: tab === 'docs'}" @click="tab = 'docs'" data-testid="desk-tab-docs">{{ isInherit ? '繼承書表・存檔' : isGift ? '贈與稅・存檔' : '私契・房地合一・存檔' }}</button>
           <button type="button" :class="{on: tab === 'files'}" @click="openFilesTab" data-testid="desk-tab-files">文件</button>
           <button type="button" :class="{on: tab === 'receipts'}" @click="openReceiptsTab" data-testid="desk-tab-receipts">收費與收據<span v-if="caseFee.unpaid" class="d13-dot" title="有未收代書費">●</span></button>
           <button type="button" :class="{on: tab === 'reply'}" @click="tab = 'reply'" data-testid="desk-tab-reply">客戶回覆</button>
-          <button type="button" disabled title="下一步串接">報價（規劃中）</button>
         </div>
 
+        <div class="card" v-if="tab === 'flow'" data-testid="desk-flow"><flow-case :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked" @jump="flowJump"></flow-case></div>
+        <div class="card" v-if="tab === 'money'" data-testid="desk-money"><flow-money :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked"></flow-money></div>
         <div class="card" v-show="tab === 'online'" data-testid="desk-online">
           <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" @forms="tab = 'forms'"></online-desk>
         </div>
         <div class="card" v-show="tab === 'forms'" data-testid="desk-forms">
-          <nav class="d9-jump" aria-label="登記表單區段"><a href="#d9-registration">登記資料與備註</a> · <a href="#d9-taxes">稅務資料</a> · <a href="#d9-outputs">預覽及下載表單</a></nav>
+          <nav class="d9-jump" aria-label="登記表單區段"><a href="#d9-registration">登記資料與備註</a> · <a href="#flow-linked-top">連件</a> · <a href="#d9-taxes">稅務資料</a> · <a href="#d9-outputs">預覽及下載表單</a></nav>
           <div class="imp" data-testid="desk-import">
             <div class="row">
               <b style="color:var(--navy)">從謄本帶入</b>
@@ -691,7 +740,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
                         <td data-label="帶入這位賣方"><input type="checkbox" v-model="o.pick" :disabled="!ownerCan(o)" :aria-label="'帶入賣方' + (i + 1)" :data-testid="'desk-owner-pick-' + i"></td>
                         <td data-label="姓名" style="min-width:110px"><input v-model="o.name" aria-label="姓名" data-field="name" :class="hco('name')"><img v-if="o.ev.name" :src="o.ev.name" class="ev" alt="謄本姓名原字"></td>
                         <td data-label="統一編號" style="min-width:130px"><input v-model="o.id" aria-label="統一編號" data-field="id" @input="o.id = o.id.toUpperCase()" :class="hco('id')"><div :class="idCls(o)">{{ idHint(o) }}</div><img v-if="o.ev.id" :src="o.ev.id" class="ev" alt="謄本統一編號原字"></td>
-                        <td data-label="出生日期"><input type="date" v-model="o.birth" aria-label="出生日期" data-field="birth" :class="hco('birth')"></td>
+                        <td data-label="出生日期"><roc-date v-model="o.birth" aria-label="出生日期" data-field="birth" :class="hco('birth')"></roc-date></td>
                         <td data-label="住址" data-wide style="min-width:260px"><input v-model="o.address" aria-label="住址" data-field="address" class="wide" :class="hco('address')"><img v-if="o.ev.addr" :src="o.ev.addr" class="ev" alt="謄本住址原字"></td>
                         <td data-label="各筆權利範圍" data-wide style="font-size:12px">{{ o.shares.map(s => s.label + '：' + (s.share || '未讀到')).join('；') }}
                           <label>帶入賣方的持分<input v-model.trim="o.share" data-field="share" placeholder="未確認可留白"></label>
@@ -726,38 +775,42 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <h3 id="d9-registration" style="margin-top:14px">1. 登記資料</h3>
           <div class="grid">
             <label>登記原因
-              <select v-model="w.v50Reg.type"><option value="">依受託業務類別（目前：{{ autoType || '未選' }}）</option><option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option></select>
+              <select v-model="w.v50Reg.type"><option value="">依受託業務類別（目前：{{ autoType || '未選' }}）</option><option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option><option v-if="w.v50Reg.type && !TYPES.includes(w.v50Reg.type)" :value="w.v50Reg.type">{{ w.v50Reg.type }}</option></select>
             </label>
             <label>受理地政事務所（與背表紀錄簿「申請機關」同一欄）
-              <select v-model="w.ledgerAuthority"><option value="">請選擇</option><option v-for="o in officeOptions" :key="o" :value="o">{{ o }}</option></select>
+              <select v-model="w.ledgerAuthority" data-testid="desk-office"><option value="">請選擇</option><option v-for="o in officeOptions" :key="o" :value="o">{{ o }}</option></select>
             </label>
+            <label>資料管轄機關（跨所申請才填）<select v-model="w.v50Reg.jurisdiction"><option value="">同受理機關</option><option v-for="o in officeOptions" :key="o" :value="o">{{ o }}</option></select></label>
             <div v-if="w.v50Reg.online.agency.mode==='dual'"><b>登記代理地政士</b><div>買方　{{ w.v50Reg.online.agency.primary || '待填' }}<br>賣方　{{ w.v50Reg.online.agency.secondary || '待填' }}</div><button type="button" class="mini" @click="tab='online'">查看雙方委任與分工</button></div>
             <label v-else>登記代理地政士（與背表紀錄簿同一欄）
               <select v-model="w.ledgerRegistrationAgent"><option value="">同受託地政士（{{ w.ledgerAgent || '未選' }}）</option><option v-for="o in scrivenerOptions" :key="o" :value="o">{{ o }}</option></select>
             </label>
-            <label>公契立約日期<span class="inline"><input type="date" v-model="w.v50Reg.contractDate"><button type="button" class="mini" @click="w.v50Reg.contractDate = w.contractDate">同簽約日</button></span></label>
-            <label>原因發生日期<span class="inline"><input type="date" v-model="w.v50Reg.causeDate"><button type="button" class="mini" @click="w.v50Reg.causeDate = w.v50Reg.contractDate">同公契立約日</button></span></label>
-            <label>{{ caseTypeName === '贈與' ? '贈與權利價值（元，土地公告現值＋房屋評定現值）' : '公契買賣價款總金額（元）' }}<span class="inline"><input v-model="w.v50Reg.priceTotal" inputmode="numeric" placeholder="例 12,000,000"><button type="button" class="mini" @click="fillPrice">帶入成交總價</button></span></label>
+            <label>公契立約日期<span class="inline"><roc-date v-model="w.v50Reg.contractDate" data-testid="desk-contract-date"></roc-date><button type="button" class="mini" @click="w.v50Reg.contractDate = w.contractDate">同簽約日</button></span></label>
+            <label>原因發生日期<span class="inline"><roc-date v-model="w.v50Reg.causeDate" data-testid="desk-cause-date"></roc-date><button type="button" class="mini" @click="w.v50Reg.causeDate = w.v50Reg.contractDate">同公契立約日</button></span></label>
+            <label>{{ isGift ? '贈與權利價值（元，土地公告現值＋房屋評定現值）' : '公契買賣價款總金額（元）' }}<span class="inline"><input v-model="w.v50Reg.priceTotal" inputmode="numeric" placeholder="例 12,000,000" data-testid="desk-price"><button type="button" class="mini" @click="fillPrice">帶入成交總價</button></span></label>
           </div>
           <div class="grid" style="margin-top:8px">
-            <label>附繳證件（每行一項，最多 9 項）<span class="inline"><button type="button" class="mini" @click="fillAttachments">帶入買賣常用附件</button></span><textarea v-model="w.v50Reg.attachments" rows="3"></textarea></label>
+            <label>附繳證件（每行一項，最多 9 項，可寫「名稱×份數」）<span class="inline"><button type="button" class="mini" @click="fillAttachments">依登記原因帶入</button><button v-if="flowReuse.attach" type="button" class="mini" @click="reuse('attachments', flowReuse.attach)" :title="flowReuse.attach.text">沿用 {{ flowReuse.attach.no }}</button></span><textarea v-model="w.v50Reg.attachments" rows="3" data-testid="desk-attach"></textarea></label>
             <label>他項權利情形（公契）<textarea v-model="w.v50Reg.otherRights" data-testid="desk-reg-rights" rows="3" placeholder="核對原件後填寫"></textarea></label>
-            <div><label for="d9-notes-text">申請書備註</label><button type="button" class="mini" @click="openNotePicker" data-testid="d9-pick-note">引用常用註記或本案資料</button><textarea id="d9-notes-text" aria-label="申請書備註" v-model="w.v50Reg.applicationNotes" rows="3" data-testid="reg-notes-text" style="width:100%;margin-top:4px"></textarea></div>
+            <div><label for="d9-notes-text">申請書備註</label><button type="button" class="mini" @click="openNotePicker" data-testid="d9-pick-note">引用常用註記或本案資料</button><button v-if="flowReuse.notes" type="button" class="mini" @click="reuse('applicationNotes', flowReuse.notes)" :title="flowReuse.notes.text">沿用 {{ flowReuse.notes.no }}</button><textarea id="d9-notes-text" aria-label="申請書備註" v-model="w.v50Reg.applicationNotes" rows="3" data-testid="reg-notes-text" style="width:100%;margin-top:4px"></textarea></div>
             <label>公契其他約定事項<textarea v-model="w.v50Reg.remarks" rows="3"></textarea></label>
           </div>
 
           <hg-reg-notes :key="sel.key" :form="w" :locked="!!sel.blocked" v-model="w.v50Reg.applicationNotes"></hg-reg-notes>
 
+          <div id="flow-linked-top"><flow-linked :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked"></flow-linked></div>
+
           <h3>2. 標的明細</h3>
+          <datalist id="flow-districts"><option v-for="x in flowDistricts" :key="x" :value="x"></option></datalist><datalist id="flow-sections"><option v-for="x in flowSections" :key="x" :value="x"></option></datalist>
           <div class="tw">
             <table class="props" data-testid="desk-props">
               <thead><tr><th>種類</th><th>縣市</th><th>鄉鎮市區</th><th>段</th><th>小段</th><th>地號／建號</th><th>面積（㎡）</th><th>附屬建物（㎡）</th><th>建物門牌</th><th>移轉權利範圍</th><th></th></tr></thead>
               <tbody>
                 <tr v-for="(p, i) in w.v50Props" :key="i" :class="{common: p.common}">
                   <td class="kind">{{ p.common ? '共有部分' : p.kind }}<label v-if="p.common">所屬主建號<input v-model.trim="p.commonOf" placeholder="主建物建號"></label></td>
-                  <td><input v-model="p.city"></td><td><input v-model="p.district"></td><td><input v-model="p.section"></td><td><input v-model="p.subSection"></td>
-                  <td><input v-model="p.number" :placeholder="p.kind === '土地' ? '地號' : '建號'"></td>
-                  <td><input v-if="p.kind === '土地'" v-model="p.area" inputmode="decimal"><input v-else v-model="p.mainArea" inputmode="decimal" placeholder="面積合計"></td>
+                  <td><input v-model="p.city"></td><td><input v-model="p.district" list="flow-districts"></td><td><input v-model="p.section" list="flow-sections"></td><td><input v-model="p.subSection"></td>
+                  <td><input v-model="p.number" :placeholder="p.kind === '土地' ? '地號' : '建號'"><flow-prop-hint :prop="p" :index="flowIndex" :no="sel.row['編號']" :locked="!!sel.blocked"></flow-prop-hint></td>
+                  <td><input v-if="p.kind === '土地'" v-model="p.area" inputmode="decimal"><input v-else v-model="p.mainArea" inputmode="decimal" placeholder="面積合計"><span v-if="ping(p.kind === '土地' ? p.area : p.mainArea)" class="muted flow-sm">{{ ping(p.kind === '土地' ? p.area : p.mainArea) }} 坪</span></td>
                   <td><input v-if="p.kind === '建物'" v-model="p.attachedArea" inputmode="decimal"></td>
                   <td><input v-if="p.kind === '建物'" v-model="p.address" class="wide" :placeholder="p.common ? '（共有部分 屬 ' + (p.commonOf || '') + ' 建號）' : ''"></td>
                   <td><input v-model="p.transferShare" placeholder="全部、1/2…"></td>
@@ -773,13 +826,13 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             <button type="button" class="btn" @click="fillLandBuildNo" data-testid="desk-backform-landno">依明細更新背表「地建號」</button>
           </div>
 
-          <h3>3. 權利人／義務人（與背表、履保表、紀錄簿共用）</h3>
+          <h3 data-testid="desk-parties" id="desk-parties">3. 權利人／義務人（與背表、履保表、紀錄簿共用）</h3>
           <div v-for="(row, i) in partyRows" :key="row.side + i" class="party" :data-testid="'desk-party-' + i">
             <div v-if="row.person._draft" class="ptop"><span class="muted">新增的{{ row.side === '買方' ? '權利人（買方）' : '義務人（賣方）' }}，存檔後背表也會看到</span><button type="button" class="btn sm" @click="removePerson(row)">移除</button></div>
             <div class="grid">
               <label>{{ row.side === '買方' ? '權利人（買方）' : '義務人（賣方）' }}｜{{ row.person.role || '本人' }}<input v-model="row.person.name"></label>
               <label>身分證統一編號<input v-model="row.person.ledgerId"></label>
-              <label>出生日期<input type="date" v-model="row.person.ledgerBirth"></label>
+              <label>出生日期<roc-date v-model="row.person.ledgerBirth"></roc-date></label>
               <label>住所（戶籍地址）<input v-model="row.person.ledgerHome"></label>
               <label>電話<input v-model="row.person.phone"></label>
               <label>稅單送達／通訊地址（核對後填）<span class="inline"><input v-model="row.person.taxMailAddress"><button type="button" class="mini" :disabled="!row.person.ledgerHome" @click="copyMailAddress(row.person)">同戶籍地址</button></span></label>
@@ -789,6 +842,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
               <label>同意收到事務所資訊<select :value="row.person.infoConsent || ''" @change="setConsent(row.person, $event.target.value)" :data-testid="'desk-consent-' + i"><option value="">未詢問</option><option>同意</option><option>不同意</option></select><span v-if="row.person.infoConsentAt" class="muted">{{ row.person.infoConsent }}登記日 {{ row.person.infoConsentAt }}</span></label>
               <label>持分（權利範圍）<input v-model="row.person.v50Share" placeholder="全部、1/2…"></label>
             </div>
+            <flow-person-hint :person="row.person" :index="flowIndex" :no="sel.row['編號']" :locked="!!sel.blocked"></flow-person-hint>
             <p v-if="row.person.role === '代理人'" class="note">身分為「代理人」，不會列入權利人／義務人欄，請人工核對代理授權。</p>
           </div>
           <p v-if="!partyRows.length" class="note">此案尚未填寫買賣方。可按下方按鈕新增，或用上方「從謄本帶入」把所有權人帶入賣方。</p>
@@ -848,7 +902,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <div class="d9-actions" style="margin-top:6px"><button type="button" class="btn" @click="inhAddHeir" :disabled="!!sel.blocked">＋繼承人</button></div>
           <div class="grid" style="margin-top:6px">
             <label>申請人（簽名）<input v-model="w.v50Reg.inh.applicant" :disabled="!!sel.blocked"></label>
-            <label>文件日期<input type="date" v-model="w.v50Reg.inh.date" :disabled="!!sel.blocked"></label>
+            <label>文件日期<roc-date v-model="w.v50Reg.inh.date" :disabled="!!sel.blocked"></roc-date></label>
           </div>
           <template v-if="caseTypeName === '分割繼承'">
             <h4 style="margin:10px 0 4px">遺產分割方式（依標的明細）</h4>
@@ -866,12 +920,12 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <p class="note">登記申請書在「登記與稅務表單」產生（登記原因勾繼承或分割繼承）；遺產稅申報仍在國稅局辦理，免稅證明或完稅證明請上傳到「文件」。</p>
           </template>
 
-          <template v-else-if="caseTypeName === '贈與'">
+          <template v-else-if="isGift">
           <h3 style="margin-top:0">一、贈與稅：試算與申報資料表</h3>
           <p class="note" style="margin-top:0">贈與公契在「登記與稅務表單」產生（內政部原表套印）。贈與稅依遺產及贈與稅法第19至24條；115年免稅額每位贈與人每年 244 萬元。贈與行為發生後 30 日內申報。</p>
           <div class="grid">
             <label>贈與人<select v-model="w.v50Reg.gt.donor" :disabled="!!sel.blocked"><option value="">請選擇</option><option v-for="n in htSellers" :key="n">{{ n }}</option></select></label>
-            <label>贈與日（立約日）<input type="date" v-model="w.v50Reg.gt.date" :disabled="!!sel.blocked"></label>
+            <label>贈與日（立約日）<roc-date v-model="w.v50Reg.gt.date" :disabled="!!sel.blocked"></roc-date></label>
             <label>本次贈與財產價值（元）<input v-model.trim="w.v50Reg.gt.amount" inputmode="numeric" :disabled="!!sel.blocked" data-testid="d16-gt-amount"></label>
             <label>本年度先前已贈與（元）<input v-model.trim="w.v50Reg.gt.priorAmount" inputmode="numeric" :disabled="!!sel.blocked"></label>
             <label>本年度已納贈與稅（元）<input v-model.trim="w.v50Reg.gt.priorTax" inputmode="numeric" :disabled="!!sel.blocked"></label>
@@ -899,7 +953,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <div v-if="pcCheck.miss.length" class="alert warn" data-testid="d15-pc-miss">還缺：{{ pcCheck.miss.join('、') }}（可先產生，缺漏處會留白）</div>
           <div v-if="pcCheck.warn.length" class="alert warn">{{ pcCheck.warn.join('；') }}</div>
           <div class="grid">
-            <label>交付買方審閱日<input type="date" v-model="w.v50Reg.pc.reviewDate" :disabled="!!sel.blocked"></label>
+            <label>交付買方審閱日<roc-date v-model="w.v50Reg.pc.reviewDate" :disabled="!!sel.blocked"></roc-date></label>
             <label>土地價款（元，可空白）<input v-model.trim="w.v50Reg.pc.landPrice" inputmode="numeric" :disabled="!!sel.blocked"></label>
             <label>建物價款（元，可空白）<input v-model.trim="w.v50Reg.pc.buildPrice" inputmode="numeric" :disabled="!!sel.blocked"></label>
             <label>違約金上限（總價 %，不得超過 15）<input v-model.trim="w.v50Reg.pc.penaltyPct" inputmode="numeric" :disabled="!!sel.blocked"></label>
@@ -914,8 +968,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <div class="grid">
             <label>出售人<select v-model="w.v50Reg.ht.seller" :disabled="!!sel.blocked"><option value="">請選擇</option><option v-for="n in htSellers" :key="n">{{ n }}</option></select></label>
             <label>取得原因<select v-model="w.v50Reg.ht.acquireWay" :disabled="!!sel.blocked"><option>買賣</option><option>繼承</option><option>受贈</option><option>自地自建</option><option>其他</option></select></label>
-            <label>取得日<input type="date" v-model="w.v50Reg.ht.acquireDate" :disabled="!!sel.blocked" data-testid="d15-ht-acq"></label>
-            <label>交易日（完成移轉登記日）<input type="date" v-model="w.v50Reg.ht.saleDate" :disabled="!!sel.blocked" data-testid="d15-ht-sale"></label>
+            <label>取得日<roc-date v-model="w.v50Reg.ht.acquireDate" :disabled="!!sel.blocked" data-testid="d15-ht-acq"></roc-date></label>
+            <label>交易日（完成移轉登記日）<roc-date v-model="w.v50Reg.ht.saleDate" :disabled="!!sel.blocked" data-testid="d15-ht-sale"></roc-date></label>
             <label>成交價額（元）<input v-model.trim="w.v50Reg.ht.price" inputmode="numeric" :disabled="!!sel.blocked" data-testid="d15-ht-price"></label>
             <label>原始取得成本（元）<input v-model.trim="w.v50Reg.ht.cost" inputmode="numeric" :disabled="!!sel.blocked" data-testid="d15-ht-cost"></label>
             <label>取得、改良及移轉費用（元）<span class="inline"><input v-model.trim="w.v50Reg.ht.fee" @input="w.v50Reg.ht.feeEstimated = false" inputmode="numeric" :disabled="!!sel.blocked"><button type="button" class="mini" @click="htEstimateFee" :disabled="!!sel.blocked">無單據估算</button></span></label>
@@ -1202,11 +1256,11 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   const SUPABASE = 'https://stsbxxredsudldyxwqpw.supabase.co';
   const KEY = 'sb_publishable_Ii9luYqjDErotcRxiBVEtw_StDtZc5w';
   const ENDPOINT = `${SUPABASE}/rest/v1/nexus_data?id=eq.1`;
-  const TYPES = ['買賣', '贈與', '繼承', '分割繼承', '共有物分割', '抵押權設定', '抵押權塗銷'];
-  const FORM_LIST = [{ id: 'registration-application', name: '土地登記申請書' }, { id: 'sale-contract', name: '土地建築改良物所有權買賣移轉契約書（公契）' }, { id: 'gift-contract', name: '土地建築改良物所有權贈與移轉契約書（公契）' }, ...HGDeskTax.forms];
+  const TYPES = HGFlow.TYPES;
+  const FORM_LIST = [{ id: 'registration-application', name: '土地登記申請書' }, { id: 'sale-contract', name: '土地建築改良物所有權買賣移轉契約書（公契）' }, { id: 'gift-contract', name: '土地建築改良物所有權贈與移轉契約書（公契）' }, { id: 'mortgage-contract', name: '土地建築改良物抵押權設定契約書' }, { id: 'register-list', name: '登記清冊' }, ...HGDeskTax.forms];
   const OFFICES = ['臺南市臺南地政事務所', '臺南市東南地政事務所', '臺南市安南地政事務所', '臺南市永康地政事務所', '臺南市歸仁地政事務所', '臺南市新化地政事務所', '臺南市麻豆地政事務所', '臺南市佳里地政事務所', '臺南市鹽水地政事務所', '臺南市白河地政事務所', '臺南市玉井地政事務所'];
   const SCRIVENERS = ['楊翊晟', '楊明宗'];
-  const REG_DEFAULT = { type: '', causeDate: '', contractDate: '', priceTotal: '', attachments: '', otherRights: '', applicationNotes: '', remarks: '' };
+  const REG_DEFAULT = { type: '', jurisdiction: '', causeDate: '', contractDate: '', priceTotal: '', attachments: '', otherRights: '', applicationNotes: '', remarks: '' };
   const trim = v => String(v ?? '').trim();
   const clone = v => JSON.parse(JSON.stringify(v));
   const stable = v => JSON.stringify(v, (_, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, k) => (o[k] = x[k], o), {}) : x);
@@ -1236,7 +1290,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   }
 
   createApp({
-    components: { OnlineDesk: HGOnlineDesk.component, ImportEvidence: HGImportReview.evidenceComponent, 'hg-reg-notes': window.HGRegNotes?.component || { template: '<p class="muted">備註引用未載入，仍可直接編輯申請書備註。</p>' }, DeskTaxInputs: HGDeskTax.inputs },
+    components: { OnlineDesk: HGOnlineDesk.component, ImportEvidence: HGImportReview.evidenceComponent, 'hg-reg-notes': window.HGRegNotes?.component || { template: '<p class="muted">備註引用未載入，仍可直接編輯申請書備註。</p>' }, DeskTaxInputs: HGDeskTax.inputs,
+      FlowToday: HGFlowUI.Today, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
     setup() {
       const cases = ref([]), loading = ref(false), loadError = ref(''), loadedAt = ref('');
       const q = ref(''), scope = ref('active');
@@ -1261,7 +1316,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const operator = ref('');
 
       // D12：辦理進度與法定期限。只讀背表既有欄位（簽約、用印、完稅、送件明細、結案時間），不新增資料、不改存檔。
-      const D12_TAX_TYPES = ['買賣', '贈與', '交換', '共有物分割'];
+      const D12_TAX_TYPES = HGFlow.TYPES.filter(x => HGFlow.TYPE[x].tax);
       const D12_LAW = {
         tax: '土地稅法第49條、契稅條例第16條：訂約日起 30 日內申報（計入訂約日）',
         reg: '土地法第72、73條、土地登記規則第33條：權利變更之日起 1 個月內申請；逾期每 1 個月罰登記費 1 倍，最高 20 倍',
@@ -1389,17 +1444,25 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         if (!f.v50Reg.gt || typeof f.v50Reg.gt !== 'object') f.v50Reg.gt = { donor: '', date: '', amount: '', priorAmount: '', priorTax: '', deduct: '', spouse: false, marriage: false };
         HGDeskTax.init(f);
         HGOnlineDesk.init(f);
+        // D19 辦案流程（只在 v50Reg 內，背表 D10 已保留整個 v50Reg）
+        for (const k of ['docs', 'fixLog', 'linked']) if (!Array.isArray(f.v50Reg[k])) f.v50Reg[k] = [];
+        if (!f.v50Reg.checks || typeof f.v50Reg.checks !== 'object') f.v50Reg.checks = {};
+        f.v50Reg.mortgage = { ...HGFlow.mortInfo(), ...(f.v50Reg.mortgage || {}), bank: { ...HGFlow.bankInfo(), ...((f.v50Reg.mortgage || {}).bank || {}) } };
+        f.v50Reg.release = { owner: '賣方', ...(f.v50Reg.release || {}), bank: { ...HGFlow.bankInfo(), ...((f.v50Reg.release || {}).bank || {}) } };
+        if (!f.v50Reg.handover || !Array.isArray(f.v50Reg.handover.rows)) f.v50Reg.handover = HGFlow.handoverInit(f);
         if (!Array.isArray(f.sellers)) f.sellers = []; if (!Array.isArray(f.buyers)) f.buyers = [];
         ['ledgerAuthority', 'ledgerRegistrationAgent', 'ledgerAgent', 'ledgerService', 'landBuildNo', 'totalPrice', 'contractDate', 'address', 'propertyName'].forEach(k => { if (f[k] == null) f[k] = ''; });
         return { f, blocked };
       };
       const openRow = row => {
         clearImport();
+        if (sel.value && !draft.value) draftRemove(sel.value.key);
         const { f, blocked } = buildForm(row);
         sel.value = { key: caseKey(row), caseId: row._caseId || '', row, base: stable(row), blocked };
         w.value = f; snap.value = stable(deskSubset(f));
         ckLoadRecord(row); fbTrack = [];
         saveMsg.value = { ok: true, msg: '' }; genMsg.value = '';
+        draftLoad();
         syncCaseUrl(row._caseId);
       };
       const openCase = c => { if (saving.value) return; if (sel.value && sel.value.key === caseKey(c)) return; if (!confirmLeave()) return; openRow(c); };
@@ -1423,7 +1486,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           if (stable(remote) !== sel.value.base) throw new Error(`這件案件在您開啟後已被修改（${remote._updatedBy || '其他同仁'} ${remote._updatedAt || ''}）。為避免覆蓋，這次沒有存檔；請記下修改，按「重新載入此案」後再改。`);
           const before = payload.length, f = clone(w.value), next = clone(remote), a = window.hgCaseAccess || {};
           if (!next._caseId) next._caseId = (crypto.randomUUID ? crypto.randomUUID() : 'case-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-          next._form_json = JSON.stringify(f);
+          next._form_json = JSON.stringify(HGFlow.prune(clone(f)));
           next._sellers_json = JSON.stringify(f.sellers); next._buyers_json = JSON.stringify(f.buyers);
           next['地建號'] = f.landBuildNo;
           next['客戶姓名(買/賣方)'] = `${f.sellers.map(s => s.name).join('、')}、${f.buyers.map(b => b.name).join('、')}`;
@@ -1440,7 +1503,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           const written = await api(`${ENDPOINT}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ payload: out }) });
           if (!Array.isArray(written) || written.length !== 1) throw new Error('雲端沒有寫入（目前帳號可能沒有存檔權限），請聯絡楊翊晟。');
           const li = cases.value.indexOf(sel.value.row); if (li > -1) cases.value.splice(li, 1, next);
-          sel.value = { ...sel.value, key: caseKey(next), caseId: next._caseId, row: next, base: stable(next) }; snap.value = stable(deskSubset(f)); ckAfterSave(); try { fbAfterSave(); } catch (e) {}
+          sel.value = { ...sel.value, key: caseKey(next), caseId: next._caseId, row: next, base: stable(next) }; snap.value = stable(deskSubset(f)); ckAfterSave(); draftRemove(sel.value.key); draft.value = null; try { fbAfterSave(); } catch (e) {}
           syncCaseUrl(next._caseId);
           saveMsg.value = { ok: true, msg: `已存檔 ${time.slice(11, 16)}（變更 ${changed.length} 欄）` };
         } catch (e) { saveMsg.value = { ok: false, msg: '存檔失敗：' + e.message }; }
@@ -1473,26 +1536,36 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       };
       const officeOptions = computed(() => [...new Set([...OFFICES, ...(w.value && w.value.ledgerAuthority ? [w.value.ledgerAuthority] : [])])]);
       const scrivenerOptions = computed(() => [...new Set([...SCRIVENERS, ...(w.value && w.value.ledgerRegistrationAgent ? [w.value.ledgerRegistrationAgent] : [])])]);
-      const caseRecord = () => {
-        const f = w.value, reg = f.v50Reg, rows = partyRows.value, dual = HGOnlineDesk.registration(f);
+      // D19：link 傳入連件時，產生該件的申請書資料（標的與當事人沿用本案）
+      const caseRecord = link => {
+        const f = w.value, reg = f.v50Reg, rows = partyRows.value, mainType = trim(reg.type) || autoType.value, type = link ? trim(link.type) : mainType, dual = link ? null : HGOnlineDesk.registration(f);
+        const info = HGFlow.typeInfo(type), seq = HGFlow.linkSequence(f, mainType), at = seq.find(x => x.id === (link ? link.id : 'main')) || { index: 1, total: 1 };
+        const flowParties = link || info.mort || info.ev === 'release' ? HGFlow.partiesFor(type, f) : null;
         return {
-          caseNumber: trim(sel.value.row['編號']) || '未編號', title: trim(f.propertyName || sel.value.row['案名']), type: trim(reg.type) || autoType.value,
+          caseNumber: trim(sel.value.row['編號']) || '未編號', title: trim(f.propertyName || sel.value.row['案名']), type, typeInfo: info, mortgage: reg.mortgage, ...(flowParties && flowParties.length ? { applicants: flowParties } : {}), ...(link ? { fileTag: type } : {}),
           parties: rows.filter(r => r.person.role !== '代理人').map(r => ({ role: r.side, name: trim(r.person.name), birthDate: r.person.ledgerBirth || '', identityNo: trim(r.person.ledgerId), address: trim(r.person.ledgerHome), phone: trim(r.person.phone), share: trim(r.person.v50Share) })),
           properties: f.v50Props.map(p => ({ ...p, area: p.kind === '建物' ? (p.mainArea || p.area || '') : (p.area || '') })),
           agentsOmitted: rows.some(r => r.person.role === '代理人'),
-          registration: { priceTotal: trim(reg.priceTotal), contractDate: reg.contractDate || '', causeDate: reg.causeDate || '', office: trim(f.ledgerAuthority), attachments: reg.attachments || '', dual, agentName: dual ? '' : agentName.value, agentPhone: dual ? dual.phone : reg.online.agency.profiles.primary.phone || '', otherRights: reg.otherRights || '', remarks: reg.remarks || '', applicationNotes: reg.applicationNotes || '' }
+          registration: { priceTotal: trim(reg.priceTotal), contractDate: reg.contractDate || '', causeDate: (link ? link.causeDate : reg.causeDate) || '', office: trim(f.ledgerAuthority), jurisdiction: trim(reg.jurisdiction), refDoc: (link && link.ref) || info.ref || '', linkTotal: at.total, linkIndex: at.index, attachments: (link ? link.attachments : reg.attachments) || '', dual, agentName: dual ? '' : agentName.value, agentPhone: dual ? dual.phone : (agentPerson.value && agentPerson.value.phone) || '', agentPerson: dual ? null : agentPerson.value, otherRights: reg.otherRights || '', remarks: reg.remarks || '', applicationNotes: (link ? link.applicationNotes : reg.applicationNotes) || '' }
         };
       };
+      const mortRecord = () => { const f = w.value, mainType = trim(f.v50Reg.type) || autoType.value, hit = HGFlow.linkSequence(f, mainType).find(x => HGFlow.typeInfo(x.type).ev === 'mortgage'), rec = caseRecord(hit && hit.link || undefined); rec.applicants = HGFlow.partiesFor('抵押權設定', f); rec.registration.contractDate = rec.registration.causeDate || rec.registration.contractDate; delete rec.fileTag; return rec; };
+      const listRecord = () => { const f = w.value, mainType = trim(f.v50Reg.type) || autoType.value, hit = HGFlow.linkSequence(f, mainType).find(x => HGFlow.typeInfo(x.type).ref === '登記清冊'); const rec = caseRecord(hit && hit.link || undefined); if (hit && hit.link) rec.fileTag = hit.type; return rec; };
+      const linkForms = computed(() => w.value ? HGFlow.linkSequence(w.value, trim(w.value.v50Reg.type) || autoType.value).filter(x => x.link).map(x => ({ id: 'link:' + x.id, name: '土地登記申請書：' + x.type + '（第 ' + x.index + ' 件）', link: x.link })) : []);
+      const recordOf = t => t.link ? caseRecord(t.link) : t.id === 'mortgage-contract' ? mortRecord() : t.id === 'register-list' ? listRecord() : caseRecord();
       const formReview = computed(() => {
         const record = w.value ? caseRecord() : null;
-        return Object.fromEntries(FORM_LIST.map(t => {
+        return Object.fromEntries([...FORM_LIST, ...linkForms.value].map(t => {
           if (!record) return [t.id, { warnings: [], blocking: [] }];
+          if (t.link) return [t.id, { warnings: window.HGForms?.preflight('registration-application', caseRecord(t.link)) || [], blocking: [] }];
+          if (t.id === 'mortgage-contract') { const r = mortRecord(), m = r.mortgage || {}; return [t.id, { warnings: window.HGForms?.preflight(t.id, r) || [], blocking: !trim(m.bank && m.bank.name) ? ['請先在「連件 → 抵押權設定資料」填銀行（抵押權人）。'] : !r.applicants.some(p => /義務人/.test(p.role)) ? ['請先填義務人（提供擔保者）。'] : [] }]; }
+          if (t.id === 'register-list') return [t.id, { warnings: window.HGForms?.preflight(t.id, listRecord()) || [], blocking: [] }];
           if (t.tax) return [t.id, tax.review(t.id)];
           if (t.id === 'registration-application' && record.registration.dual && (record.type !== '買賣' || !record.registration.dual.note)) {
             return [t.id,{warnings:[],blocking:['請在「線上申報 → 承辦與委任」填妥買賣雙方各自委任的兩位地政士，並確認本案登記原因為買賣。']}];
           }
           const warnings = window.HGForms?.preflight(t.id, record) || [];
-          if (t.id === 'gift-contract' && record.type !== '贈與') return [t.id, { warnings: [], blocking: ['本表適用贈與，請先把登記原因選為「贈與」。'] }];
+          if (t.id === 'gift-contract' && !HGFlow.isGift(record.type)) return [t.id, { warnings: [], blocking: ['本表適用贈與，請先把登記原因選為「贈與」。'] }];
           if (t.id === 'sale-contract' && record.type && record.type !== '買賣') {
             return [t.id, { warnings: [], blocking: ['本案登記原因為「' + record.type + '」，本表適用買賣。'] }];
           }
@@ -1515,7 +1588,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         w.value.landBuildNo = text;
       };
       const fillPrice = () => { const n = Number(String(w.value.totalPrice || '').replace(/,/g, '')); if (!n) return alert('背表成交總價（萬）未填。'); w.value.v50Reg.priceTotal = Math.round(n * 10000).toLocaleString('en-US'); };
-      const fillAttachments = () => { if (trim(w.value.v50Reg.attachments) && !confirm('附繳證件已有內容，要改成常用範本嗎？')) return; w.value.v50Reg.attachments = ['契約書正副本', '土地建物所有權狀', '身分證明文件', '印鑑證明', '土地增值稅繳（免）稅證明', '契稅繳（免）稅證明'].join('\n'); };
+      const fillAttachments = () => { const type = caseTypeName.value; if (!type) return alert('請先選登記原因。'); const lines = HGFlow.attachLines(w.value.v50Reg.docs.length ? w.value.v50Reg.docs : HGFlow.defaultDocs(type, w.value)); if (!lines.length) return alert('「' + type + '」沒有預設的附繳證件，請自行填寫。'); if (trim(w.value.v50Reg.attachments) && !confirm('附繳證件已有內容，要改成以下項目嗎？\n' + lines.join('\n'))) return; w.value.v50Reg.attachments = lines.join('\n'); };
 
       const scriptLoads = new Map();
       function loadScript(src) {
@@ -1542,15 +1615,15 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const download = (bytes, name) => { const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); };
       // D15：產生單份 PDF 的核心（原 generate 內容抽出，供預覽、下載、檔案包、存雲端共用）
       const buildFormOutput = async id => {
-        const H = window.HGForms, item = FORM_LIST.find(t => t.id === id);
-        const input = clone(item.tax ? tax.record(id) : caseRecord());
+        const H = window.HGForms, item = FORM_LIST.find(t => t.id === id) || linkForms.value.find(t => t.id === id), tid = item.link ? 'registration-application' : id;
+        const input = clone(item.tax ? tax.record(id) : recordOf(item));
         const number = trim(sel.value.row['編號']) || '未編號';
         if (!window.PDFLib) await loadScript('forms/pdf-lib.min.js');
         if (!window.fontkit) await loadScript('forms/fontkit.umd.min.js');
         if (item.tax) return { bytes: await tax.engine(id).generate(input), filename: number + '_' + item.name + '_草稿.pdf' };
-        const template = H.TEMPLATES[id];
+        const template = H.TEMPLATES[tid];
         const [templateBytes, fontBytes] = await Promise.all([getBytes('forms/' + template.file, template.sha256), getBytes('forms/NotoSansTC-Regular.ttf')]);
-        return await H.generate(id, input, { PDFLib: window.PDFLib, fontkit: window.fontkit, templateBytes, fontBytes });
+        return await H.generate(tid, input, { PDFLib: window.PDFLib, fontkit: window.fontkit, templateBytes, fontBytes });
       };
       const generate = async (id, preview = false) => {
         if (genBusy.value || !w.value || blocks.value[id]?.length) return;
@@ -1571,18 +1644,23 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       };
       // D12：一次下載全部可產生的草稿；書表清單提示尚未提供的常用書表
       const D12_SET_TODO = {
-        買賣: ['登記清冊', '地政士委任書'],
-        贈與: ['登記清冊（贈與公契、贈與稅資料表已可產生）'],
-        繼承: ['登記清冊', '遺產稅申報書（國稅局）'],
-        分割繼承: ['登記清冊', '遺產稅申報書（國稅局）'],
-        抵押權設定: ['抵押權設定契約書', '登記清冊'],
+        贈與: ['贈與稅申報書（國稅局；資料表已可產生）'],
+        夫妻贈與: ['贈與稅申報書（國稅局；資料表已可產生）'],
+        繼承: ['遺產稅申報書（國稅局）'],
+        分割繼承: ['遺產稅申報書（國稅局）'],
+        遺囑繼承: ['遺產稅申報書（國稅局）'],
         抵押權塗銷: ['清償證明或塗銷同意書（銀行出具，核對即可）'],
-        共有物分割: ['共有物分割契約書（公契）', '登記清冊']
+        共有物分割: ['共有物分割契約書（公契）', '分割明細表、前後比較表'],
+        交換: ['交換移轉契約書（公契）'], 信託: ['信託契約書（公契）'], 權利價值變更: ['抵押權變更契約書'], 權利內容等變更: ['抵押權變更契約書']
       };
       const caseTypeName = computed(() => w.value ? d12TypeOf(w.value) : '');
       const caseSetTodo = computed(() => D12_SET_TODO[caseTypeName.value] || []);
       // D16：依登記原因只列適用的表單（買賣公契／贈與公契；繼承與抵押不列土增稅、契稅）
-      const formList = computed(() => { const t = caseTypeName.value; return FORM_LIST.filter(f => f.id === 'sale-contract' ? (!t || t === '買賣') : f.id === 'gift-contract' ? t === '贈與' : f.tax ? !/繼承|抵押權/.test(t) : true); });
+      const formList = computed(() => {
+        const t = caseTypeName.value, info = HGFlow.typeInfo(t), seq = w.value ? HGFlow.linkSequence(w.value, t).map(x => HGFlow.typeInfo(x.type)) : [];
+        const base = FORM_LIST.filter(f => f.id === 'sale-contract' ? (!t || t === '買賣') : f.id === 'gift-contract' ? HGFlow.isGift(t) : f.id === 'mortgage-contract' ? seq.some(x => x.ev === 'mortgage') : f.id === 'register-list' ? seq.some(x => x.ref === '登記清冊') : f.tax ? (!t || !!info.tax) : true);
+        return [...base.slice(0, 1), ...linkForms.value, ...base.slice(1)];
+      });
       const isInherit = computed(() => /繼承/.test(caseTypeName.value));
       const inhShares = computed(() => w.value && isInherit.value ? window.HGDeskDocs.inheritShares(w.value.v50Reg.inh.heirs) : { shares: [], notes: [] });
       const shareOfHeir = n => (inhShares.value.shares.find(s => s.name === n) || {}).share || '—';
@@ -1598,7 +1676,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const inhDoc = which => { const H = window.HGDeskDocs, blocksList = which === 'table' ? H.inheritBlocks(w.value) : H.partitionBlocks(w.value); return blocksList; };
       const inhPreview = which => openHtml(inhDoc(which), caseNo() + (which === 'table' ? ' 繼承系統表' : ' 遺產分割協議書'));
       const inhDownload = which => { dlBlob(window.HGDeskDocs.docx(inhDoc(which)), caseNo() + (which === 'table' ? '_繼承系統表_草稿.docx' : '_遺產分割協議書_草稿.docx'), DOCX); docMsg.value = '已下載' + (which === 'table' ? '繼承系統表' : '遺產分割協議書') + ' Word 草稿。'; };
-      const gtResult = computed(() => w.value && caseTypeName.value === '贈與' ? window.HGDeskDocs.giftTax(w.value.v50Reg.gt) : { ok: false, notes: [] });
+      const isGift = computed(() => HGFlow.isGift(caseTypeName.value));
+      const gtResult = computed(() => w.value && isGift.value ? window.HGDeskDocs.giftTax(w.value.v50Reg.gt) : { ok: false, notes: [] });
       const gtFill = () => { const g = w.value.v50Reg.gt, r = w.value.v50Reg; if (!trim(g.amount) && trim(r.priceTotal)) g.amount = String(r.priceTotal).replace(/[^\d]/g, ''); if (!trim(g.date)) g.date = r.contractDate || ''; if (!trim(g.donor) && htSellers.value.length === 1) g.donor = htSellers.value[0]; };
       const gtBlocks = () => window.HGDeskDocs.giftTaxBlocks(w.value, w.value.v50Reg.gt, gtResult.value, w.value.v50Reg.gt.donor);
       const gtPreview = () => openHtml(gtBlocks(), caseNo() + ' 贈與稅申報資料表');
@@ -1639,10 +1718,12 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             files.push({ name: no + '_繼承系統表_草稿.docx', data: window.HGDeskDocs.docx(inhDoc('table')) });
             if (caseTypeName.value === '分割繼承') files.push({ name: no + '_遺產分割協議書_草稿.docx', data: window.HGDeskDocs.docx(inhDoc('partition')) });
           }
+          if (HGFlow.handoverCalc(w.value.v50Reg.handover).ok) files.push({ name: no + '_交屋稅費分算表.docx', data: window.HGDeskDocs.docx(HGFlow.handoverBlocks(w.value, w.value.v50Reg.handover, { no })) });
+          files.push({ name: no + '_案件資料卡.docx', data: window.HGDeskDocs.docx(HGFlow.LETTERS.find(l => l.id === 'card').build(w.value, flowEnv.value)) });
           if (gtResult.value.ok) files.push({ name: no + '_贈與稅申報資料表_' + (trim(w.value.v50Reg.gt.donor) || '贈與人') + '.docx', data: window.HGDeskDocs.docx(gtBlocks()) });
           const notes = trim(w.value.v50Reg.applicationNotes);
           if (notes) files.push({ name: no + '_申請書備註與切結.txt', data: '﻿' + notes.replace(/\n/g, '\r\n') });
-          files.push({ name: no + '_案件資料備份.json', data: JSON.stringify({ 匯出: new Date().toISOString(), 編號: no, 案名: sel.value.row['案名'] || '', 版本: 'desk-D15', 表單: w.value }, null, 2) });
+          files.push({ name: no + '_案件資料備份.json', data: JSON.stringify({ 匯出: new Date().toISOString(), 編號: no, 案名: sel.value.row['案名'] || '', 版本: APP_VER, 表單: w.value }, null, 2) });
           dlBlob(window.HGDeskDocs.zip(files), no + '_案件檔案包_' + stamp8() + '.zip', 'application/zip');
           docMsg.value = `已下載檔案包（${files.length} 個檔案）` + (skipped.length ? '；未產生：' + skipped.join('；') : '') + '。可直接存到 NAS 的案件資料夾。';
         } catch (e) { docMsg.value = '檔案包產生失敗：' + (e && e.message ? e.message : e); }
@@ -1663,7 +1744,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
               const o = await buildFormOutput(t.id), objPath = `case/${dir}/${stampText()}-${rand6()}.pdf`, blob = new Blob([o.bytes], { type: 'application/pdf' });
               await putObject(objPath, blob, 'application/pdf');
               await api(`${SUPABASE}/rest/v1/case_files`, { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
-                case_id: id, case_no: trim(row['編號']), case_name: trim(row['案名'] || row['地址']).slice(0, 200), kind: t.tax ? 'tax' : t.id === 'sale-contract' ? 'contract' : 'other', path: objPath,
+                case_id: id, case_no: trim(row['編號']), case_name: trim(row['案名'] || row['地址']).slice(0, 200), kind: t.tax ? 'tax' : /contract$/.test(t.id) ? 'contract' : 'other', path: objPath,
                 name: o.filename.slice(0, 200), mime: 'application/pdf', size: blob.size, watermark: '', note: '作業台產生的草稿（未簽名）', created_by: who, updated_by: who }) });
               done.push(t.name);
             } catch (e) { failed.push(t.name + '：' + (e && e.message ? e.message : e)); }
@@ -1774,15 +1855,57 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         if (!w.value || (sel.value && sel.value.blocked)) return;
         const f = w.value, props = Array.isArray(f.v50Props) ? f.v50Props : [];
         const lands = props.filter(p => p.kind === '土地').length, builds = props.filter(p => p.kind === '建物' && !p.common).length;
-        f.v44Filings.push({ id: crypto.randomUUID ? crypto.randomUUID() : 'v44-' + Date.now() + '-' + Math.random().toString(36).slice(2), kind: KIND_OF_TYPE[d12TypeOf(f)] || '', customKind: '', filedDate: isoToday(),
+        if (flowErr.value && !confirm('送件前檢核還有 ' + flowErr.value + ' 項必改：\n' + flowChecks.value.filter(x => x.level === 'err').slice(0, 6).map(x => '・' + x.text).join('\n') + '\n\n仍要登錄送件嗎？')) return;
+        HGFlow.linkSequence(f, d12TypeOf(f)).forEach(x => f.v44Filings.push({ id: crypto.randomUUID ? crypto.randomUUID() : 'v44-' + Date.now() + '-' + Math.random().toString(36).slice(2), kind: KIND_OF_TYPE[x.type] || HGFlow.typeInfo(x.type).kind || '', customKind: '', filedDate: isoToday(),
           agency: trim(f.ledgerAuthority), customAgency: '', receipt: '', registrar: trim(f.ledgerRegistrationAgent) || trim(f.ledgerAgent), customRegistrar: '', mandateId: '', deliverer: '',
-          status: '已送件', completedDate: '', landCount: lands ? String(lands) : '', buildingCount: builds ? String(builds) : '', notes: '', verified: '待核對', reviewedFingerprint: '', reviewedBy: '', reviewedAt: '' });
+          status: '已送件', completedDate: '', landCount: lands ? String(lands) : '', buildingCount: builds ? String(builds) : '', notes: x.total > 1 ? '連件 ' + x.total + '-' + x.index + ' ' + x.type : '', verified: '待核對', reviewedFingerprint: '', reviewedBy: '', reviewedAt: '' }));
         quickOpen.value = true;
       };
       const quickSetStatus = (f, v) => { f.status = v; if (v === '已辦結' && !f.completedDate) f.completedDate = isoToday(); };
       const quickMissing = f => { const m = []; if (!f.filedDate) m.push('送件日'); if (!trim(f.agency === '其他機關' ? f.customAgency : f.agency)) m.push('地政機關'); if (!trim(f.receipt)) m.push('收件字號'); if (!trim(f.registrar === '其他' ? f.customRegistrar : f.registrar)) m.push('登記代理人'); if (!trim(f.kind === '其他' ? f.customKind : f.kind)) m.push('類別'); return m; };
       watch(() => sel.value && sel.value.key, () => { quickOpen.value = !!(w.value && (!d12TypeOf(w.value) || !quickFilings.value.length)); });
       const caseFee = computed(() => sel.value && w.value ? feeOf(sel.value.row, w.value) : feeOf(null, null));
+      // D19 辦案流程（Claude 2026-11-29）：沿用舊案、檢核、草稿保護
+      const flowIndex = computed(() => HGFlow.buildIndex(cases.value, rowForm));
+      const agentPerson = computed(() => {
+        const n = agentName.value; if (!n || !w.value) return null;
+        const ag = (w.value.v50Reg.online || {}).agency || {}, own = trim(ag.primary) === n ? (ag.profiles || {}).primary || {} : {}, old = flowIndex.value.agents.get(n) || {};
+        return { name: n, birthDate: own.birth || old.birth || '', identityNo: trim(own.id || old.id), address: trim(own.address || old.address), phone: trim(own.phone || old.phone) };
+      });
+      const flowDual = computed(() => w.value ? HGOnlineDesk.registration(w.value) : null);
+      const flowEnv = computed(() => ({ index: flowIndex.value, no: sel.value ? trim(sel.value.row['編號']) || '未編號' : '', staff: sel.value ? trim(sel.value.row['承辦']) : '', operator: operator.value, firm: loadFirm(), sign: loadFirm(), type: caseTypeName.value, date: isoToday(), dual: !!flowDual.value, dualOk: flowDual.value ? !!flowDual.value.note : undefined, idCheck: v => window.HGTranscript.idCheck(v) }));
+      const flowChecks = computed(() => w.value && sel.value ? HGFlow.autoChecks(w.value, { type: caseTypeName.value, idCheck: flowEnv.value.idCheck, dual: flowEnv.value.dual, dualOk: flowEnv.value.dualOk, officeOf: d => HGFlow.officeOf(flowIndex.value, d) }) : []);
+      const flowErr = computed(() => flowChecks.value.filter(x => x.level === 'err').length), flowWarn = computed(() => flowChecks.value.filter(x => x.level === 'warn').length);
+      const flowOpenDocs = computed(() => w.value ? (w.value.v50Reg.docs || []).filter(HGFlow.docOpen).length : 0);
+      const flowSeq = computed(() => w.value ? HGFlow.linkSequence(w.value, caseTypeName.value) : []);
+      const flowDistricts = computed(() => [...flowIndex.value.districts].sort((a, b) => a.localeCompare(b, 'zh-Hant'))), flowSections = computed(() => [...flowIndex.value.sections].sort((a, b) => a.localeCompare(b, 'zh-Hant')));
+      const flowReuse = computed(() => { const t = caseTypeName.value, no = sel.value && trim(sel.value.row['編號']), pick = m => { const x = m.get(t); return x && x.no && x.no !== no ? x : null; }; return t ? { attach: pick(flowIndex.value.attach), notes: pick(flowIndex.value.notes) } : {}; });
+      const reuse = (key, x) => { if (trim(w.value.v50Reg[key]) === x.text) return; if (trim(w.value.v50Reg[key]) && !confirm('目前內容：\n' + w.value.v50Reg[key] + '\n\n改成 ' + x.no + ' 的內容：\n' + x.text + '？')) return; w.value.v50Reg[key] = x.text; };
+      const flowJump = async (id, field) => {
+        if (id !== 'd14-type') tab.value = 'forms'; else quickOpen.value = true;
+        await Vue.nextTick();
+        if (id === 'desk-reg-notes') openNotePicker();
+        const anchor = document.getElementById(id) || document.querySelector('[data-testid="' + id + '"]'); if (!anchor) return;
+        anchor.scrollIntoView({ block: 'center' }); const el = anchor.matches('input,select,textarea,button') ? anchor : anchor.querySelector('input:not([type=checkbox]):not([type=file]),select,textarea'); if (el) el.focus({ preventScroll: true });
+        void field;
+      };
+      const openFromToday = row => { if (saving.value) return; view.value = 'case'; openCase(row); };
+      // 草稿：只存在這台電腦，存檔成功或換案就清掉，最多留 3 天
+      const DRAFT_KEY = 'hgDeskDraft:', draft = ref(null);
+      const fnv = s => { let n = 2166136261; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 16777619); return s.length + '-' + (n >>> 0).toString(16); };
+      const draftRemove = key => { clearTimeout(draftTimer); try { localStorage.removeItem(DRAFT_KEY + key); } catch (e) {} };
+      const draftLoad = () => {
+        draft.value = null; if (!sel.value || sel.value.blocked) return;
+        try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY + sel.value.key) || 'null'); if (!d) return; if (Date.now() - d.t > 3 * 864e5 || stable(d.data) === snap.value) return draftRemove(sel.value.key); draft.value = { ...d, stale: d.h !== fnv(sel.value.base) }; } catch (e) {}
+      };
+      let draftTimer = 0;
+      const draftSave = () => { if (!sel.value || !w.value || draft.value || sel.value.blocked) return; try { if (!dirty.value) localStorage.removeItem(DRAFT_KEY + sel.value.key); else localStorage.setItem(DRAFT_KEY + sel.value.key, JSON.stringify({ t: Date.now(), at: nowText().slice(5, 16), h: fnv(sel.value.base), data: deskSubset(w.value) })); } catch (e) {} };
+      watch(w, () => { clearTimeout(draftTimer); draftTimer = setTimeout(draftSave, 2000); }, { deep: true });
+      const draftRestore = () => { const d = draft.value; if (!d || d.stale) return; Object.entries(clone(d.data)).forEach(([k, v]) => { if (v !== undefined) w.value[k] = v; }); draft.value = null; saveMsg.value = { ok: true, msg: '已恢復草稿，請確認後存檔。' }; };
+      const draftDrop = () => { if (!confirm('確定不要這份草稿？丟掉後無法恢復。')) return; draftRemove(sel.value.key); draft.value = null; };
+      const draftExport = () => dlBlob(JSON.stringify(draft.value.data, null, 2), caseNo() + '_未存檔草稿.json', 'application/json');
+      try { Object.keys(localStorage).filter(k => k.startsWith(DRAFT_KEY)).forEach(k => { try { if (Date.now() - JSON.parse(localStorage.getItem(k)).t > 3 * 864e5) localStorage.removeItem(k); } catch (e) { localStorage.removeItem(k); } }); } catch (e) {}
+      window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 's') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); Vue.nextTick(() => { if (sel.value && view.value === 'case' && dirty.value && !saving.value && !sel.value.blocked) saveCase(); }); } });
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tab.value === 'receipts' && sel.value && sel.value.caseId && !rcpt.value.loading) loadReceipts(); });
 
       // D3 謄本帶入（Claude 2026-11-17）：電子謄本 PDF 在瀏覽器內讀取文字層，逐筆人工核對後才帶入「標的明細」
@@ -2658,7 +2781,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D18';
+      const APP_VER = 'desk-D19';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -2754,7 +2877,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const fbx = ref({ open: false, topic: FB_TOPICS[0], msg: '', attach: true, busy: false, done: '', ctx: null, ctxText: '' });
       let fbLastImport = null, fbLastFixed = [];
       const fbContext = () => {
-        const tabName = { forms: '登記表單', files: '文件', receipts: '收據', reply: '客戶回覆' };
+        const tabName = { flow: '收件檢核', money: '規費交屋範本', forms: '登記表單', files: '文件', receipts: '收據', reply: '客戶回覆' };
         const c = { tab: view.value === 'case' ? (tabName[tab.value] || tab.value) : view.value === 'roster' ? '客戶名冊' : '回報紀錄',
           device: (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? '手機／平板' : '電腦') + '，畫面寬 ' + window.innerWidth, ua: String(navigator.userAgent || '').slice(0, 160) };
         if (fbLastImport && sel.value && fbLastImport.caseKey === sel.value.key) { c.import = fbLastImport.log; c.fixed = fbLastFixed.slice(0, 30); }
@@ -2807,9 +2930,11 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         if (wantTab === 'reply' && sel.value) tab.value = 'reply';
         if (wantTab === 'files' && sel.value) openFilesTab();
         if (wantTab === 'online') tab.value = 'online';
+        if (wantTab === 'flow') tab.value = 'flow';
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
+        flowIndex, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, flowJump, openFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
         rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,
@@ -2826,7 +2951,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         FIRMS, NEED_LABEL, REPLY_STAGES, rp, replyTargets, replyTarget, replyNeeds, replyTodo, mailtoHref, smsHref, copyReply, regenReply,
         FB_TOPICS, FB_ST, fbState, fbv, fbx, fbReports, fbReportsView, fbOpenCount, fbBadge, fbStats, impHot, hc, hco, fbStCls, fbTime, fbCtx, fbLoad, fbRetry, fbEdit, fbSaveEdit, fbExport, openFeedback, submitFeedback, openFbView };
     }
-  }).mount('#desk');
+  }).component('roc-date', HGFlowUI.RocDate).mount('#desk');
 })();
 </script>
 </body>
