@@ -280,9 +280,9 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-transcript.js?v=d11"></script>
 <script src="forms/hg-import-review.js?v=d21"></script>
 <script src="forms/hg-feedback.js?v=d8"></script>
-<script src="forms/hg-tax-pdf.js?v=d21"></script>
-<script src="forms/hg-land-tax.js?v=d21"></script>
-<script src="forms/hg-deed-tax.js?v=d21"></script>
+<script src="forms/hg-tax-pdf.js?v=d22"></script>
+<script src="forms/hg-land-tax.js?v=d22"></script>
+<script src="forms/hg-deed-tax.js?v=d22"></script>
 <script src="forms/hg-desk-tax.js?v=d21"></script>
 <script src="forms/hg-online-tax-format.js?v=d10"></script>
 <script src="forms/hg-online-tax.js?v=d10"></script>
@@ -433,6 +433,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       <li><b>期限</b>：只用公契立約日推算，不再拿簽約日誤報逾期。</li>
       <li><b>背表特約</b>：案件上方直接看得到，並標出自用稅率、鑑界、代償等字眼。</li>
       <li><b>多筆土地</b>：核對勾一次，每筆土增稅申報書都能一次下載；移轉面積、公告現值、契約金額可一次帶入。</li>
+      <li><b>共有人多</b>：土增稅申報書超過 3 位、契稅超過 2 位時自動加印續頁。</li>
       <li><b>長門牌、多支電話</b>：不再讓整張表產不出來；放不下的格子留空並列出請手寫的內容。</li>
       <li><b>收據</b>：開立時沒選案件、但抬頭與當事人同名的收據，會列在該案供核對。</li>
       <li><b>段名與管轄</b>：內建臺南市 37 區地段清單，段名打錯、送錯所會提醒。</li>
@@ -1682,7 +1683,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       // D16：依登記原因只列適用的表單（買賣公契／贈與公契；繼承與抵押不列土增稅、契稅）
       const formList = computed(() => {
         const t = caseTypeName.value, info = HGFlow.typeInfo(t), seq = w.value ? HGFlow.linkSequence(w.value, t).map(x => HGFlow.typeInfo(x.type)) : [];
-        const base = allForms.value.filter(f => f.id === 'sale-contract' ? (!t || t === '買賣') : f.id === 'gift-contract' ? HGFlow.isGift(t) : f.id === 'mortgage-contract' ? seq.some(x => x.ev === 'mortgage') : f.id === 'register-list' ? seq.some(x => x.ref === '登記清冊') : f.tax ? (!t || !!info.tax) : true);
+        const base = allForms.value.filter(f => f.id === 'sale-contract' ? (!t || t === '買賣') : f.id === 'gift-contract' ? HGFlow.isGift(t) : f.id === 'mortgage-contract' ? seq.some(x => x.ev === 'mortgage') : f.id === 'register-list' ? seq.some(x => x.ref === '登記清冊') : f.tax ? (!t || !!info.tax) && (!(w.value && w.value.v50Props.length) || (f.id.startsWith('land-tax') ? tax.parcels.length > 0 : tax.buildings.length > 0)) : true);
         return [...base.slice(0, 1), ...linkForms.value, ...base.slice(1)];
       });
       const isInherit = computed(() => /繼承/.test(caseTypeName.value));
@@ -2836,7 +2837,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D21';
+      const APP_VER = 'desk-D22';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}

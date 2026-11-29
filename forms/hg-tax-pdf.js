@@ -114,7 +114,14 @@
     function markDraft(target, left = 29, top = 20) {
       target.drawText('草稿　待覆核', {x: left, y: target.getHeight() - top, font, size: 9, color: pdfLib.rgb(.47, .17, .13)});
     }
-    return { pdf, page, formPages, cell, write, tick, markDraft };
+    // D22：人數超過原表列數時，加印同一張原表當續頁（只填識別欄與其餘申報人）
+    async function continuation(text, left = 29) {
+      const [extra] = await pdf.copyPages(await pdfLib.PDFDocument.load(originals[0]), [0]);
+      pdf.addPage(extra);
+      extra.drawText(text, {x: left, y: extra.getHeight() - 20, font, size: 9, color: pdfLib.rgb(.47, .17, .13)});
+      return extra;
+    }
+    return { pdf, page, formPages, cell, write, tick, markDraft, continuation };
   }
   function firstPhone(value) {
     const s = clean(value).normalize('NFKC'), m = s.match(/0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4}(?:\s*(?:#|轉|分機)\s*\d+)?/);

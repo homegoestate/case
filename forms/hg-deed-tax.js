@@ -37,7 +37,7 @@
       blocking.push('共有部分與本次主建號的關聯待確認，請核對所屬主建號後再產生。');
     }
     if (common.some(p => !clean(p.number) || !clean(p.transferShare))) warnings.push('公設建號或持分比例未填齊，請依建物謄本核對。');
-    if (owners.length > 2 || newOwners.length > 2) blocking.push('官方主表原、新所有權人各有 2 列；超出請依填表須知另紙浮貼並用印。');
+    if (owners.length > 2 || newOwners.length > 2) warnings.push('原所有權人 ' + owners.length + ' 位、新所有權人 ' + newOwners.length + ' 位，官方主表各 2 列：第 3 位起印在續頁，請依填表須知浮貼並用印。');
     const caseType = clean(deed.caseType);
     const regType = clean(reg.type) || clean(w?.ledgerService);
     if (caseType && !kinds.has(caseType)) blocking.push('所選契稅案件類型超出這份草稿支援的買賣、贈與範圍。');
@@ -78,14 +78,16 @@
     const check = inspect(w);
     if (check.blocking.length) throw new Error(check.blocking.join('\n'));
     const { reg, deed, owners, newOwners, mains: [b], common } = values(w);
-    const { pdf, page, formPages, cell, write, tick, markDraft } = await scope.HGTaxPdf.open([
+    const { pdf, page, formPages, cell, write, tick, markDraft, continuation } = await scope.HGTaxPdf.open([
       ['deed-main.pdf', mainHash], ['deed-use.pdf', annexHash]
     ]);
     function date(value, columns) {
       const parts = dateParts(value);
       if (parts) parts.forEach((v, i) => cell(v, columns[i][0], 113, columns[i][1], 17, '日期', 9));
     }
+    let target = page;
     function party(p, top, bottom, middle) {
+      const cell = (...args) => write(target, ...args);
       const birth = dateParts(p.ledgerBirth) || [];
       cell(p.name, 92, top + 1, 51, bottom - top - 2, '所有權人姓名', 10, 2);
       cell(p.ledgerId, 146, top, 95, middle - top, '所有權人統一編號', 9);
@@ -111,8 +113,8 @@
     if (kinds.has(clean(deed.caseType))) { tick(225.7, 137.4); tick(...kinds.get(clean(deed.caseType))); }
     const ownerRows = [[215.2,241.3,227.6], [242.1,268.3,255.9]];
     const newOwnerRows = [[269.1,294.6,281.7], [295.4,320.1,307.7]];
-    owners.forEach((p, i) => party(p, ...ownerRows[i]));
-    newOwners.forEach((p, i) => party(p, ...newOwnerRows[i]));
+    owners.slice(0, 2).forEach((p, i) => party(p, ...ownerRows[i]));
+    newOwners.slice(0, 2).forEach((p, i) => party(p, ...newOwnerRows[i]));
     common.forEach((p, i) => {
       const left = 382.4 + 33.9 * i;
       cell(numberKey(p.number), left, 381.2, 31, 11.8, '公設建號', 8.5);
@@ -121,6 +123,13 @@
     // The annex's applicant/signature area is part of an affirmative land
     // self-use application. Copy the tax ID only; leave choices and signatures open.
     write(formPages[1], id, 193, 84.6, 106, 18.5, '附聯稅籍編號', 11);
+    for (let at = 2; at < Math.max(owners.length, newOwners.length); at += 2) {
+      target = await continuation('續頁：原、新所有權人第 ' + (at + 1) + ' 位起（草稿　待覆核，請浮貼並用印）');
+      write(target, clean(b.section).replace(/段$/, ''), 277, 80.4, 20, 12, '段名', 9);
+      write(target, numberKey(b.number), 277.3, 94, 60, 13, '建號', 10);
+      owners.slice(at, at + 2).forEach((p, i) => party(p, ...ownerRows[i]));
+      newOwners.slice(at, at + 2).forEach((p, i) => party(p, ...newOwnerRows[i]));
+    }
     pdf.setTitle('契稅申報書及附聯（草稿）');
     return pdf.save();
   }

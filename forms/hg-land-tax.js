@@ -42,7 +42,7 @@
     if (reason && !['買賣','贈與','配偶贈與'].includes(reason)) blocking.push('本次移轉原因超出可套印類別。');
     if (reason && (/買賣/.test(type) && reason !== '買賣' || /贈與/.test(type) && reason === '買賣')) blocking.push('移轉原因與案件登記類型不符。');
     if (!reason) warnings.push('請核對移轉原因。一般贈與與配偶贈與分列。');
-    if (sellers.length + buyers.length > 3) blocking.push('申報人表格最多 3 位原、新所有權人，超出請依官方格式另行申報。');
+    if (sellers.length + buyers.length > 3) warnings.push('申報人 ' + (sellers.length + buyers.length) + ' 位，原表只有 3 列：第 4 位起印在續頁，請騎縫用印；稽徵機關要求其他格式時依其規定。');
     if (!sellers.length) warnings.push('本筆原所有權人待填。');
     if (!buyers.length) warnings.push('本筆新所有權人待填。');
     const missing = [[land.district,'行政區'],[land.section,'段名'],[land.number,'地號'],[land.area,'整筆面積'],
@@ -83,18 +83,22 @@
     const {blocking} = inspect(w);
     if (blocking.length) throw new Error(blocking.join('\n'));
     const {reg, settings, land, draft, reason, sellers, buyers} = data(w);
-    const {pdf, page, cell, tick, markDraft} = await scope.HGTaxPdf.open([['land-main.pdf', hash]]);
+    const {pdf, page, cell, write, tick, markDraft, continuation} = await scope.HGTaxPdf.open([['land-main.pdf', hash]]);
     const scale = page.getWidth() / 990;
+    let target = page;
     function field(label, box, value, size = 8.5, lines = 1) {
       const [x,y,w,h] = box.map(v => v * scale);
-      cell(value, x + 1, y + 1, w - 2, h - 2, label, size, lines);
+      write(target, value, x + 1, y + 1, w - 2, h - 2, label, size, lines);
+    }
+    function seat() {
+      field('行政區', [70,283,47,52], land.district, 9, 2);
+      field('地段', [119,283,50,52], land.section, 9, 2);
+      field('小段', [171,283,49,52], land.subSection, 9, 2);
+      field('地號', [222,283,57,52], land.number, 8.5, 2);
     }
     const check = (x,y) => tick(x * scale, y * scale);
     field('受理分局', [660,150,67,24], clean(settings.branch).replace(/分局$/, ''));
-    field('行政區', [70,283,47,52], land.district, 9, 2);
-    field('地段', [119,283,50,52], land.section, 9, 2);
-    field('小段', [171,283,49,52], land.subSection, 9, 2);
-    field('地號', [222,283,57,52], land.number, 8.5, 2);
+    seat();
     const share = shareInfo(land.transferShare);
     if (share.full) check(284,250);
     if (share.fraction) { check(284,303); field('移轉持分', [337,287,40,46], share.fraction, 8, 2); }
@@ -114,7 +118,7 @@
     const reasonX = {買賣:429, 贈與:485, 配偶贈與:541}[reason];
     if (reasonX) check(reasonX,378);
     const parties = [...sellers.map(p => [p,'義務人']), ...buyers.map(p => [p,'權利人'])];
-    parties.forEach(([p, role], index) => {
+    const party = ([p, role], index) => {
       const y = [937,991,1045][index];
       field('申報人身分', [103,y,76,51], role);
       field('姓名', [183,y,72,51], p.name, 9, 2);
@@ -124,8 +128,15 @@
       field('當事人移轉範圍', [393,y,43,51], p.v50Share, 8, 2);
       field('戶籍地址', [501,y,297,25], p.ledgerHome, 8.5);
       field('電話', [857,y,106,51], scope.HGTaxPdf.firstPhone(p.phone), 8.5, 2);
-    });
+    };
+    parties.slice(0, 3).forEach(party);
     markDraft(page, 215, 18);
+    for (let at = 3; at < parties.length; at += 3) {
+      target = await continuation('續頁：申報人第 ' + (at + 1) + '～' + Math.min(at + 3, parties.length) + ' 位（草稿　待覆核，請騎縫用印）', 150);
+      seat();
+      [[202,375,59,21],[282,375,35,21],[337,375,35,21]].forEach((box,i) => field('立契日期', box, dt[i], 8.5));
+      parties.slice(at, at + 3).forEach(party);
+    }
     pdf.setTitle('臺南市土地增值稅（土地現值）申報書（草稿）');
     return pdf.save();
   }
