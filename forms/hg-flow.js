@@ -235,6 +235,7 @@
       if (!org && !has(p.ledgerBirth)) miss.push('出生日期'); if (!has(p.ledgerHome)) miss.push('住所');
       if (miss.length) add('err', `${side} ${S(p.name)} 缺：${miss.join('、')}。`, 'desk-parties');
       if (has(p.ledgerId) && !org && ctx.idCheck && ctx.idCheck(S(p.ledgerId)) === false) add('err', `${side} ${S(p.name)} 的身分證統一編號檢查碼不符，請對照原件。`, 'desk-parties');
+      if (root.HGVillages && has(p.ledgerHome)) { const v = root.HGVillages.check(p.ledgerHome); if (v.fixed.length) add('warn', `${side} ${S(p.name)} 的住所「${v.fixed.map(x => x[0]).join('、')}」在官方行政區、村里清單查不到，是不是「${v.fixed.map(x => x[1]).join('、')}」？`, 'desk-parties'); else if (v.issues.length) add('warn', `${side} ${S(p.name)} 的住所：${v.issues.join('；')}。`, 'desk-parties'); }
       if (!org && side === sN && !inh) { const a = ageAt(p.ledgerBirth, reg.contractDate); if (a !== null && a < 18) add('warn', `${side} ${S(p.name)} 未滿 18 歲：須由父母代理，並於申請書記明「確為未成年子女利益處分」（土地登記規則第39條）。`, 'desk-reg-notes'); }
       if (org && side === sN && !/處分程序/.test(S(reg.applicationNotes))) add('warn', `${side} ${S(p.name)} 是法人：備註應記明「確依有關法令規定完成處分程序，如有不實，願負法律責任」並蓋章（土地登記規則第42條）。`, 'desk-reg-notes');
     });

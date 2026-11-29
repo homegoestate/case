@@ -290,10 +290,14 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-online-alerts.js?v=d10"></script>
 <script src="forms/hg-online-desk.js?v=d10"></script>
 <script src="forms/hg-desk-docs.js?v=d21"></script>
-<script src="forms/hg-flow.js?v=d23"></script>
+<script src="forms/hg-flow.js?v=d24"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
 <script src="forms/hg-infer.js?v=d21"></script>
 <script src="forms/hg-flow-ui.js?v=d23"></script>
+<script src="forms/hg-villages.js?v=d24"></script>
+<script src="forms/hg-idcard.js?v=d24"></script>
+<script src="forms/hg-kcku.js?v=d24"></script>
+<script src="forms/hg-intake-ui.js?v=d24"></script>
 <style>
 /* D19：辦案流程（收件檢核、連件、規費交屋、範本、今日工作台、民國日期） */
 .flow-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}@media(max-width:1180px){.flow-cols{grid-template-columns:minmax(0,1fr)}}
@@ -320,6 +324,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .flow-infer{background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13.5px}.flow-infer ul{margin:6px 0;padding-left:18px}.flow-infer li{margin:2px 0;overflow-wrap:anywhere}
 .flow-notes{margin-top:8px;font-size:13px}.flow-notes summary{cursor:pointer}.flow-notes pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#f8fafc;border-radius:6px;padding:8px 10px;margin:6px 0 0}
 .d16-whatsnew summary{cursor:pointer}
+.intake{background:#f8fafc;border-color:#cbd5e1;margin:8px 0}.intake>summary{cursor:pointer}.intake-card{border-top:1px solid #e2e8f0;margin-top:8px;padding-top:4px}.intake .intake-diff td{background:#fff7ed}.intake td img{display:block;border:1px solid #e2e8f0;border-radius:4px}
 .flow-row b{display:block;color:var(--navy)}.flow-row span{display:block;color:#9a3412;font-size:12.5px}.flow-row small{color:var(--muted)}
 .flow-fields{border:1px dashed var(--line-2);border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:5px}.flow-fields>div{flex-basis:100%;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .flow-draft{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;margin-top:10px;font-size:13px}
@@ -429,6 +434,9 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
     <b>作業台更新（11/29）</b>　在辦案件的登記原因、標的、受理機關、文件清單<b>已經從背表帶好了</b>，請直接用；之後的新案件，打開按<b>「帶入並存檔」</b>就好。
     <details><summary>看其他更新</summary><ul>
+      <li><b>身分證、印鑑證明影本</b>：「登記與稅務表單 → 3. 權利人／義務人」選影本，姓名、證號、出生、住址辨識後核對帶入，並勾收文件；影像不上傳。</li>
+      <li><b>住址</b>：內建全國 368 個鄉鎮市區、7,781 個村里，打錯或辨識錯會提醒。</li>
+      <li><b>顧代書</b>：選 C:\KCKU 資料夾，打過的證號、住址、面積、持分、前次移轉可帶進本案。</li>
       <li><b>今天要處理</b>：改用背表的尾款日排工作；還沒建資料的案件可以在清單直接按「帶入」。</li>
       <li><b>期限</b>：只用公契立約日推算，不再拿簽約日誤報逾期。</li>
       <li><b>背表特約</b>：案件上方直接看得到，並標出自用稅率、鑑界、代償等字眼。</li>
@@ -787,6 +795,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             </div>
           </div>
 
+          <intake-kcku :key="sel.key + 'kc'" :work="w" :cases="kcku" :locked="!!sel.blocked" @loaded="setKcku"></intake-kcku>
           <h3 id="d9-registration" style="margin-top:14px">1. 登記資料</h3>
           <div class="grid">
             <label>登記原因
@@ -842,6 +851,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           </div>
 
           <h3 data-testid="desk-parties" id="desk-parties">3. 權利人／義務人（與背表、履保表、紀錄簿共用）</h3>
+          <intake-id-card :key="sel.key + 'id'" :work="w" :parties="partyRows" :tools="intakeTools" :locked="!!sel.blocked"></intake-id-card>
           <div v-for="(row, i) in partyRows" :key="row.side + i" class="party" :data-testid="'desk-party-' + i">
             <div v-if="row.person._draft" class="ptop"><span class="muted">新增的{{ row.side === '買方' ? '權利人（買方）' : '義務人（賣方）' }}，存檔後背表也會看到</span><button type="button" class="btn sm" @click="removePerson(row)">移除</button></div>
             <div class="grid">
@@ -1312,7 +1322,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
   createApp({
     components: { OnlineDesk: HGOnlineDesk.component, ImportEvidence: HGImportReview.evidenceComponent, 'hg-reg-notes': window.HGRegNotes?.component || { template: '<p class="muted">備註引用未載入，仍可直接編輯申請書備註。</p>' }, DeskTaxInputs: HGDeskTax.inputs,
-      FlowToday: HGFlowUI.Today, FlowInfer: HGFlowUI.Infer, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
+      IntakeIdCard: HGIntakeUI.IdCard, IntakeKcku: HGIntakeUI.Kcku, FlowToday: HGFlowUI.Today, FlowInfer: HGFlowUI.Infer, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
     setup() {
       const cases = ref([]), loading = ref(false), loadError = ref(''), loadedAt = ref('');
       const q = ref(''), scope = ref('active');
@@ -1895,7 +1905,13 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       watch(() => sel.value && sel.value.key, () => { quickOpen.value = !!(w.value && (!d12TypeOf(w.value) || !quickFilings.value.length)); });
       const caseFee = computed(() => sel.value && w.value ? feeOf(sel.value.row, w.value) : feeOf(null, null));
       // D19 辦案流程（Claude 2026-11-29）：沿用舊案、檢核、草稿保護
-      const flowIndex = computed(() => HGFlow.buildIndex(cases.value, rowForm));
+      // D24：身分證影本辨識與顧代書帶入（都只在這台電腦，按了才寫入畫面，仍要存檔）
+      const kcku = Vue.shallowRef([]), setKcku = list => { kcku.value = list; };
+      const intakeTools = { pdfjs: () => loadPdfjs(), pdfOpts: () => ({ cMapUrl: PDFJS + 'cmaps/', standardFontDataUrl: PDFJS + 'standard_fonts/' }), prepare: async (say, pct) => {
+        await loadScript('forms/hg-transcript-ocr.js?v=d18'); await loadScript(HG_OCR_JS); const want = ocrModel.value === 'fast' ? 'fast' : 'accurate'; if (window.HGOcr.ready && window.HGOcr.model === want) return;
+        say(want === 'accurate' ? '載入高精度辨識模型…（第一次約 ' + OCR_MB.accurate + ' MB，之後會記住）' : '載入辨識程式…'); const got = {}, onProgress = (l, g, t) => { got[l] = [g, t]; const v = Object.values(got); pct(Math.round(v.reduce((s, x) => s + x[0], 0) / Math.max(1, v.reduce((s, x) => s + x[1], 0)) * 100)); };
+        try { await window.HGOcr.init({ base: 'forms/ocr/', model: want, onProgress }); } catch (e) { if (want !== 'accurate') throw e; say('高精度模型載入失敗，改用快速模式…'); await window.HGOcr.init({ base: 'forms/ocr/', model: 'fast', onProgress }); } } };
+      const flowIndex = computed(() => HGKcku.extend(HGFlow.buildIndex(cases.value, rowForm), kcku.value));
       const agentPerson = computed(() => {
         const n = agentName.value; if (!n || !w.value) return null;
         const ag = (w.value.v50Reg.online || {}).agency || {}, own = trim(ag.primary) === n ? (ag.profiles || {}).primary || {} : {}, old = flowIndex.value.agents.get(n) || {};
@@ -2837,7 +2853,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D23';
+      const APP_VER = 'desk-D24';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -2990,7 +3006,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
-        flowIndex, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
+        flowIndex, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,
