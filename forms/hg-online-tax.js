@@ -76,6 +76,7 @@
       const templates = Vue.ref(FT.loadTemplates()), busy = Vue.ref(false), msg = Vue.ref(''), done = Vue.shallowRef(null);
       const result = Vue.computed(() => FT.plan(props.work,props.agency,{templates:templates.value}));
       const opt = Vue.computed(() => FT.options(props.work));
+      const signed = Vue.ref(''), stamp = Vue.computed(() => JSON.stringify([result.value.packages.map(p => [p.header,p.files.map(f => f.values)]),result.value.inferred,result.value.declares])), acked = Vue.computed(() => result.value.ok && signed.value === stamp.value);
       const setOpt = (k,v) => { const o = props.work.v50Reg.online, d = o.tax ||= {}; d.filing = {...(d.filing || {}),[k]:v}; };
       const lands = Vue.computed(() => array(props.work.v50Props).filter(p => object(p) && p.kind === '土地')), builds = Vue.computed(() => array(props.work.v50Props).filter(p => object(p) && p.kind === '建物' && !p.common));
       const owners = Vue.computed(() => people(props.work.sellers).filter(p => p.role !== '代理人').map(p => text(p.name)).filter(Boolean));
@@ -99,7 +100,7 @@
       async function make() {
         busy.value = true; msg.value = '';
         try {
-          const r = await FT.build(props.work,props.agency,{templates:templates.value});
+          const r = await FT.build(props.work,props.agency,{templates:templates.value,acknowledged:acked.value});
           for (const p of r.packages) { download(p.bytes,p.filename,'application/zip'); await new Promise(f => setTimeout(f,400)); }
           const names = r.packages.map(p => p.filename); emit('prepared',names.join('、')); await Vue.nextTick(); done.value = r.packages;
           msg.value = '已產生 ' + names.join('、') + '，並已讀回逐欄比對一致。';
@@ -109,9 +110,14 @@
         try { download('\uFEFF' + worksheet(props.work,props.agency),'本案-地方稅填報資料.txt','text/plain;charset=utf-8'); msg.value = '已下載逐筆填報資料，用畢請刪除。'; } catch (e) { msg.value = e.message; }
       }
       // 校準
-      const cal = Vue.reactive({report:null,error:'',busy:false,reason:'',use:'',annex:'',saved:''});
+      const cal = Vue.reactive({report:null,error:'',busy:false,reason:'',use:'',annex:'',saved:'',accepted:false});
+      const cmp = Vue.reactive({result:null,error:'',busy:false});
+      async function compareCase(event) {
+        const file = event.target.files?.[0]; event.target.value = ''; Object.assign(cmp,{result:null,error:''}); if (!file) return; if (file.size > 10 * 1024 * 1024) { cmp.error = '請選 10 MB 以內的 ZIP。'; return; }
+        cmp.busy = true; try { cmp.result = await FT.diffCase(new Uint8Array(await file.arrayBuffer()),props.work,props.agency,{templates:templates.value}); } catch (e) { cmp.error = e.message; } finally { cmp.busy = false; }
+      }
       async function calibrate(event) {
-        const file = event.target.files?.[0]; event.target.value = ''; Object.assign(cal,{report:null,error:'',saved:'',reason:'',use:'',annex:''}); if (!file) return;
+        const file = event.target.files?.[0]; event.target.value = ''; Object.assign(cal,{report:null,error:'',saved:'',reason:'',use:'',annex:'',accepted:false}); if (!file) return;
         if (file.size > 10 * 1024 * 1024) { cal.error = '請選 10 MB 以內的 ZIP。'; return; }
         cal.busy = true; try { cal.report = await FT.learn(new Uint8Array(await file.arrayBuffer())); } catch (e) { cal.error = e.message; } finally { cal.busy = false; }
       }
@@ -135,17 +141,20 @@
         catch { if (version !== copyVersion) return; copyFallback.value = field.value; copyMessage.value = '已選取' + field.label + '，請按 Ctrl+C、⌘C 或長按複製。'; await Vue.nextTick(); if (version === copyVersion) { copyInput.value?.focus(); copyInput.value?.select(); } }
       }
       Vue.watch(selected,clearCopy,{flush:'sync'}); Vue.onBeforeUnmount(clearCopy);
-      return {FT,OPEN,JUMP,templates,busy,msg,done,result,opt,setOpt,lands,builds,owners,at,other,priorView,priorSet,priorAdd,priorDel,floorView,floorSet,floorAdd,floorDel,deed,housePrice,rocYm,make,makeSheet,cal,calibrate,diff,usable,saveTemplate,forget,learned,seat:FT.seat,unitOf:FT.unitOf,structureOf:FT.structureOf,
+      Vue.watch(result,() => { cmp.result = null; cmp.error = ''; });
+      return {cmp,compareCase,signed,stamp,acked,FT,OPEN,JUMP,templates,busy,msg,done,result,opt,setOpt,lands,builds,owners,at,other,priorView,priorSet,priorAdd,priorDel,floorView,floorSet,floorAdd,floorDel,deed,housePrice,rocYm,make,makeSheet,cal,calibrate,diff,usable,saveTemplate,forget,learned,seat:FT.seat,unitOf:FT.unitOf,structureOf:FT.structureOf,
         sheet,categories,selected,choose,copyMessage,copyFallback,copyInput,copyField};
     },
     template: `
       <div class="d10-tax-online d26-tax">
         <div class="online-panel" data-testid="d26-tax">
           <h3>一鍵產生地方稅申報檔</h3>
-          <p>土地增值稅、契稅、印花稅一次產出，到官網「整批案件上傳（代書軟體）」選這個檔就能匯入，不必逐欄打。代碼、段碼、金額由程式算；檔案只在這台電腦產生，不經過網路。</p>
+          <p class="alert warn" data-testid="d27-trial"><b>試用：這個檔案的格式還沒有機關受理過的紀錄。</b>第一次請先用下方「跟顧代書同一案的檔案比一比」，確認相同再上傳。官網按「確定申報」就是正式申報，上傳前沒有預覽。</p>
+          <p>土地增值稅、契稅、印花稅產成一個檔，供官網「整批案件上傳（代書軟體）」使用。代碼、段碼、金額由程式算；檔案只在這台電腦產生，不經過網路。</p>
           <div class="grid2">
             <label>移轉原因<input :value="result.reason || '待確認'" readonly></label>
             <label>土地用途<select :value="opt.use" @change="setOpt('use',$event.target.value)" data-testid="d26-use"><option v-for="u in FT.USES" :key="u">{{u}}</option></select></label>
+            <label v-if="lands.length">土地類別（看謄本使用分區）<select :value="opt.zone" @change="setOpt('zone',$event.target.value)" data-testid="d27-zone"><option value="">請選</option><option v-for="z in FT.ZONES" :key="z">{{z}}</option></select></label>
             <label>印花稅<select :value="opt.stamp" @change="setOpt('stamp',$event.target.value)" data-testid="d26-stamp"><option value="separate">一起申報（土地、建物各一張）</option><option value="none">不隨檔（實貼或另行申報）</option></select></label>
             <label>契稅附聯（房屋使用情形）<select :value="opt.annex" @change="setOpt('annex',$event.target.value)" data-testid="d26-annex"><option value="none">不隨檔（另於官網或臨櫃申報）</option><option v-for="a in FT.ANNEX" :key="a" :value="a">{{a}}{{(templates.annex || {})[a] ? '' : '（要先校準）'}}</option></select></label>
           </div>
@@ -179,11 +188,19 @@
           <details v-if="result.packages.length" class="d9-work"><summary>看這次會產生的內容（{{result.packages.reduce((n,p)=>n+p.files.length,0)}} 個申報檔）</summary>
             <div v-for="p in result.packages" :key="p.town.town"><b>{{p.town.city}}{{p.town.town}}　機關代碼 {{p.town.org}}</b>
               <div v-for="f in p.files" :key="f.name">{{f.kind}}　{{f.label}}　<span v-for="s in f.show" :key="s[0]" class="muted">{{s[0]}} {{s[1]}}　</span></div></div></details>
-          <p class="d9-actions"><button type="button" class="btn primary" :disabled="!result.ok || busy" @click="make" data-testid="d26-make">{{busy ? '產生中…' : '產生申報檔（ZIP）'}}</button><span v-if="!result.ok" class="muted">還有 {{result.errors.length}} 項待補</span></p>
+          <div v-if="result.ok" class="d26-item" data-testid="d27-ack"><b>這份檔案會申報的選項</b><ul><li v-for="x in result.declares" :key="x">{{x}}</li></ul><b>推定的部分（舊申報檔沒有，請上傳前留意）</b><ul><li v-for="x in result.inferred" :key="x">{{x}}</li></ul>
+            <label class="online-check"><input type="checkbox" :checked="acked" @change="signed=$event.target.checked?stamp:''" data-testid="d27-ack-box"> 我已核對申報選項與內容，知道格式尚未經機關受理驗證</label></div>
+          <p class="d9-actions"><button type="button" class="btn primary" :disabled="!acked || busy" @click="make" data-testid="d26-make">{{busy ? '產生中…' : '產生申報檔（ZIP）'}}</button><span v-if="!result.ok" class="muted">還有 {{result.errors.length}} 項待補</span></p>
           <p v-if="msg" role="status" data-testid="d26-msg">{{msg}}</p>
           <ol v-if="done" class="d26-next" data-testid="d26-next"><li>開啟 <a :href="OPEN" target="_blank" rel="noopener noreferrer">地方稅網路申報</a>，以地政士憑證登入。</li><li>選「整批案件上傳（代書軟體）」，選剛下載的 <b>{{done.map(p=>p.filename).join('、')}}</b>，按確定申報。</li><li>官網會給各稅收件編號：記到下方「機關回執與補正追蹤」，再按作業台「存檔」。</li><li><b>檔案內有身分證字號與地址，申報完請從「下載」資料夾刪除。</b></li></ol>
           <p class="note">按「確定申報」就是正式申報。請先核對上面的內容；若官網顯示格式錯誤，請保留訊息，不要改檔案內容重送。</p>
         </div>
+        <details class="online-panel" data-testid="d27-compare"><summary>跟顧代書同一案的檔案比一比（不必送件就能驗證）</summary>
+          <p>同一案先用顧代書產生申報 ZIP，再選進來。程式在這台電腦逐欄比對，只顯示哪一欄不同，不顯示內容，檔案不會上傳。</p>
+          <label>選擇顧代書產生的同一案 ZIP <input type="file" accept=".zip,application/zip" @change="compareCase" data-testid="d27-cmp-file"></label>
+          <p v-if="cmp.busy || cmp.error" role="status">{{cmp.error || '比對中…'}}</p>
+          <div v-if="cmp.result" data-testid="d27-cmp-result"><p><b>{{cmp.result.same ? '完全相同。' : '有不同，請先確認再上傳。'}}</b></p><ul class="flow-auto"><li v-for="r in cmp.result.rows" :key="r.name" :class="r.state==='both' && !r.diff.length && !r.extra && !r.missing && r.order ? 'info' : 'warn'">{{r.name}}：{{r.state !== 'both' ? '顧代書的檔案沒有或無法比對' : !r.diff.length && !r.extra && !r.missing && r.order ? '相同' : [r.diff.length ? '內容不同 ' + r.diff.join('、') : '', r.extra ? '顧代書多 ' + r.extra + ' 欄' : '', r.missing ? '顧代書少 ' + r.missing + ' 欄' : '', r.order ? '' : '順序不同'].filter(Boolean).join('；')}}</li><li v-if="cmp.result.only" class="warn">顧代書另有 {{cmp.result.only}} 個檔案，作業台沒有。</li></ul></div>
+        </details>
         <details class="online-panel" data-testid="d26-calibrate"><summary>用受理過的申報檔校準（換年度、政府改版、贈與或自用時用）</summary>
           <p>選一份機關已受理的申報 ZIP（顧代書在 C:\\網路報稅）。程式在這台電腦比對格式有沒有改版，並學會這一類的代碼。<b>只記 1～2 個字的代碼，不記姓名、證號、地址、金額，檔案不會上傳。</b></p>
           <label>選擇申報 ZIP <input type="file" accept=".zip,application/zip" @change="calibrate" data-testid="d26-cal-file"></label>
@@ -197,11 +214,12 @@
               <label>這份檔案的土地用途<select v-model="cal.use" data-testid="d26-cal-use"><option value="">請選</option><option v-for="u in FT.USES" :key="u">{{u}}</option></select></label>
               <label v-if="cal.report.annexCode">這份檔案的附聯使用情形<select v-model="cal.annex" data-testid="d26-cal-annex"><option value="">不確定（不記）</option><option v-for="a in FT.ANNEX" :key="a">{{a}}</option></select></label></div>
             <p v-if="diff">{{diff.length ? '與內建不同 ' + diff.length + ' 處：' + diff.join('；') : '與內建的代碼完全相同。'}}</p>
-            <button type="button" class="btn" :disabled="!usable" @click="saveTemplate" data-testid="d26-cal-save">記住這一類的代碼</button> <span v-if="cal.reason && cal.use && !usable" class="muted">這份檔案的格式不同，不能拿來產檔。</span>
+            <label class="online-check"><input type="checkbox" v-model="cal.accepted" data-testid="d27-cal-accepted"> 這份檔案機關已受理（有收件編號）</label>
+            <button type="button" class="btn" :disabled="!usable || !cal.accepted" @click="saveTemplate" data-testid="d26-cal-save">記住這一類的代碼</button> <span v-if="cal.reason && cal.use && !usable" class="muted">這份檔案的格式不同，不能拿來產檔。</span>
           </div>
           <p v-if="cal.saved" role="status" data-testid="d26-cal-saved">{{cal.saved}}</p>
           <p v-if="learned.length">這台電腦已校準：<span v-for="k in learned" :key="k">{{k.replace('|','・')}}（{{templates[k].when}}）<button type="button" class="mini" @click="forget(k)">移除</button>　</span></p>
-          <p class="note">內建格式 {{FT.FORMAT.version}}，{{FT.FORMAT.checked}} 核對（{{FT.FORMAT.verified}}；{{FT.FORMAT.manual}}）。官方沒有公開完整的欄位代碼表，除一般買賣外，其他類別要先校準才會開放產檔。</p>
+          <p class="note">內建格式 {{FT.FORMAT.version}}，{{FT.FORMAT.checked}} 核對（{{FT.FORMAT.verified}}；{{FT.FORMAT.manual}}）。官方沒有公開完整的欄位代碼表；贈與、自用等類別要先校準才會開放產檔。</p>
         </details>
         <details class="online-panel" data-testid="d12-copy-panel"><summary>改在官網逐欄填：複製或下載填報資料</summary>
           <p><button type="button" class="btn sm" @click="makeSheet" data-testid="d10-tax-worksheet">下載逐筆填報資料（文字）</button>　<a :href="OPEN" target="_blank" rel="noopener noreferrer">開啟地方稅網路申報</a></p>

@@ -1,9 +1,11 @@
 /* 地方稅網路申報「整批案件上傳（代書軟體）」產檔（Claude 2026-11-29，D26）。
    來源：財政部地方稅網路申報手冊 M035 第 1.8 節、離線版手冊 M020 第 3.9 節與官方離線版 3.1.07 隨附說明文件（每筆土地、每棟建物各一檔，
-   每檔列全部原、新所有權人與持分；印花稅可分開 2 張；HEADER 檔數不含本身），加上公司自有的申報檔結構（只取欄位與代碼，不含任何個人資料）。
+   每檔列全部原、新所有權人與持分；印花稅可分開 2 張；HEADER 檔數不含本身），加上一份公司舊申報檔的結構（一土一建一買一賣、有附聯；
+   只取欄位與代碼，不含任何個人資料）。那份舊檔沒有機關受理紀錄，所以本程式的格式「尚未經機關受理驗證」：
+   樣本裡沒有的情形分兩種：代碼不知道的擋下（errors）；只是筆數、人數等排列推定的列在 inferred，承辦確認後才給檔。
    三個原則：
    1. 個資：全部在這台電腦的記憶體處理，不上傳、不寫入瀏覽器儲存區、不寫紀錄；校準只留下最多 2 個字的代碼。
-   2. 穩定：沒有依據的代碼不猜，直接擋下並說明；產檔後立刻把檔案讀回來逐欄比對，不一致就不給檔。
+   2. 穩定：沒有依據的代碼不猜，直接擋下並說明；推定的排列要承辦確認；產檔後立刻把檔案讀回來逐欄比對，不一致就不給檔。
    3. 更新：格式版本集中在 FORMAT；用機關受理過的申報檔可核對格式有沒有改版，也可學會其他類別的代碼。 */
 (function (root) {
   'use strict';
@@ -11,7 +13,7 @@
   const SEC = root.HGSecCodes || (node ? require('./hg-seccodes.js') : null);
   if (node && !root.HGOnlineTaxFormat) require('./hg-online-tax-format.js');
   const FMT = root.HGOnlineTaxFormat;
-  const FORMAT = { version: 'V1.05', checked: '2026-11-29', verified: '公司申報檔結構（一般買賣）', manual: 'M035 第 1.8 節、M020 第 3.9 節' };
+  const FORMAT = { version: 'V1.05', checked: '2026-11-29', verified: '只對照過 1 份公司舊申報檔，沒有機關受理紀錄', manual: 'M035 第 1.8 節、M020 第 3.9 節' };
   const S = v => (v === null || v === undefined) ? '' : String(v).trim();
   const arr = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
   const nf = v => S(v).normalize('NFKC').replace(/\s+/g, '');
@@ -109,7 +111,8 @@
   const seat = p => [p.district, p.section, p.subSection].map(S).join('') + S(p.number) + (p.kind === '土地' ? '地號' : '建號');
   const ANNEX = ['供住家自住', '供住家非自住', '供營業使用', '非住家非營業'], NO_ANNEX = '契稅附聯不隨檔：這種檔案的寫法依官方說明推定，第一次上傳請看官網檢核結果；房屋使用情形另於官網或臨櫃申報。';
   const STRUCTURES = ['鋼筋混凝土造', '鋼骨鋼筋混凝土造', '鋼骨造', '鋼構造', '加強磚造', '磚造', '木造', '混合構造'];
-  const options = work => ({ stamp: 'separate', use: '一般用地', annex: 'none', ...(((((work || {}).v50Reg || {}).online || {}).tax || {}).filing || {}) });
+  const ZONES = ['都市土地', '非都市土地'];
+  const options = work => ({ stamp: 'separate', use: '一般用地', zone: '', annex: 'none', ...(((((work || {}).v50Reg || {}).online || {}).tax || {}).filing || {}) });
 
   /* 全部檢查都在這裡；errors 有任何一項就不產檔。每項錯誤帶 at（要補的位置），畫面直接給輸入格。 */
   function plan(work, agency, env = {}) {
@@ -123,6 +126,7 @@
     const key = reason + '|' + opt.use, tpl = reason ? templateOf(key, env.templates) : null, chtTpl = reason ? (templateOf(reason + '|一般用地', env.templates) || tpl) : null;
     if (reason && !tpl) err(`「${reason}・${opt.use}」的申報代碼還沒有依據，不猜代碼。請用下方「用受理過的申報檔校準」選一份同類案件，或改在官網逐欄填報。`, 'template');
     if (tpl && builds.length && !(chtTpl && chtTpl.cht)) err(`「${reason}」的契稅代碼還沒有依據，請選一份有房屋的同類申報檔校準。`, 'template');
+    if (lands.length && opt.zone !== '都市土地') err(opt.zone ? '非都市土地的類別代碼還沒有依據（舊申報檔是都市土地），請在官網填報。' : '請選都市土地或非都市土地（看土地謄本的使用分區，空白通常是都市土地，仍請核對）。', opt.zone ? 'manual' : 'zone');
     if (!lands.length && !builds.length) err('標的明細沒有土地或建物。', 'props');
     if (builds.some(b => !S(b.number))) err('未辦保存登記的房屋請在官網填報（建號欄有特別規定）。', 'props');
     commons.forEach(c => { const m = builds.filter(b => S(c.commonOf) === S(b.number) && ['city', 'district', 'section', 'subSection'].every(k => nf(c[k]) === nf(b[k]))); if (m.length !== 1) err(`共有部分 ${S(c.number) || '（未填建號）'} 對不到唯一的主建物，請在標的明細填「所屬主建號」。`, 'props'); });
@@ -235,8 +239,18 @@
     });
     packages.forEach(p => p.files.forEach(f => f.keys.forEach(k => { const v = f.values[k]; if (v === undefined) { err(`內部錯誤：${f.kind}缺少欄位 ${k}，請回報。`, 'bug'); return; } const bad = badChar(v); if (bad) err(`${f.kind}「${f.label}」的${/NM/.test(k) ? '姓名' : /ADD/.test(k) ? '地址' : k}有申報檔不能表示的字「${bad}」，請在官網填報。`, 'manual'); })));
     if (packages.length > 1) warnings.push(`標的分屬 ${packages.length} 個行政區，會產生 ${packages.length} 個申報檔，請逐一上傳。`);
+    // 樣本沒有、靠排列規則推定的部分：逐項列給承辦看，確認後才給檔
+    const inferred = [], more = (cond, text) => { if (cond && !inferred.includes(text)) inferred.push(text); }, calibrated = !!(tpl && /^校準/.test(tpl.from)), all = packages.flatMap(p => p.files), L1 = all.filter(f => f.name.startsWith('AVM')), B1 = all.filter(f => f.name.startsWith('CHT'));
+    if (packages.length) {
+      more(!calibrated, '整體格式只對照過 1 份公司舊申報檔，沒有機關受理紀錄。');
+      more(true, '「申報日」欄填公契立約日（舊申報檔兩者相同，官方未公開欄位定義）。');
+      more(L1.length > 1 || B1.length > 1, '多筆土地或多戶：檔案編號依序排列是推定。'); more((who.O || []).length > 1 || (who.N || []).length > 1, '多位所有權人：欄名依序編號是推定。'); more(L1.some(f => Number(f.values.PRES) > 1), '前次移轉多列：欄名與持分寫法是推定。');
+      more(!L1.length || !B1.length, '只有土地或只有建物：舊申報檔兩者都有。'); more(B1.some(f => f.values.PUB_FACs !== '1'), '共有部分不是 1 筆：欄位增減是推定。'); more(B1.some(f => f.values.HOU_ATT_YN_MK === 'N'), '契稅附聯不隨檔：舊申報檔有附聯，不隨檔的寫法是推定。');
+      more(packages.length > 1, '跨行政區分檔：分法是推定。'); more(packages.some(p => p.town.org !== '74'), '受理機關不是新化分局：機關代碼取自申報軟體設定表，沒有實際申報檔可核對。'); more(all.filter(f => f.name.startsWith('SMI')).some(f => /等\d+[筆戶]$/.test(f.values.VOUCH_TARGET)), '印花稅多筆合併一張：憑證標的文字是推定。');
+    }
+    const declares = !packages.length ? [] : [...(L1.length ? ['土地增值稅：一般稅率，不申請自用住宅、不課徵或減免', '土地：都市土地，按公告土地現值申報'] : []), ...(B1.length ? ['契稅：按評定標準價格核課，不申請減免', '房屋：沒有未辦保存登記部分（依欄名判讀，請核對）'] : []), opt.stamp === 'separate' ? '印花稅：隨檔申報，納稅義務人為新所有權人' : '印花稅：不隨檔', ...(B1.length ? [opt.annex === 'none' ? '契稅附聯：不隨檔' : '契稅附聯：' + opt.annex] : [])];
     const seen = new Set(), dedupe = list => list.filter(x => { const t = x.text || x; if (seen.has(t)) return false; seen.add(t); return true; });
-    return { reason, key, template: tpl ? tpl.from : '', options: opt, errors: dedupe(errors), warnings: dedupe(warnings), packages, ok: !errors.length && packages.length > 0 };
+    return { reason, key, template: tpl ? tpl.from : '', options: opt, errors: dedupe(errors), warnings: dedupe(warnings), inferred, declares, packages, ok: !errors.length && packages.length > 0 };
   }
   function agentOf(a) {
     a = a || {}; const key = a.mode === 'dual' ? (a.roles || {}).tax : 'primary'; if (!['primary', 'secondary'].includes(key)) return { name: '' };
@@ -252,6 +266,7 @@
   // 產檔後立刻讀回：檔名、欄位順序、每一格內容、檔數都要一致，否則不給檔
   async function build(work, agency, env = {}) {
     const r = plan(work, agency, env); if (!r.ok) throw new Error(r.errors.length ? r.errors.map(x => x.text).join('\n') : '沒有可產生的申報檔。');
+    if (env.acknowledged !== true) throw new Error('請先看過「會申報的選項」與「推定的部分」並勾選確認。');
     const out = []; for (const p of r.packages) {
       const path = n => `${p.id}/${n}_${p.id}.csv`, entries = [{ name: path('HEADER'), bytes: FMT.encodeBig5Strict(headerText(p)) }, ...p.files.map(f => ({ name: path(f.name), bytes: FMT.encodeBig5Strict(body(f)) }))];
       const bytes = FMT.writeFilingArchive(entries); await verify(bytes, p); out.push({ filename: p.id + '.zip', bytes, id: p.id, town: p.town, files: p.files.map(f => ({ name: f.name, kind: f.kind, label: f.label, show: f.show })) });
@@ -296,6 +311,19 @@
     if (!encoding) report.issues.push('檔案不是 Big5 編碼，格式可能已改版。'); if (report.header.fields !== 11) report.issues.push('標頭不是 11 欄，格式可能已改版。'); else if (!report.header.sameVersion) report.issues.push(`標頭版本是 ${report.header.version || '無法判讀'}，目前內建 ${FORMAT.version}，請先回報再使用。`);
     return report;
   }
+  /* 同一案用顧代書產一份、用作業台產一份，逐欄比對：不必送件就能驗證。只回傳欄名與數量，不回傳任何內容 */
+  async function diffCase(input, work, agency, env = {}) {
+    const r = plan(work, agency, env); if (!r.ok) throw new Error('本案還有 ' + r.errors.length + ' 項待補，補齊後再比。');
+    let entries; try { entries = await FMT.readFilingArchive(input); } catch (e) { throw new Error('讀不到這個 ZIP，請確認是申報用的壓縮檔。'); }
+    const theirs = new Map(), rows = []; for (const e of entries) { const m = /(?:^|\/)((?:HEADER|AVM|CHT|SMI)\d*)_[^/]*\.csv$/i.exec(e.name); if (m) try { theirs.set(m[1].toUpperCase(), new TextDecoder('big5', { fatal: true }).decode(e.bytes)); } catch (x) { theirs.set(m[1].toUpperCase(), null); } }
+    if (![...theirs.keys()].some(k => /^(AVM|CHT)/.test(k))) throw new Error('這個 ZIP 裡沒有土地增值稅（AVM）或契稅（CHT）的申報檔。');
+    const mine = r.packages.flatMap(p => p.files), head = theirs.get('HEADER'); let h = null; try { h = FMT.parseHeader(head || '', null).map(x => x.trim()); } catch (e) { h = []; }
+    rows.push({ name: 'HEADER', state: r.packages.length === 1 && h.length === 11 ? 'both' : 'missing', diff: r.packages.length === 1 && h.length === 11 ? h.map((v, i) => v === r.packages[0].header[i] ? '' : '第 ' + (i + 1) + ' 欄').filter(Boolean) : [], extra: 0, missing: 0, order: true });
+    mine.forEach(f => { const t = theirs.get(f.name); if (!t) { rows.push({ name: f.name, state: 'mine', diff: [], extra: 0, missing: 0, order: true }); return; } const kv = t.split(/\r\n|\n|\r/).filter(Boolean).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }), o = Object.fromEntries(kv), set = new Set(f.keys);
+      rows.push({ name: f.name, state: 'both', diff: f.keys.filter(k => k in o && o[k] !== f.values[k]), extra: kv.filter(([k]) => !set.has(k)).length, missing: f.keys.filter(k => !(k in o)).length, order: kv.map(x => x[0]).join() === f.keys.join() }); });
+    const only = [...theirs.keys()].filter(k => k !== 'HEADER' && !mine.some(f => f.name === k)).length;
+    return { rows, only, same: !only && rows.every(x => x.state === 'both' && !x.diff.length && !x.extra && !x.missing && x.order) };
+  }
   // 把校準結果存成樣板：reason、use 由同仁指定；只有格式完全相同才可用來產檔
   function toTemplate(report, reason, use, when) {
     const usable = !report.issues.length && (!report.facts.avm || report.facts.avm.same) && (!report.facts.cht || report.facts.cht.same) && Object.keys(report.avm).length === AVM_FLAGS.length;
@@ -308,6 +336,6 @@
   function cleanTemplates(raw) { const out = {}; Object.entries(raw && typeof raw === 'object' ? raw : {}).forEach(([k, t]) => { const [reason, use] = k.split('|'); if (!REASONS.includes(reason) || !USES.includes(use) || !t || typeof t !== 'object') return; const only = (o, list) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([n, v]) => list.includes(n) && typeof v === 'string' && SHORT.test(v))); out[k] = { key: k, usable: t.usable === true, avm: only(t.avm, AVM_FLAGS), cht: only(t.cht, CHT_FLAGS), smi: only(t.smi, ['VOUCH_NM_CD']), header: { version: /^V\d{1,2}\.\d{1,3}$/.test(S(t.header && t.header.version)) ? t.header.version : FORMAT.version }, from: '校準 ' + (/^\d{4}-\d\d-\d\d$/.test(S(t.when)) ? t.when : ''), when: /^\d{4}-\d\d-\d\d$/.test(S(t.when)) ? t.when : '' }; if (!Object.keys(out[k].cht).length) out[k].cht = undefined; if (!Object.keys(out[k].smi).length) out[k].smi = undefined; }); const ax = (raw || {}).annex; out.annex = Object.fromEntries(ANNEX.map(a => [a, S(ax && ax[a])]).filter(([, v]) => /^[A-Z0-9]{1,2}$/.test(v))); return out; }
   const loadTemplates = () => { try { return cleanTemplates(JSON.parse(root.localStorage.getItem(KEY) || '{}')); } catch (e) { return {}; } };
   const saveTemplates = t => { try { root.localStorage.setItem(KEY, JSON.stringify(cleanTemplates(t))); return true; } catch (e) { return false; } };
-  const api = { FORMAT, REASONS, USES, ANNEX, STRUCTURES, plan, build, verify, learn, toTemplate, compare, loadTemplates, saveTemplates, cleanTemplates, priorRows, floorRows, structureOf, unitOf, seat, options, avmKeys, chtKeys, smiKeys, share, no8, ym5, roc7, AVM_FLAGS, CHT_FLAGS, BUILTIN };
+  const api = { FORMAT, REASONS, USES, ZONES, ANNEX, STRUCTURES, plan, build, verify, diffCase, learn, toTemplate, compare, loadTemplates, saveTemplates, cleanTemplates, priorRows, floorRows, structureOf, unitOf, seat, options, avmKeys, chtKeys, smiKeys, share, no8, ym5, roc7, AVM_FLAGS, CHT_FLAGS, BUILTIN };
   if (node) module.exports = api; root.HGFilingTax = api;
 })(typeof window !== 'undefined' ? window : globalThis);
