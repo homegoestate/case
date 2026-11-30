@@ -49,7 +49,7 @@
        var b = document.createElement('div'); b.id = 'hg-case-badge';
        var who = document.createElement('span'); who.textContent = '已登入：' + (access.employee || access.account || access.empKey || '同仁');
        var out = document.createElement('a'); out.textContent = '登出';
-       out.onclick = function () { auth.signOut().finally(function () { location.reload(); }); };
+       out.onclick = function () { if (window.hgCaseUnsaved && window.hgCaseUnsaved() && !confirm('這個畫面還有沒存到雲端的內容，登出後會不見。確定登出？')) return; window.hgCaseLeaving = true; auth.signOut().finally(function () { location.reload(); }); };
        b.appendChild(who); b.appendChild(out); document.body.appendChild(b);
      }
      function showLogin(notice) {
@@ -19628,7 +19628,16 @@ License: MIT
 /* V44 minimal additive styles: original V41 components and print sheets remain intact. */
 
 /* V45: add only. Data origin, visible annual stats, Excel action. */
-.v45-source-banner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;padding:11px 16px;border-bottom:1px solid #d6e1ea;background:#edf4f7;font-size:12px;color:#24465c}
+.v53-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:46px;z-index:2147481000;width:min(780px,calc(100vw - 20px));max-height:52vh;overflow:auto;background:#fffbeb;border:1px solid #d97706;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:10px 12px;font-size:14px;line-height:1.6;color:#4a2c05}
+ .v53-bar.risk{background:#fef2f2;border-color:#b91c1c;color:#5f1212}
+ .v53-bar section+section{border-top:1px solid rgba(0,0,0,.12);margin-top:8px;padding-top:8px}
+ .v53-bar p{margin:0}.v53-bar ul{margin:4px 0;padding-left:20px}
+ .v53-bar .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+ .v53-bar button{border:1px solid #92400e;background:#fff;color:#4a2c05;border-radius:7px;padding:5px 11px;font-weight:700;cursor:pointer;font-size:14px}
+ .v53-bar button.main{background:#92400e;color:#fff}.v53-bar button:disabled{opacity:.55;cursor:wait}
+ .v53-mini{position:fixed;left:50%;transform:translateX(-50%);bottom:46px;z-index:2147481000;background:#92400e;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+ @media print{.v53-bar,.v53-mini{display:none!important}}
+ .v45-source-banner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;padding:11px 16px;border-bottom:1px solid #d6e1ea;background:#edf4f7;font-size:12px;color:#24465c}
 .v45-source-sub{margin-left:10px;color:#455d70}.v45-source-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .v45-source-alert{color:#9b5812;font-weight:700}.v45-manager-shortcut{font-size:12px;font-weight:800;background:#f5e8bc;color:#173b54;padding:7px 11px;border-radius:5px;border:1px solid #c6a56a;white-space:nowrap}
 .v45-xlsx-btn{background:#16724b;border-color:#16724b}.v45-xlsx-btn:hover{background:#11583a}
@@ -19814,6 +19823,46 @@ https://github.com/nodeca/pako/blob/main/LICENSE
        <p class="text-white text-sm font-bold mt-4 bg-red-600 px-4 py-1 rounded">請在彈出視窗中，將目的地改為「另存為 PDF」</p>
    </div>
 
+   <button v-if="v53Show && v53Folded" type="button" class="v53-mini no-print" data-testid="v53-mini" @click="v53Folded=false">有 {{v53Notes}} 則提醒，按這裡看</button>
+   <div v-if="v53Show && !v53Folded" class="v53-bar no-print" :class="{risk: v53Unsynced || v53Conflicts.length || v53Missing || v53LoadError}" role="status" data-testid="v53-bar">
+       <section v-if="v53LoadError" data-testid="v53-load-error">
+           <p><b>讀不到雲端案件。</b>{{v53LoadError}} 為保護個資，這台電腦不再存放案件，所以要連上雲端才看得到清單。</p>
+           <div class="acts"><button type="button" class="main" @click="loadFromCloud()" :disabled="v53Busy">重新載入雲端案件</button></div>
+       </section>
+       <section v-if="v53Missing" data-testid="v53-missing">
+           <p><b>雲端案件比這台電腦上次看到的少 {{v53Missing}} 件。</b>先不要存檔，請通知楊翊晟核對；雲端每次存檔都會自動保留前一版，可以還原。</p>
+           <div class="acts"><button type="button" @click="v53MissingOk">已核對，件數正確</button></div>
+       </section>
+       <section v-if="v53Unsynced" data-testid="v53-unsynced">
+           <p><b>有 {{v53Unsynced}} 件修改還沒存到雲端，只在這個畫面上。</b>請先不要關閉或重新整理。</p>
+           <div class="acts"><button type="button" class="main" @click="v53Retry" :disabled="v53Busy">{{v53Busy ? '處理中…' : '取回最新案件，再存一次'}}</button></div>
+       </section>
+       <section v-if="v53Conflicts.length" data-testid="v53-conflicts">
+           <p><b>下面 {{v53Conflicts.length}} 件，同仁和你都改過。</b>畫面先顯示雲端版，請逐件選要用哪一個：</p>
+           <ul><li v-for="(c,i) in v53Conflicts" :key="i">{{v53Label(c.mine)}}<span v-if="c.kind==='gone'">（雲端找不到原案）</span><span v-else-if="c.fields.length">（同仁改了：{{c.fields.slice(0,8).join('、')}}）</span>
+             <div class="acts"><button type="button" @click="v53UseMine(i)">{{c.kind==='gone' ? '加回總庫' : '用我的修改'}}</button><button type="button" @click="v53UseCloud(i)">{{c.kind==='gone' ? '不要了' : '用雲端的'}}</button></div></li></ul>
+       </section>
+       <section v-if="v53ImportBackup" data-testid="v53-import">
+           <p>匯入前的 {{v53ImportBackup.rows.length}} 件還留在這個畫面，關閉就沒有了（雲端另有自動保留的前一版）。</p>
+           <div class="acts"><button type="button" @click="v53UndoImport">還原成匯入前</button><button type="button" @click="v53ImportBackup=null">不用了</button></div>
+       </section>
+       <section v-if="v53Long" data-testid="v53-long">
+           <p>這一案有修改還沒存檔，已經超過 5 分鐘。內容只在畫面上，關閉就會不見。</p>
+           <div class="acts"><button type="button" class="main" @click="saveLocal()">存檔</button></div>
+       </section>
+       <section v-if="v53Left" data-testid="v53-left">
+           <p><b>舊版背表留在這台電腦的資料，有下面這些和雲端不同。</b>其他都已核對雲端有，並從這台電腦清掉。</p>
+           <ul>
+             <li v-for="(x,i) in v53Left.rows.slice(0,12)" :key="i">{{v53Label(x.row)}}：{{x.kind==='absent' ? '雲端沒有' : '這台的版本比較新'}}</li>
+             <li v-if="v53Left.rows.length>12">另外 {{v53Left.rows.length-12}} 件</li>
+             <li v-if="v53Left.draft">沒存檔的表單：{{v53Label({'案名':v53Left.draft.propertyName,'地址':v53Left.draft.address})}}（{{v53LeftDays}}）</li>
+             <li v-if="v53Left.notes">週報備註一份（{{v53LeftDays}}）</li>
+           </ul>
+           <div class="acts"><button type="button" class="main" @click="v53LeftPut">放回畫面</button><button type="button" v-if="v53Left.rows.length" @click="v53LeftDownload">下載成檔案</button><button type="button" @click="v53LeftDrop">從這台電腦清除</button></div>
+       </section>
+       <div class="acts" v-if="!v53Unsynced && !v53Missing"><button type="button" @click="v53Folded=true">先收起</button></div>
+   </div>
+
    <div v-if="autoLoadedMsg" class="no-print fixed top-4 right-4 bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded shadow-lg z-50 animate-bounce cursor-pointer" @click="autoLoadedMsg=null">
        <p class="font-bold"><i class="fas fa-check-circle mr-2"></i>{{ autoLoadedMsg }}</p>
    </div>
@@ -19957,7 +20006,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     <i class="fas fa-plus-circle mr-1"></i> 新建
                 </button>
  
-                <button v-if="currentCaseIndex > -1" @click="saveAsNew" class="flex-1 md:flex-none flex items-center justify-center px-3 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700 text-sm shadow-sm transition-colors border border-yellow-700 font-bold">
+                <button v-if="currentCaseIndex > -1 || form.sopDraftRef" @click="saveAsNew" class="flex-1 md:flex-none flex items-center justify-center px-3 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700 text-sm shadow-sm transition-colors border border-yellow-700 font-bold">
                     <i class="fas fa-copy mr-1"></i> 另存新案
                 </button>
  
@@ -19975,10 +20024,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 </button>
                 <button type="button" @click="openDesk('online')" title="在新分頁開啟本案線上申報、異動即時通與機關回執" class="flex-1 md:flex-none flex items-center justify-center px-3 py-2 bg-teal-700 text-white rounded hover:bg-teal-800 text-sm shadow-sm transition-colors border border-teal-600 font-bold" data-testid="online-desk-link">線上申報</button>
 
-                <button @click="recoverLocalCaseBackups" class="flex-1 md:flex-none flex items-center justify-center px-3 py-2 bg-orange-600 text-white rounded hover:bg-orange-700 text-sm shadow-sm transition-colors border border-orange-700 font-bold" title="掃描本機舊資料並合併回案件總庫">
-                  <i class="fas fa-life-ring mr-1"></i> 救援本機資料
-                </button>
- 
                 <button @click="saveLocal()" class="flex-1 md:flex-none flex items-center justify-center px-4 py-2 bg-green-600 text-white border border-green-700 rounded cursor-pointer hover:bg-green-700 text-sm shadow-sm transition-colors relative font-bold">
                     <i class="fas fa-save mr-1"></i> 存檔<span v-if="GAS_URL" class="absolute -top-1 -right-1 flex h-3 w-3"><span class="animate-ping-absolute inline-flex h-full w-full rounded-full bg-green-300 opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-green-400"></span></span>
                 </button>
@@ -21892,6 +21937,153 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 };
    const amlStep = {"id": "aml-review-v2", "title": "金流法遵：大額案件內部複核", "type": "aml", "tasks": ["確認交易目的、資金來源、付款人及付款方式", "核對是否有單筆50萬元以上現金收付，及疑似交易申報情形", "符合申報要件時依法定期限辦理並留存紀錄"], "note": "總價5,000萬元為內部複核旗標，不等於匯款依法應申報；通貨申報另依現金收付要件判定。"};
  
+/* V53_GUARD_BEGIN 背表不把案件留在電腦（Claude 2026-11-30，楊總核准）。
+   這一段只有純計算：比對案件、合併同仁修改、檢查舊版留下的資料。不讀寫瀏覽器儲存，也不連線。 */
+(function (root) {
+  'use strict';
+  const ROW = Symbol('hgRow');                                   // 只在記憶體，不會進 JSON 或雲端
+  const SKIP = new Set(['編號', '_tempId', 'originalIndex']);       // 排序後會重編，不算修改
+  const BOOK = new Set(['_updatedBy', '_updatedAt', '_updatedRole', '_lastAction', '_updateCount', '_auditTrail', '_createdBy', '_createdRole', '_createdAt', '_caseId']);
+  const DESK = ['v50Reg', 'v50Props'];
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const stable = v => JSON.stringify(v, (_, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, k) => (o[k] = x[k], o), {}) : x);
+  const empty = v => v === '' || v === null || v === undefined;
+  const lean = row => { const o = {}; for (const k of Object.keys(row || {})) if (!SKIP.has(k) && !empty(row[k])) o[k] = row[k]; return o; };
+  const same = (a, b) => stable(lean(a)) === stable(lean(b));
+  const looksLikeCase = c => !!(c && typeof c === 'object' && !Array.isArray(c) && (c['案名'] || c['地址'] || c['簽約日'] || c['總價(萬)'] || c['客戶姓名(買/賣方)'] || c['_form_json']));
+  const signature = c => [c['_originId'] || '', c['_createdAt'] || '', c['案名'] || '', c['地址'] || '', c['簽約日'] || '', c['總價(萬)'] || '', c['客戶姓名(買/賣方)'] || ''].join('|').replace(/\s+/g, '');
+  const plainSig = c => [c['案名'], c['地址'], c['簽約日'], c['總價(萬)'], c['客戶姓名(買/賣方)']].map(v => v || '').join('|').replace(/\s+/g, '').replace(/^\|+$/, '');
+  const label = c => String((c && (c['案名'] || c['地址'] || c['編號'])) || '未命名案件');
+  const tag = rows => rows.forEach((r, i) => Object.defineProperty(r, ROW, { value: i, writable: true, configurable: true, enumerable: false }));
+
+  // 內容比較：空白、未勾選、空清單都視為沒有填。
+  const norm = v => {
+    if (empty(v) || v === false) return undefined;
+    if (Array.isArray(v)) { const a = v.map(norm).filter(x => x !== undefined); return a.length ? a : undefined; }
+    if (typeof v === 'object') { const o = {}; Object.keys(v).sort().forEach(k => { const x = norm(v[k]); if (x !== undefined) o[k] = x; }); return Object.keys(o).length ? o : undefined; }
+    return String(v);
+  };
+  const parse = s => { try { const v = JSON.parse(s); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+  const formOf = row => row && row._form_json ? parse(row._form_json) : {};
+  const formView = f => { const o = {}; for (const k of Object.keys(f || {})) if (!/^sopDraft/.test(k) && !DESK.includes(k)) o[k] = f[k]; return JSON.stringify(norm(o) || {}); };
+
+  // 兩個版本差在哪些欄位（給人看；不含記帳欄位，也不含作業台專屬欄位）。
+  const diff = (a, b) => {
+    const A = lean(a), B = lean(b), out = [];
+    for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
+      if (BOOK.has(k)) continue;
+      if (k === '_form_json') { if (formView(formOf(A)) !== formView(formOf(B))) out.push('表單內容'); continue; }
+      if (String(A[k] === undefined ? '' : A[k]) !== String(B[k] === undefined ? '' : B[k])) { if (!k.startsWith('_')) out.push(k); else if (/_archived|_roadmapType|_showPrivateLien|_(sellers|buyers|salesAgents|devAgents)_json/.test(k)) out.push('其他設定'); }
+    }
+    return [...new Set(out)];
+  };
+
+  const unique = (rows, keyFn) => { const m = new Map(); rows.forEach((r, i) => { const k = keyFn(r); if (!k) return; m.set(k, m.has(k) ? -1 : i); }); return m; };
+  // 舊資料多半沒有案件識別碼：先比識別碼，再比案名地址等特徵，最後比整列內容；不是唯一就不認。
+  const matchRows = (base, remote) => {
+    const byId = unique(remote, r => r._caseId || ''), bySig = unique(remote, plainSig), byAll = unique(remote, r => stable(lean(r)));
+    const used = new Set(), map = new Array(base.length).fill(-1);
+    const take = (i, j) => { if (j !== undefined && j >= 0 && !used.has(j)) { map[i] = j; used.add(j); } };
+    base.forEach((r, i) => { if (r._caseId) take(i, byId.get(r._caseId)); });
+    base.forEach((r, i) => { if (map[i] < 0 && !r._caseId) take(i, byAll.get(stable(lean(r)))); });
+    // 沒有識別碼的舊案被同仁存過後會補上識別碼與建立時間，所以這裡不比那兩項。
+    const sigBase = unique(base, plainSig);
+    base.forEach((r, i) => { if (map[i] < 0 && !r._caseId && sigBase.get(plainSig(r)) === i) take(i, bySig.get(plainSig(r))); });
+    return map;
+  };
+
+  // 取回最新案件，並把這個畫面還沒存上去的修改放回來。同一案兩邊都改過就列為衝突，不自動蓋。
+  const rebase = (base, local, remote) => {
+    const map = matchRows(base, remote), out = remote.map(clone), conflicts = [], added = [], seen = new Set();
+    let kept = 0;
+    const byId = unique(remote, r => r._caseId || '');
+    for (const row of local) {
+      const bi = row[ROW];
+      if (bi === undefined || bi === null || !base[bi]) {
+        const j = row._caseId ? byId.get(row._caseId) : undefined;
+        if (j === undefined) { added.push(clone(row)); continue; }
+        if (j < 0 || !same(remote[j], row)) conflicts.push({ kind: 'both', index: j, mine: clone(row), fields: j >= 0 ? diff(row, remote[j]) : [] });
+        continue;
+      }
+      seen.add(bi);
+      if (same(row, base[bi])) continue;
+      const j = map[bi];
+      if (j < 0) conflicts.push({ kind: 'gone', index: -1, mine: clone(row), fields: [] });
+      else if (same(remote[j], base[bi])) { out[j] = clone(row); kept++; }
+      else if (!same(remote[j], row)) conflicts.push({ kind: 'both', index: j, mine: clone(row), fields: diff(remote[j], base[bi]) });
+    }
+    out.push(...added);
+    return { rows: out, kept, added: added.length, conflicts, replaced: base.length > 0 && seen.size < base.length * 0.5 };
+  };
+
+  // 衝突時選「用我的」：以我的內容為準，但作業台專屬欄位一律保留雲端的。
+  const takeMine = (remoteRow, mine) => {
+    const next = clone(mine);
+    if (remoteRow && next._form_json) {
+      const f = formOf(next), r = formOf(remoteRow);
+      for (const k of DESK) { if (Object.prototype.hasOwnProperty.call(r, k)) f[k] = r[k]; else delete f[k]; }
+      next._form_json = JSON.stringify(f);
+    }
+    return next;
+  };
+
+  // 件數保護只記識別碼的雜湊與件數，沒有任何當事人資料。
+  const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
+  const guardOf = rows => ({ v: 1, n: rows.length, ids: [...new Set(rows.map(r => r && r._caseId).filter(Boolean).map(fnv))] });
+  const missing = (prev, rows) => {
+    if (!prev || prev.v !== 1 || !Array.isArray(prev.ids)) return 0;
+    const now = new Set(guardOf(rows).ids);
+    return Math.max(prev.ids.filter(h => !now.has(h)).length, Math.max(0, (Number(prev.n) || 0) - rows.length));
+  };
+
+  const time = s => {
+    const t = String(s || ''); if (!t) return 0;
+    if (/T.*(Z|[+-]\d\d:?\d\d)$/.test(t)) return Date.parse(t) || 0;
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/.exec(t);
+    return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime() : 0;
+  };
+  const rowsIn = raw => { const v = (() => { try { return JSON.parse(raw); } catch (e) { return null; } })(); const a = Array.isArray(v) ? v : v && Array.isArray(v.cases) ? v.cases : v && Array.isArray(v.payload) ? v.payload : []; return a.filter(looksLikeCase); };
+  const finder = remote => {
+    const idx = [r => r._caseId, r => r._originId, r => r._createdAt && r._createdBy ? r._createdAt + '|' + r._createdBy : '', signature, r => r['地址'] && r['簽約日'] ? (r['地址'] + '|' + r['簽約日']).replace(/\s+/g, '') : '', r => r['履保編號']];
+    const maps = idx.map(fn => { const m = new Map(); remote.forEach(r => { const k = fn(r); if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(r); } }); return m; });
+    return row => { for (let i = 0; i < idx.length; i++) { const k = idx[i](row), hit = k ? maps[i].get(k) : null; if (hit) return hit; } return []; };
+  };
+
+  // 舊版把全部案件存在瀏覽器：逐件對照雲端。雲端已有且不比它舊的，可以放心清掉；例外才留下來給人處理。
+  const LEGACY = /^nexus_(cases_db$|cases_(backup|before_cloud|before_csv_import)_)/;
+  const audit = (store, remote, defaultForm) => {
+    const keys = Object.keys(store).filter(k => LEGACY.test(k)), find = finder(remote), hold = new Map();
+    let checked = 0;
+    const order = keys.slice().sort((a, b) => (a === 'nexus_cases_db' ? -1 : b === 'nexus_cases_db' ? 1 : a < b ? 1 : -1));
+    for (const k of order) for (const row of rowsIn(store[k])) {
+      checked++;
+      const hit = find(row), id = row._caseId || row._originId || signature(row);
+      let kind = '';
+      if (!hit.length) kind = 'absent';
+      else if (!hit.some(r => same(r, row)) && hit.every(r => time(row._updatedAt) > time(r._updatedAt) + 1000)) kind = 'newer';
+      if (!kind) continue;
+      const old = hold.get(id);
+      if (!old || time(row._updatedAt) > time(old.row._updatedAt)) hold.set(id, { kind, row: clone(row) });
+    }
+    let draft = null;
+    const raw = store['nexus_form_draft_v33'] || store['nexus_form_v33'];
+    if (raw && raw !== 'undefined') {
+      const d = parse(raw), view = formView(d), ref = String(d.sopDraftRef || '');
+      const pick = rows => rows.find(r => ref.startsWith('id:') ? r._caseId === ref.slice(3) : ref.startsWith('sig:') && signature(r) === ref.slice(4));
+      const filled = [d.propertyName, d.address, d.landBuildNo, d.notes, ...(d.sellers || []).map(p => p && p.name), ...(d.buyers || []).map(p => p && p.name)].some(v => !empty(v));
+      const here = ref ? pick(remote) : null, there = ref ? pick(rowsIn(store['nexus_cases_db'] || '[]')) : null;
+      const matches = row => row && formView(Object.assign(clone(defaultForm || {}), formOf(row))) === formView(Object.assign(clone(defaultForm || {}), d));
+      const anywhere = remote.some(matches);
+      if (filled && view !== formView(defaultForm || {}) && !matches(here) && !matches(there) && !anywhere) draft = d;
+    }
+    const notes = store['nexus_report_notes_v33'] && store['nexus_report_notes_v33'] !== 'undefined' ? String(store['nexus_report_notes_v33']) : '';
+    return { keys, checked, rows: [...hold.values()], draft, notes: notes.trim() ? notes : '' };
+  };
+
+  root.HGCaseGuard = { ROW, DESK, clone, stable, lean, same, diff, norm, formView, formOf, looksLikeCase, signature, label, tag, matchRows, rebase, takeMine, guardOf, missing, time, rowsIn, audit, LEGACY };
+})(typeof window !== 'undefined' ? window : globalThis);
+/* V53_GUARD_END */
+
    createApp({
        setup() {
            // ==========================================
@@ -22177,6 +22369,160 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const caseLoadSource = ref(IS_LOCAL_FILE_PREVIEW ? '本機預覽｜正在唯讀載入雲端案件' : '正在載入 Supabase 正式雲端案件');
             const cloudCaseCount = ref(null);
             const cloudCheckBusy = ref(false);
+           // V53 背表不把案件留在電腦（Claude 2026-11-30，楊總核准）：案件、表單草稿、週報備註只在畫面記憶體。
+           // 救援靠雲端：資料庫每次存檔自動保留前一版（最多 100 版），一次少超過 3 件會拒絕。
+           const G53 = window.HGCaseGuard;
+           const V53_GUARD_KEY = 'hg_case_guard_v1', V53_LEFT_KEY = 'hg_v53_leftover';
+           const V53_OLD_KEYS = ['nexus_form_draft_v33', 'nexus_form_v33', 'nexus_staff_draft_v33', 'nexus_report_notes_v33', 'nexus_roadmap_type_v33'];
+           const V53_KEEP_MS = 3 * 864e5;
+           const v53Unsynced = ref(0), v53Conflicts = ref([]), v53Missing = ref(0), v53LoadError = ref(''), v53Busy = ref(false);
+           const v53ImportBackup = ref(null), v53Left = ref(null), v53Dirty = ref(false), v53Long = ref(false), v53Folded = ref(false), v53NotesDirty = ref(false);
+           let v53Base = [], v53Chain = Promise.resolve(), v53Snap = null, v53FormRow = null, v53DirtyAt = 0;
+           const v53Label = c => G53.label(c);
+           const v53Queue = fn => { const run = async () => { v53Busy.value = true; try { return await fn(); } finally { v53Busy.value = false; } }; const p = v53Chain.then(run, run); v53Chain = p.catch(() => {}); return p; };
+           const v53Recount = () => { v53Unsynced.value = cases.value.filter(r => { const i = r[G53.ROW]; return i === undefined || !v53Base[i] || !G53.same(r, v53Base[i]); }).length; if (v53Unsynced.value) v53Folded.value = false; v53CheckDirty(); return v53Unsynced.value; };
+           const v53Notes = computed(() => [v53LoadError.value, v53Missing.value, v53Unsynced.value, v53Conflicts.value.length, v53ImportBackup.value, v53Long.value, v53Left.value].filter(Boolean).length);
+           const v53Show = computed(() => v53Notes.value > 0);
+           const v53View = () => G53.formView(form.value) + '|' + (currentCaseIndex.value > -1 ? selectedStaff.value.join('、') : '') + '|' + roadmapType.value;
+           const v53MarkClean = () => { v53Snap = v53View(); v53Dirty.value = false; v53Long.value = false; v53DirtyAt = 0; };
+           const v53CleanSoon = () => { v53Snap = null; Vue.nextTick(() => Vue.nextTick(v53MarkClean)); };
+           const v53CheckDirty = () => {
+               if (v53Snap === null) return false;
+               v53Dirty.value = v53View() !== v53Snap;
+               if (!v53Dirty.value) { v53DirtyAt = 0; v53Long.value = false; } else if (!v53DirtyAt) v53DirtyAt = Date.now();
+               sopDraftStatus.value = v53Dirty.value ? '有修改還沒存檔（只在這個畫面上），請按上方存檔' : v53Unsynced.value ? '已放進案件總庫，但還沒存到雲端' : '目前內容與上次存檔相同';
+               return v53Dirty.value;
+           };
+           const v53HasUnsaved = () => v53CheckDirty() || (GAS_URL && (v53Unsynced.value > 0 || v53Conflicts.value.length > 0)) || v53NotesDirty.value;
+           window.hgCaseUnsaved = v53HasUnsaved;
+           window.addEventListener('beforeunload', e => { if (window.hgCaseLeaving || !v53HasUnsaved()) return; e.preventDefault(); e.returnValue = ''; });
+           setInterval(() => { if (v53Dirty.value && v53DirtyAt && Date.now() - v53DirtyAt >= (window.HG_UNSAVED_MS || 300000) && !v53Long.value) { v53Long.value = true; v53Folded.value = false; } }, 2000);
+           const v53EscrowSafe = name => /銀行|信託|專戶|建經|建築經理|公司|履約|保證|農會|信用合作社/.test(String(name || ''));
+           const v53SaveEscrow = () => { try { localStorage.setItem('nexus_escrow_options', JSON.stringify({ ...escrowOptions.value, names: escrowOptions.value.names.filter(v53EscrowSafe) })); } catch (e) {} };
+           const v53ReadGuard = () => { try { return JSON.parse(localStorage.getItem(V53_GUARD_KEY) || 'null'); } catch (e) { return null; } };
+           const v53WriteGuard = rows => { try { localStorage.setItem(V53_GUARD_KEY, JSON.stringify(G53.guardOf(rows))); } catch (e) {} };
+           const v53MissingOk = () => { if (!confirm('確認已核對過雲端案件數量是正確的？')) return; v53Missing.value = 0; v53WriteGuard(v53Base); };
+
+           const v53OpenRow = () => { const ref = form.value.sopDraftRef || ''; if (!ref || currentCaseIndex.value < 0) return null; const m = cases.value.filter(c => matchesDraftRef(c, ref)); return m.length === 1 ? m[0] : null; };
+           // 採用雲端內容：rows 的前 remote.length 列與雲端同順序，後面是這個畫面新增、還沒存上去的。
+           const v53Adopt = (rows, remote) => {
+               const openRow = v53OpenRow();
+               const oldIndex = openRow ? openRow[G53.ROW] : undefined, openId = openRow ? openRow._caseId : '';
+               const j = oldIndex !== undefined ? G53.matchRows(v53Base, remote)[oldIndex] : -1;
+               const wasDirty = v53CheckDirty();
+               const target = j >= 0 ? rows[j] : (openId ? rows.find(r => r._caseId === openId) : null);
+               v53Base = G53.clone(remote);
+               G53.tag(rows.slice(0, remote.length));
+               cases.value = rows;
+               sortAndRenumberCases();
+               if (openRow) {
+                   const at = target ? cases.value.findIndex(r => Vue.toRaw(r) === target) : -1;
+                   currentCaseIndex.value = at;
+                   if (at > -1) {
+                       const now = cases.value[at];
+                       form.value.sopDraftRef = now._caseId ? 'id:' + now._caseId : 'sig:' + caseSignature(now);
+                       if (!wasDirty && v53FormRow && !G53.same(now, v53FormRow)) { editCase(at, 'reload'); }
+                   }
+               }
+               v53Recount();
+           };
+
+           // 舊版留下的資料：逐件對照雲端，有的就清；例外先讀回確認存好，才清原來的。
+           const v53LeftHas = x => !!(x && (x.rows.length || x.draft || x.notes));
+           const v53LeftDays = computed(() => { const x = v53Left.value; if (!x) return ''; const d = Math.ceil((V53_KEEP_MS - (Date.now() - x.at)) / 864e5); return d > 0 ? d + ' 天內沒處理，會從這台電腦清掉' : '即將清掉'; });
+           const v53LeftSave = x => {
+               if (!v53LeftHas(x)) { v53Left.value = null; try { localStorage.removeItem(V53_LEFT_KEY); } catch (e) {} return true; }
+               v53Left.value = x; const text = JSON.stringify(x);
+               try { localStorage.setItem(V53_LEFT_KEY, text); return localStorage.getItem(V53_LEFT_KEY) === text; } catch (e) { return false; }
+           };
+           const v53CleanLegacy = remote => {
+               try {
+                   let left = null; try { left = JSON.parse(localStorage.getItem(V53_LEFT_KEY) || 'null'); } catch (e) {}
+                   if (!left || !Array.isArray(left.rows)) left = { at: Date.now(), rows: [], draft: null, notes: '' };
+                   const store = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('nexus_')) store[k] = localStorage.getItem(k); }
+                   const drop = Object.keys(store).filter(k => G53.LEGACY.test(k) || V53_OLD_KEYS.includes(k));
+                   if (drop.length) {
+                       const a = G53.audit(store, remote, defaultForm);
+                       a.rows.forEach(x => left.rows.push(x));
+                       if (a.draft) { left.draft = a.draft; left.at = Date.now(); }
+                       if (a.notes) { left.notes = a.notes; left.at = Date.now(); }
+                   }
+                   // 已經存上雲端的例外就不用再留；草稿與週報備註最多留 3 天。
+                   const again = G53.audit({ nexus_cases_db: JSON.stringify(left.rows.map(x => x.row)) }, remote, defaultForm);
+                   left.rows = again.rows;
+                   if (Date.now() - left.at > V53_KEEP_MS) { left.draft = null; left.notes = ''; }
+                   let ok = v53LeftSave(left);
+                   const order = drop.slice().sort((a, b) => (a === 'nexus_cases_db') - (b === 'nexus_cases_db') || store[b].length - store[a].length);
+                   for (const k of order) { localStorage.removeItem(k); if (!ok) ok = v53LeftSave(left); }
+               } catch (e) { console.warn('舊資料清理未完成，下次開啟再試', e); }
+           };
+           const v53LeftPut = () => {
+               const x = v53Left.value; if (!x) return;
+               const newer = x.rows.filter(r => r.kind === 'newer');
+               if (x.rows.length && !confirm('會放回畫面上的案件總庫，按「取回最新案件，再存一次」才會進雲端。\n\n' + x.rows.slice(0, 12).map(r => '・' + v53Label(r.row) + (r.kind === 'absent' ? '（雲端沒有，新增一件）' : '（以這台的版本取代）')).join('\n') + (newer.length ? '\n\n提醒：取代會蓋掉雲端同一案的內容，請先核對。' : ''))) return;
+               if (x.draft && v53CheckDirty() && !confirm('目前表單有修改還沒存檔，放回舊的表單會取代它。確定？')) return;
+               for (const r of x.rows) {
+                   if (r.kind === 'absent') { if (!cases.value.some(c => r.row._caseId && c._caseId === r.row._caseId)) cases.value.push(G53.clone(r.row)); continue; }
+                   const hit = cases.value.filter(c => r.row._caseId ? c._caseId === r.row._caseId : caseSignature(c) === caseSignature(r.row));
+                   if (hit.length === 1) Object.assign(hit[0], G53.takeMine(hit[0], r.row)); else alert('「' + v53Label(r.row) + '」在總庫找不到唯一對應的案件，沒有放回。請先下載成檔案再核對。');
+               }
+               sortAndRenumberCases();
+               if (x.notes) { reportNotes.value = x.notes; }
+               if (x.draft) {
+                   resetForm(false);
+                   form.value = Object.assign(JSON.parse(JSON.stringify(defaultForm)), x.draft);
+                   for (const k of ['sellers', 'buyers']) if (!Array.isArray(form.value[k]) || !form.value[k].length) form.value[k] = [{ name: '', phone: '', role: '本人' }];
+                   for (const k of ['salesAgents', 'devAgents']) if (!Array.isArray(form.value[k]) || !form.value[k].length) form.value[k] = [{ name: '', phone: '', store: '' }];
+                   normalizeSopState();
+                   if (Array.isArray(x.draft.sopDraftStaff)) selectedStaff.value = [...x.draft.sopDraftStaff];
+                   const ref = form.value.sopDraftRef || '', at = ref ? cases.value.map((c, i) => ({ c, i })).filter(({ c }) => matchesDraftRef(c, ref)) : [];
+                   if (at.length === 1) { currentCaseIndex.value = at[0].i; v53FormRow = G53.clone(cases.value[at[0].i]); }
+                   else if (ref) { form.value.sopDraftRef = ''; alert('這份舊表單在總庫找不到原案，存檔會新增一件。請先核對總庫裡是不是已經有同一案。'); }
+                   Vue.nextTick(() => Vue.nextTick(() => { v53Snap = '（尚未存檔的舊草稿）'; v53CheckDirty(); }));
+                   showManager.value = false;
+               }
+               v53LeftSave({ at: x.at, rows: x.rows, draft: null, notes: '' });
+               v53Recount();
+           };
+           const v53LeftDownload = () => {
+               const rows = v53Left.value ? v53Left.value.rows.map(x => x.row) : []; if (!rows.length) return;
+               const keys = [...new Set(rows.flatMap(r => Object.keys(r)))];
+               const blob = new Blob(['\uFEFF宏國地政 | 易丞地政 案件\n' + Papa.unparse([keys, ...rows.map(r => keys.map(k => r[k] === undefined ? '' : r[k]))])], { type: 'text/csv;charset=utf-8;' });
+               const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '背表舊資料_待核對.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+               alert('檔案含客戶個資。請移到公司 NAS 核對，核對完把這台電腦「下載」資料夾裡的檔案刪掉。');
+           };
+           const v53LeftDrop = () => { if (!v53Left.value || !confirm('從這台電腦清除這些舊資料？清除後這裡無法恢復。')) return; v53LeftSave(null); };
+           const v53UseMine = i => {
+               const c = v53Conflicts.value[i]; if (!c) return;
+               const row = c.kind === 'both' ? cases.value.find(r => r[G53.ROW] === c.index) : null;
+               if (row) Object.assign(row, G53.takeMine(row, c.mine)); else cases.value.push(G53.clone(c.mine));
+               v53Conflicts.value.splice(i, 1); sortAndRenumberCases(); v53Relink();
+           };
+           const v53UseCloud = i => { v53Conflicts.value.splice(i, 1); v53Relink(); };
+           // 清單重排後，把「目前開啟的案件」指回同一案；表單沒改過就換成最新內容。
+           const v53Relink = () => {
+               const ref = form.value.sopDraftRef || '';
+               if (ref) {
+                   const at = cases.value.findIndex(c => matchesDraftRef(c, ref)); currentCaseIndex.value = at;
+                   if (at > -1 && !v53CheckDirty() && v53FormRow && !G53.same(cases.value[at], v53FormRow)) editCase(at, 'reload');
+               }
+               v53Recount();
+           };
+           const v53Retry = async () => {
+               if (v53ImportBackup.value && v53Unsynced.value) { if (await syncToCloud()) alert('✅ 已存到雲端。'); return; }
+               if (!(await loadFromCloud())) return;
+               if (v53Conflicts.value.length) return alert('有案件同仁也改過，請先在下方逐件選擇，再按「取回最新案件，再存一次」。');
+               if (!v53Unsynced.value) return alert('雲端已經是最新內容，沒有需要再存的修改。');
+               if (await syncToCloud()) alert('✅ 已存到雲端。');
+           };
+           const v53UndoImport = () => {
+               const b = v53ImportBackup.value; if (!b || !confirm('還原成匯入前的 ' + b.rows.length + ' 件？如果匯入內容已經存到雲端，會再存一次把它換回來。')) return;
+               // 匯入還沒存上雲端：原來的案件直接放回，不必寫入；已存上去：要再寫一次。
+               cases.value = v53Base === b.base ? b.rows : G53.clone(b.rows);
+               sortAndRenumberCases();
+               if (!v53Recount()) { v53ImportBackup.value = null; alert('✅ 已還原，雲端沒有變動。'); return; }
+               if (GAS_URL) syncToCloud().then(ok => { if (ok) { v53ImportBackup.value = null; alert('✅ 已還原並存到雲端。'); } });
+           };
             const v45ExportBusy = ref(false);
             const v45OpenStats = () => { managerTab.value='v44Filings'; showManager.value=true; };
             const v45CheckCloudCount = async () => {
@@ -22223,9 +22569,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
            // V47 案件清單強化（Claude 2026-11-16）：搜尋、篩選、排序與提醒。只讀既有欄位與 _form_json，不改案件資料結構，也不寫雲端。
            const V47_PREF_KEY = 'hg_case_list_filters_v47';
            const v47Defaults = { q: '', staff: '', scrivener: '', stage: '', type: '', period: 'all', attention: '', sort: 'default' };
-           const v47LoadPrefs = () => { try { return Object.assign({}, v47Defaults, JSON.parse(localStorage.getItem(V47_PREF_KEY) || '{}')); } catch (e) { return { ...v47Defaults }; } };
+           const v47LoadPrefs = () => { try { return Object.assign({}, v47Defaults, JSON.parse(localStorage.getItem(V47_PREF_KEY) || '{}'), { q: '' }); } catch (e) { return { ...v47Defaults }; } };
            const listFilter = ref(v47LoadPrefs());
-           watch(listFilter, v => { try { localStorage.setItem(V47_PREF_KEY, JSON.stringify(v)); } catch (e) {} }, { deep: true });
+           watch(listFilter, v => { try { localStorage.setItem(V47_PREF_KEY, JSON.stringify({ ...v, q: '' })); } catch (e) {} }, { deep: true, immediate: true });
            const resetListFilter = () => { listFilter.value = { ...v47Defaults }; };
            const listFilterActive = computed(() => Object.keys(v47Defaults).some(k => listFilter.value[k] !== v47Defaults[k]));
            const v47Date = s => {
@@ -23062,7 +23408,7 @@ const v44ExportAnnual=()=>{
            const showPrivateLien = computed({ get: () => form.value.sopPrivateLien === true, set: value => { form.value.sopPrivateLien = value; } });
            const calcDeed = computed({ get: () => form.value.sopCalcDeed, set: value => { form.value.sopCalcDeed = value; } });
            const calcLoan = computed({ get: () => form.value.sopCalcLoan, set: value => { form.value.sopCalcLoan = value; } });
-           const sopDraftStatus = ref('勾選隨本案草稿保存；案件交接前請按上方存檔');
+           const sopDraftStatus = ref('勾選會跟著本案一起存檔，請按上方存檔');
            const normalizeSopState = () => {
                if(!form.value.escrowValues || typeof form.value.escrowValues!=='object' || Array.isArray(form.value.escrowValues)) form.value.escrowValues={};
                if (!Array.isArray(form.value.ledgerExtraClients)) form.value.ledgerExtraClients=[];
@@ -23279,19 +23625,13 @@ const v44ExportAnnual=()=>{
                }
            };
  
-           let autoSaveTimer = null;
-           watch(() => form.value, (newVal) => {
-               sopDraftStatus.value = "正在保存本案草稿…";
-               clearTimeout(autoSaveTimer);
-               autoSaveTimer = setTimeout(() => { 
-                   try { localStorage.setItem('nexus_form_draft_v33', JSON.stringify(newVal)); sopDraftStatus.value = '本案草稿已保存於此瀏覽器；案件交接前請按上方存檔'; } catch(e){ sopDraftStatus.value = '草稿保存失敗，請勿關閉；請先存檔並匯出備份'; }
-               }, 1000);
-           }, { deep: true });
- 
-           watch(() => selectedStaff.value, (newVal) => { form.value.sopDraftStaff = [...newVal]; try{ localStorage.setItem('nexus_staff_draft_v33', JSON.stringify(newVal)); }catch(e){} }, { deep: true });
-           watch(() => roadmapType.value, (newVal) => { try{ localStorage.setItem('nexus_roadmap_type_v33', newVal); }catch(e){} });
-           watch(reportNotes, (newVal) => { try{ localStorage.setItem('nexus_report_notes_v33', newVal); }catch(e){} });
- 
+           let v53Timer = null;
+           const v53CheckSoon = () => { clearTimeout(v53Timer); v53Timer = setTimeout(v53CheckDirty, 300); };
+           watch(() => form.value, v53CheckSoon, { deep: true });
+           watch(() => selectedStaff.value, (newVal) => { form.value.sopDraftStaff = [...newVal]; v53CheckSoon(); }, { deep: true });
+           watch(() => roadmapType.value, v53CheckSoon);
+           watch(reportNotes, v => { v53NotesDirty.value = !!String(v || '').trim(); });
+
            const checkVVIP = (c) => parseSafePrice(c['總價(萬)']) >= 5000;
  
            const taxBracketInfo = computed(() => {
@@ -23424,13 +23764,13 @@ const v44ExportAnnual=()=>{
                 if (type === 'prefixes' && !escrowOptions.value.prefixes.includes(val)) { escrowOptions.value.prefixes.push(val); isUpdated = true; }
                 if (type === 'banks' && !escrowOptions.value.banks.includes(val)) { escrowOptions.value.banks.push(val); isUpdated = true; }
                 if (type === 'names' && !escrowOptions.value.names.includes(val)) { escrowOptions.value.names.push(val); isUpdated = true; }
-                if (isUpdated) { try { localStorage.setItem('nexus_escrow_options', JSON.stringify(escrowOptions.value)); }catch(e){} }
+                if (isUpdated) v53SaveEscrow();
            };
  
            const removeOption = (type, idx) => {
                if(confirm('確定要刪除這個常用選項嗎？')) {
                   escrowOptions.value[type].splice(idx, 1);
-                   try { localStorage.setItem('nexus_escrow_options', JSON.stringify(escrowOptions.value)); }catch(e){}
+                   v53SaveEscrow();
                }
            };
  
@@ -23549,7 +23889,7 @@ const v44ExportAnnual=()=>{
                     c['結案時間'] = isCurrentlyClosed ? '' : toROC(new Date().toISOString().split('T')[0]);
                     appendAudit(c, isCurrentlyClosed ? '取消結案' : '標記結案', oldData, `狀態切換為${targetStatus}`);
                     sortAndRenumberCases();
-                    try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); }catch(e){}
+                    v53Recount();
                     if(GAS_URL) syncToCloud(c).then(ok => {if(ok)alert(`✅ 已更新並同步雲端！`);});
                     else alert(`✅ 已更新！`);
                 }
@@ -23558,16 +23898,6 @@ const v44ExportAnnual=()=>{
            const looksLikeCase = (c) => {
                 if (!c || typeof c !== 'object') return false;
                 return !!(c['案名'] || c['地址'] || c['簽約日'] || c['總價(萬)'] || c['客戶姓名(買/賣方)'] || c['_form_json']);
-           };
-
-           const safeParseArray = (raw) => {
-                try {
-                    const data = JSON.parse(raw);
-                    if (Array.isArray(data)) return data.filter(looksLikeCase);
-                    if (data && Array.isArray(data.cases)) return data.cases.filter(looksLikeCase);
-                    if (data && Array.isArray(data.payload)) return data.payload.filter(looksLikeCase);
-                } catch(e) {}
-                return [];
            };
 
            const caseSignature = (c) => {
@@ -23582,149 +23912,76 @@ const v44ExportAnnual=()=>{
                 ].join('|').replace(/\s+/g, '');
            };
 
-           const mergeCaseArrays = (base = [], incoming = []) => {
-                const map = new Map();
-                [...base, ...incoming].forEach(c => {
-                    if (!looksLikeCase(c)) return;
-                    const key = caseSignature(c) || JSON.stringify(c).slice(0, 160);
-                    if (!map.has(key)) map.set(key, c);
-                    else {
-                        const oldC = map.get(key);
-                        const oldTime = String(oldC['_updatedAt'] || oldC['_createdAt'] || '');
-                        const newTime = String(c['_updatedAt'] || c['_createdAt'] || '');
-                        if (newTime > oldTime) map.set(key, c);
-                    }
-                });
-                return Array.from(map.values());
-           };
-
-           const backupCasesToLocal = (reason = 'manual') => {
-                try {
-                    const arr = Array.isArray(cases.value) ? JSON.parse(JSON.stringify(cases.value)) : [];
-                    if (!arr.length) return '';
-                    const key = `nexus_cases_backup_${Date.now()}`;
-                    localStorage.setItem(key, JSON.stringify({ reason, at: new Date().toISOString(), count: arr.length, cases: arr }));
-                    return key;
-                } catch(e) { return ''; }
-           };
-
-           const recoverLocalCaseBackups = () => {
-                const candidates = [];
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    const raw = localStorage.getItem(key);
-                    const arr = safeParseArray(raw);
-                    if (arr.length) candidates.push({ key, count: arr.length, arr });
-                }
-                candidates.sort((a,b) => b.count - a.count);
-                if (!candidates.length) {
-                    alert('目前瀏覽器本機沒有掃描到可辨識的案件資料。請改用舊版 HTML、CSV 匯出檔，或 Supabase 備份救援。');
-                    return;
-                }
-                const msg = candidates.slice(0, 8).map((c, idx) => `${idx+1}. ${c.key}｜${c.count} 筆`).join('\n');
-                const pick = prompt(`已找到以下本機案件資料來源：\n\n${msg}\n\n請輸入要合併的序號（預設 1）：`, '1');
-                const idx = Math.max(0, Math.min((parseInt(pick || '1', 10) || 1) - 1, candidates.length - 1));
-                const selected = candidates[idx];
-                if (!selected) return;
-                const before = cases.value.length;
-                backupCasesToLocal('before_manual_recovery_merge');
-                cases.value = mergeCaseArrays(cases.value, selected.arr);
-                sortAndRenumberCases();
-                try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); } catch(e) {}
-                const added = cases.value.length - before;
-                alert(`✅ 已合併「${selected.key}」\n合併前：${before} 筆\n合併後：${cases.value.length} 筆\n新增約：${Math.max(0, added)} 筆\n\n確認資料正確後，再按存檔同步雲端。`);
-           };
-
-           const loadFromCloud = async () => {
-                if (!SUPABASE_ENABLED) return;
+           const loadFromCloud = () => v53Queue(v53Load);
+           const v53Load = async () => {
+                if (!SUPABASE_ENABLED) return false;
                 try {
                     syncStatus.value = 'syncing';
-
-                    let localBefore = [];
-                    try {
-                        const savedCases = localStorage.getItem('nexus_cases_db');
-                        if (savedCases && savedCases !== "undefined") localBefore = safeParseArray(savedCases);
-                    } catch(e) {}
-
-                    if (localBefore.length) {
-                        try {
-                            localStorage.setItem(`nexus_cases_before_cloud_${Date.now()}`, JSON.stringify({ at: new Date().toISOString(), count: localBefore.length, cases: localBefore }));
-                        } catch(e) {}
-                    }
-
                     const response = await fetch(SUPABASE_ENDPOINT, {
                         method: 'GET',
                         headers: {
                             'apikey': SUPABASE_KEY,
                             'Authorization': `Bearer ${await window.hgCaseToken()}`,
                             'Accept': 'application/json'
-                        }
+                        },
+                        cache: 'no-store'
                     });
 
                     if (!response.ok) {
                         const errorText = await response.text();
-                        throw new Error(`Supabase 讀取失敗：${response.status} ${errorText}`);
+                        throw new Error(`讀取失敗：${response.status} ${errorText.slice(0, 120)}`);
                     }
 
                     const result = await response.json();
-                    if (Array.isArray(result) && result.length === 0) throw new Error('目前登入的帳號沒有背表讀取權限，請聯絡楊翊晟。');
+                    if (!Array.isArray(result) || result.length === 0) throw new Error('目前登入的帳號沒有背表讀取權限，請聯絡楊翊晟。');
+                    const remotePayload = result[0].payload;
+                    if (!Array.isArray(remotePayload)) throw new Error('雲端資料格式不是案件清單，畫面保持不變，請通知楊翊晟。');
+                    const remoteCases = remotePayload.filter(c => c && typeof c === 'object' && !Array.isArray(c));
+                    if (remoteCases.length !== remotePayload.length) throw new Error('雲端案件含異常紀錄，畫面保持不變，請通知楊翊晟。');
 
-                    if (Array.isArray(result) && result.length > 0) {
-                        const remotePayload = result[0].payload;
-                         if(Array.isArray(remotePayload)){v44CloudBaseline=v44StableJson(remotePayload);cloudCaseCount.value=remotePayload.length;}
-
-                        if (Array.isArray(remotePayload)) {
-                            const remoteCases = remotePayload.filter(c=>c && typeof c==='object' && !Array.isArray(c));
-                            if(remoteCases.length !== remotePayload.length) throw new Error('雲端案件含異常紀錄；停止自動取代本機資料，請先核對。');
-
-                            // 防覆蓋保護：如果雲端筆數明顯少於本機，不自動覆蓋。
-                            if (localBefore.length > remoteCases.length && localBefore.length >= 5) {
-                                const doMerge = confirm(`⚠️ 偵測到雲端案件較少，已啟動防覆蓋保護。\n\n本機：${localBefore.length} 筆\n雲端：${remoteCases.length} 筆\n\n建議選「確定」合併資料；選「取消」則保留本機資料，不用雲端覆蓋。`);
-                                if (doMerge) {
-                                     cases.value = mergeCaseArrays(localBefore, remoteCases);
-                                     caseLoadSource.value='本機＋雲端合併（待核對）';
-                                     sortAndRenumberCases();
-                                    try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); } catch(e) {}
-                                    autoLoadedMsg.value = `已安全合併本機 ${localBefore.length} 筆與雲端 ${remoteCases.length} 筆，共 ${cases.value.length} 筆`;
-                                } else {
-                                     cases.value = localBefore;
-                                     caseLoadSource.value='保留本機資料（與雲端不同）';
-                                     sortAndRenumberCases();
-                                    try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); } catch(e) {}
-                                    autoLoadedMsg.value = `已保留本機 ${cases.value.length} 筆，未被雲端 ${remoteCases.length} 筆覆蓋`;
-                                }
-                                setTimeout(() => autoLoadedMsg.value = null, 6000);
-                            } else {
-                                 cases.value = remoteCases;
-                                 caseLoadSource.value=IS_LOCAL_FILE_PREVIEW?'Supabase 雲端唯讀資料（本機預覽，不可雲端儲存）':'Supabase 正式雲端資料（已載入）';
-                                 sortAndRenumberCases();
-                                try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); } catch(e){}
-                                autoLoadedMsg.value = `已從 Supabase 載入 ${cases.value.length} 筆案件`;
-                                setTimeout(() => autoLoadedMsg.value = null, 3000);
-                            }
+                    const v53Waiting = v53Conflicts.value.map(c => Vue.toRaw(c));
+                    let rows = G53.clone(remoteCases), note = `已從 Supabase 載入 ${remoteCases.length} 筆案件`;
+                    if (v53Recount()) {
+                        // 防覆蓋：這個畫面還有沒存上去的修改，取回最新時要放回來，不能被雲端蓋掉。
+                        const r = G53.rebase(v53Base, cases.value, remoteCases);
+                        if (r.replaced) {
+                            if (!confirm(`匯入或還原的 ${cases.value.length} 件還沒存到雲端。\n\n按「確定」：放棄，改用雲端的 ${remoteCases.length} 件。\n按「取消」：畫面保持不變。`)) { syncStatus.value = 'error'; return false; }
                         } else {
-                            // 若 payload 不是陣列，不覆蓋本機資料。
-                            if (!localBefore.length) cases.value = [];
-                            else cases.value = localBefore;
-                            try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); } catch(e){}
-                             caseLoadSource.value='雲端格式異常｜保留本機資料';
-                             autoLoadedMsg.value = `雲端資料格式不是案件陣列，已保留本機 ${cases.value.length} 筆`;
-                            setTimeout(() => autoLoadedMsg.value = null, 5000);
+                            rows = r.rows;
+                            v53Conflicts.value = [...v53Waiting, ...r.conflicts];
+                            note = `已取回最新 ${remoteCases.length} 筆，並保留這個畫面的修改 ${r.kept + r.added} 件` + (r.conflicts.length ? `，另有 ${r.conflicts.length} 件同仁也改過` : '');
                         }
                     }
-
+                    if (v53Waiting.length) {
+                        const at = G53.matchRows(v53Base, remoteCases);
+                        v53Conflicts.value = [...v53Waiting.map(c => c.kind === 'both' ? { ...c, index: at[c.index] ?? -1, kind: (at[c.index] ?? -1) < 0 ? 'gone' : 'both' } : c), ...v53Conflicts.value.map(c => Vue.toRaw(c)).filter(c => !v53Waiting.includes(c))];
+                    }
+                    v44CloudBaseline = v44StableJson(remotePayload);
+                    cloudCaseCount.value = remotePayload.length;
+                    v53Adopt(rows, remoteCases);
+                    v53Missing.value = G53.missing(v53ReadGuard(), remoteCases);
+                    if (v53Missing.value) v53Folded.value = false; else v53WriteGuard(remoteCases);
+                    v53LoadError.value = '';
+                    caseLoadSource.value = IS_LOCAL_FILE_PREVIEW ? 'Supabase 雲端唯讀資料（本機預覽，不可雲端儲存）' : 'Supabase 正式雲端資料（已載入）';
+                    autoLoadedMsg.value = note;
+                    setTimeout(() => autoLoadedMsg.value = null, v53Unsynced.value ? 6000 : 3000);
                     syncStatus.value = 'success';
+                    v53CleanLegacy(remoteCases);
+                    return true;
                 } catch (error) {
                      console.error("Supabase 讀取失敗:", error);
-                     caseLoadSource.value='⚠️ 雲端讀取失敗｜顯示本機舊暫存（非正式完整件數）';
+                     caseLoadSource.value = v44CloudBaseline === null ? '⚠️ 雲端讀取失敗｜還沒有載入案件' : '⚠️ 雲端讀取失敗｜畫面是上次載入的內容';
                      syncStatus.value = 'error';
-                     autoLoadedMsg.value='⚠️ 雲端讀取失敗：請重新載入雲端案件，不可依本機件數判斷正式總量';
+                     v53LoadError.value = /fetch|network/i.test(String(error && error.message)) ? '請確認網路後再試。' : (error.message || String(error));
+                     v53Folded.value = false;
+                     return false;
                 }
            };
 
-           const syncToCloud = async (currentSavedData = null) => {
+           const syncToCloud = (currentSavedData = null) => v53Queue(() => v53Sync(currentSavedData));
+           const v53Sync = async (currentSavedData = null) => {
                 if (!SUPABASE_ENABLED) return false;
-                if(IS_LOCAL_FILE_PREVIEW){alert('目前是本機 HTML：可唯讀查看正式雲端案件，但任何修改只留在此瀏覽器，不能直接回寫雲端。正式使用請替換 GitHub 上的 index.html。');return false;}
+                if(IS_LOCAL_FILE_PREVIEW){alert('目前是本機 HTML：可唯讀查看正式雲端案件，任何修改只在這個畫面上，關閉就沒有，也不會回寫雲端。正式使用請替換 GitHub 上的 index.html。');return false;}
                 try {
                     syncStatus.value = 'syncing';
 
@@ -23734,7 +23991,8 @@ const v44ExportAnnual=()=>{
                         if (k && String(k).trim() !== '') allKeys.add(String(k).trim());
                     }));
 
-                    const normalizedCases = cases.value.map(c => {
+                    const v53Sent = [...cases.value];
+                    const normalizedCases = v53Sent.map(c => {
                         const cleanObj = {};
                         allKeys.forEach(k => cleanObj[k] = c[k] !== undefined ? c[k] : '');
                         return cleanObj;
@@ -23743,7 +24001,9 @@ const v44ExportAnnual=()=>{
                     const payload = { payload: normalizedCases };
 
                     // V44 non-destructive preflight; GET/PATCH race still requires database-level mitigation.
-                    if(v44CloudBaseline === null) throw new Error('尚未完成雲端讀取；請確認連線並重新載入案件。');
+                    if(v44CloudBaseline === null) throw new Error('尚未完成雲端讀取，請確認網路。');
+                    if (v53Missing.value) throw new Error(`雲端案件比這台電腦上次看到的少 ${v53Missing.value} 件，請先通知楊翊晟核對。`);
+                    if (v53Conflicts.value.length) throw new Error('還有同仁也改過的案件沒選要用哪一個版本。');
                     const preflight = await fetch(SUPABASE_ENDPOINT, {
                         method: 'GET',
                         headers: {'apikey':SUPABASE_KEY,'Authorization':`Bearer ${await window.hgCaseToken()}`,'Accept':'application/json'},
@@ -23752,7 +24012,7 @@ const v44ExportAnnual=()=>{
                     if(!preflight.ok) throw new Error('存檔前雲端比對失敗：'+preflight.status);
                     const remoteNow = await preflight.json();
                     if(!Array.isArray(remoteNow)||!Array.isArray(remoteNow[0]?.payload)) throw new Error('雲端案件資料格式錯誤，已停止同步。');
-                    if(v44StableJson(remoteNow[0].payload)!==v44CloudBaseline) throw new Error('其他同仁已更新雲端案件。本機草稿仍在，請先匯出交接 CSV、核對差異，再重新載入，避免覆寫。');
+                    if(v44StableJson(remoteNow[0].payload)!==v44CloudBaseline) throw new Error('其他同仁剛更新過雲端案件，為避免覆蓋先停下來。');
 
                     const incomingById = new Map(normalizedCases.filter(c => c._caseId).map(c => [c._caseId,c]));
                     for (const remoteCase of remoteNow[0].payload) {
@@ -23761,7 +24021,7 @@ const v44ExportAnnual=()=>{
                         if (incoming._form_json === remoteCase._form_json) continue;
                         const prior = readCaseSnapshot(remoteCase), next = readCaseSnapshot(incoming);
                         if (deskFields.some(k => v44StableJson(prior[k]) !== v44StableJson(next[k]))) {
-                            throw new Error('本機與雲端的登記或線上申報資料不同。請保留草稿並重新讀取案件後核對。此次未同步。');
+                            throw new Error('這一案的登記或線上申報資料，作業台剛更新過。');
                         }
                     }
                     const response = await fetch(SUPABASE_ENDPOINT + '&select=id', {
@@ -23784,6 +24044,11 @@ const v44ExportAnnual=()=>{
                     if (!Array.isArray(written) || written.length !== 1) throw new Error('雲端沒有寫入（目前帳號可能沒有存檔權限），請聯絡楊翊晟。');
 
                      v44CloudBaseline=v44StableJson(normalizedCases);
+                     v53Base = G53.clone(normalizedCases);
+                     v53Sent.forEach((r, i) => Object.defineProperty(Vue.toRaw(r), G53.ROW, { value: i, writable: true, configurable: true, enumerable: false }));
+                     v53WriteGuard(normalizedCases);
+                     v53Recount();
+                     v53CleanLegacy(normalizedCases);
                      caseLoadSource.value='Supabase 正式雲端資料（同步完成）';
                      cloudCaseCount.value=normalizedCases.length;
                      syncStatus.value = 'success';
@@ -23791,7 +24056,8 @@ const v44ExportAnnual=()=>{
                 } catch (error) {
                     console.error("Supabase 同步失敗:", error);
                     syncStatus.value = 'error';
-                    alert('⚠️ Supabase 同步未完成，資料已先保存在本機。'+(error.message || '請檢查連線')+'；請勿誤以為雲端存檔成功。');
+                    v53Recount();
+                    alert('⚠️ 還沒存到雲端。'+(/fetch|network/i.test(String(error && error.message)) ? '請確認網路。' : (error.message || '請確認網路。'))+'\n\n修改只在這個畫面上，請不要關閉；請按畫面下方提示的「取回最新案件，再存一次」。');
                     return false;
                 }
            };
@@ -23996,17 +24262,12 @@ const v44ExportAnnual=()=>{
                     }
 
                     const oldCount = cases.value.length;
-                    const backupKey = 'nexus_cases_before_csv_import_' + new Date().toISOString().replace(/[:.]/g, '-');
-                    try {
-                        localStorage.setItem(backupKey, JSON.stringify(cases.value || []));
-                    } catch(err) {
-                        console.warn('建立匯入前備份失敗', err);
-                    }
+                    const v53Before = cases.value.map(r => Vue.toRaw(r));
 
                     const ok = confirm(
                         `即將從交接檔匯入 ${newCases.length} 筆案件。\n` +
                         `目前畫面案件數：${oldCount} 筆。\n\n` +
-                        `系統已先建立匯入前備份：${backupKey}\n\n` +
+                        `匯入前的資料會留在這個畫面，可以還原；關閉畫面後，要還原請找楊翊晟（雲端自動保留前一版）。\n\n` +
                         `按「確定」：用交接檔覆蓋目前案件總庫。\n` +
                         `按「取消」：不匯入，保持目前資料。`
                     );
@@ -24018,18 +24279,19 @@ const v44ExportAnnual=()=>{
 
                     cases.value = newCases;
                     sortAndRenumberCases();
-                    try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); } catch(err) {}
+                    v53ImportBackup.value = v53Before.length ? Vue.markRaw({ rows: v53Before, base: v53Base }) : null;
+                    v53Recount();
 
                     if (GAS_URL) {
                         syncToCloud().then(ok => {
                             if (!ok) return;
-                            alert(`✅ 匯入並同步成功！共載入 ${cases.value.length} 筆案件。\n\n匯入前備份：${backupKey}`);
+                            alert(`✅ 匯入並同步成功！共載入 ${cases.value.length} 筆案件。`);
                         }).catch((err) => {
                             console.error(err);
-                            alert(`⚠️ 已匯入本機 ${cases.value.length} 筆，但雲端同步可能失敗。\n請先不要關閉頁面，確認 Supabase 後再操作。\n\n匯入前備份：${backupKey}`);
+                            alert(`⚠️ 已匯入畫面 ${cases.value.length} 筆，但雲端同步可能失敗。\n請先不要關閉頁面。`);
                         });
                     } else {
-                        alert(`✅ 匯入成功！共載入 ${cases.value.length} 筆資料。\n\n匯入前備份：${backupKey}`);
+                        alert(`✅ 匯入成功！共載入 ${cases.value.length} 筆資料（只在這個畫面）。`);
                     }
 
                     e.target.value = '';
@@ -24057,58 +24319,18 @@ const v44ExportAnnual=()=>{
                        const parsedEscrow = JSON.parse(savedEscrow);
                       if(parsedEscrow.prefixes) escrowOptions.value.prefixes = Array.from(new Set([...escrowOptions.value.prefixes, ...parsedEscrow.prefixes]));
                        if(parsedEscrow.banks) escrowOptions.value.banks = Array.from(new Set([...escrowOptions.value.banks, ...parsedEscrow.banks]));
-                       if(parsedEscrow.names) escrowOptions.value.names = Array.from(new Set([...escrowOptions.value.names, ...parsedEscrow.names]));
+                       if(parsedEscrow.names) escrowOptions.value.names = Array.from(new Set([...escrowOptions.value.names, ...parsedEscrow.names.filter(v53EscrowSafe)]));
+                       if(parsedEscrow.names && parsedEscrow.names.some(v => !v53EscrowSafe(v))) v53SaveEscrow();
                    }
                } catch(e) { console.error("Escrow Parse Error:", e); }
  
-               try {
-                   const savedDraft = localStorage.getItem('nexus_form_draft_v33');
-                   const savedForm = localStorage.getItem('nexus_form_v33');
-                   let targetDataToLoad = (savedDraft && savedDraft !== "undefined") ? savedDraft : ((savedForm && savedForm !== "undefined") ? savedForm : null);
- 
-                   if (targetDataToLoad) {
-                       const parsed = JSON.parse(targetDataToLoad);
-                       if(!parsed.sellers || !Array.isArray(parsed.sellers) || parsed.sellers.length===0) parsed.sellers = [{ name: '', phone: '', role: '本人' }];
-                       if(!parsed.buyers || !Array.isArray(parsed.buyers) || parsed.buyers.length===0) parsed.buyers = [{ name: '', phone: '', role: '本人' }];
-                       if(!parsed.salesAgents || !Array.isArray(parsed.salesAgents) || parsed.salesAgents.length===0) parsed.salesAgents = [{ name: '', phone: '', store: '' }];
-                       if(!parsed.devAgents || !Array.isArray(parsed.devAgents) || parsed.devAgents.length===0) parsed.devAgents = [{ name: '', phone: '', store: '' }];
-                       form.value = Object.assign({}, JSON.parse(JSON.stringify(defaultForm)), parsed);
-                       normalizeSopState();
-                   }
-               } catch(e) { try{localStorage.removeItem('nexus_form_draft_v33');}catch(err){} }
-               
-               try {
-                   const savedRoadmap = localStorage.getItem('nexus_roadmap_type_v33');
-                   if (savedRoadmap) roadmapType.value = savedRoadmap;
-               } catch(e) {}
- 
-               try {
-                   const rNote = localStorage.getItem('nexus_report_notes_v33');
-                   if (rNote && rNote !== "undefined") reportNotes.value = rNote;
-               } catch(e){}
- 
-               try {
-                   const savedCases = localStorage.getItem('nexus_cases_db');
-                  if (savedCases && savedCases !== "undefined") {
-                        cases.value = JSON.parse(savedCases);
-                        caseLoadSource.value = IS_LOCAL_FILE_PREVIEW ? '本機暫存（正在唯讀載入正式雲端）' : '本機暫存（正在核對雲端）';
-                        sortAndRenumberCases();
-                       autoLoadedMsg.value = `已安全載入 ${cases.value.length} 筆案件`;
-                       setTimeout(() => autoLoadedMsg.value = null, 3000);
-                   }
-               } catch(e) { try{localStorage.removeItem('nexus_cases_db');}catch(err){} }
- 
-               const draftRef=form.value.sopDraftRef;
-               if(draftRef){
-                 const matches=cases.value.map((c,i)=>({c,i})).filter(({c})=>matchesDraftRef(c,draftRef));
-                 if(matches.length===1){currentCaseIndex.value=matches[0].i;}
-                 else {draftRestoreBlocked.value=true; sopDraftStatus.value='草稿無法唯一對應原案，請從總庫重開或另存新案';}
-               }
-               if(Array.isArray(form.value.sopDraftStaff)) selectedStaff.value=[...form.value.sopDraftStaff];
+               v53CleanSoon();
                if(SUPABASE_ENABLED) loadFromCloud();
            });
  
-            const editCase = (idx) => { v49PendingQuote.value = null;
+            const editCase = (idx, mode) => {
+                if (mode !== 'reload' && v53CheckDirty() && !confirm('目前這一案有修改還沒存檔，開啟別的案件會放棄這些修改。確定開啟？')) return;
+                v49PendingQuote.value = null;
                 currentCaseIndex.value = idx;
                 const c = cases.value[idx];
                 form.value = JSON.parse(JSON.stringify(defaultForm)); 
@@ -24159,7 +24381,8 @@ const v44ExportAnnual=()=>{
                 normalizeSopState();
                 form.value.sopDraftRef=c._caseId ? 'id:'+c._caseId : 'sig:'+caseSignature(c);
                 form.value.sopDraftStaff=[...selectedStaff.value];
-                showManager.value = false;
+                v53FormRow = G53.clone(c); v53CleanSoon();
+                if (mode !== 'reload') showManager.value = false;
            };
  
            const deleteCase = (idx) => {
@@ -24182,7 +24405,7 @@ const v44ExportAnnual=()=>{
                 appendAudit(c, '封存案件', oldData, reason.trim());
                 sortAndRenumberCases(); 
                 if (currentCaseIndex.value === idx) resetForm();
-                try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); }catch(e){}
+                v53Recount();
                 if(GAS_URL) syncToCloud();
            };
 
@@ -24204,7 +24427,7 @@ const v44ExportAnnual=()=>{
                 c['_restoredBy'] = currentOperator.value.name || '未綁定操作人';
                 appendAudit(c, '還原封存', oldData, reason.trim());
                 sortAndRenumberCases();
-                try { localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value)); }catch(e){}
+                v53Recount();
                 if(GAS_URL) syncToCloud();
            };
 
@@ -24213,7 +24436,7 @@ const v44ExportAnnual=()=>{
                 roadmapType.value = 'house';
                 selectedStaff.value=[]; draftRestoreBlocked.value=false;
                 form.value = JSON.parse(JSON.stringify(defaultForm));
-                try { localStorage.setItem('nexus_form_draft_v33',JSON.stringify(form.value)); }catch(e){}
+                v53FormRow = null; v53CleanSoon();
                 if(switchToNew) showManager.value = false;
            };
  
@@ -24226,7 +24449,7 @@ const v44ExportAnnual=()=>{
                         for (const key of ['v50Share','landAlert','taxAlert','taxMailAddress','infoConsent','infoConsentAt']) delete party[key];
                     }
                     form.value = copied;
-                    currentCaseIndex.value = -1; draftRestoreBlocked.value=false; form.value.sopDraftRef=''; form.value.closingDate = ''; form.value.sopChecks = {}; saveLocal(true); } };
+                    currentCaseIndex.value = -1; draftRestoreBlocked.value=false; form.value.sopDraftRef=''; form.value.closingDate = ''; form.value.sopChecks = {}; v53FormRow = null; saveLocal(true); } };
  
            const saveLocal = (isSaveAsNew = false) => {
                 if(draftRestoreBlocked.value) return alert('草稿無法唯一對應原案件，請從總庫重新開啟原案，或明確選擇「另存新案」；目前尚未保存。');
@@ -24238,13 +24461,13 @@ const v44ExportAnnual=()=>{
                 }
                 try {
                     const currentRow = currentCaseIndex.value < 0 ? null : cases.value[currentCaseIndex.value];
+                    const v53Changed = currentRow && v53FormRow ? G53.diff(currentRow, v53FormRow) : [];
+                    if (v53Changed.length && !confirm(`同仁在你開啟之後改過這一案（${v53Changed.slice(0, 8).join('、')}）。\n\n按「確定」：以你畫面上的內容存檔，會蓋掉那些修改。\n按「取消」：先不存，內容留在畫面上。`)) return;
                     keepDeskFields(form.value, readCaseSnapshot(currentRow));
                 } catch(e) { return alert('原案件快照無法讀取，請重新開啟並核對資料。此次未存檔。'); }
                 const sellerDisplay = form.value.sellers.map(s => s.name).join('、');
                 const buyerDisplay = form.value.buyers.map(b => b.name).join('、');
                 const fullEscrowNum = form.value.escrowIdPrefix + form.value.escrowIdSuffix;
-
-                try { localStorage.setItem('nexus_form_v33', JSON.stringify(form.value)); }catch(e){}
 
                 const oldData = currentCaseIndex.value > -1 ? JSON.parse(JSON.stringify(cases.value[currentCaseIndex.value] || {})) : {};
                 const stableId=oldData._caseId || (crypto.randomUUID ? crypto.randomUUID() : 'case-'+Date.now()+'-'+Math.random().toString(36).slice(2));
@@ -24307,15 +24530,12 @@ const v44ExportAnnual=()=>{
                 const newIdx = cases.value.findIndex(c => c._tempId === tempId);
                 if (newIdx > -1) { currentCaseIndex.value = newIdx; delete cases.value[newIdx]._tempId; }
 
-                try {
-                  localStorage.setItem('nexus_cases_db', JSON.stringify(cases.value));
-                   localStorage.setItem('nexus_form_draft_v33', JSON.stringify(form.value));
-                } catch(e){ sopDraftStatus.value='存檔失敗，請勿關閉；請匯出交接CSV備份'; alert('⚠️ 存檔失敗：瀏覽器儲存空間不足或已被停用。內容仍在畫面，請勿關閉，請先匯出交接CSV備份。'); return; }
+                v53FormRow = currentCaseIndex.value > -1 ? G53.clone(cases.value[currentCaseIndex.value]) : null;
+                v53MarkClean(); v53Recount(); v53CheckDirty();
 
-                
                 if (GAS_URL) {
                   syncToCloud(rowData).then(ok => { if(ok)alert(isSaveAsNew ? '✅ 已成功「另存新案」並同步雲端！' : '✅ 存檔成功並同步雲端！'); if(v49Q) v49AfterCaseSaved(v49Q, stableId, ok); });
-                } else { alert('✅ 存檔成功！(本機)'); if(v49Q) v49AfterCaseSaved(v49Q, stableId, false); }
+                } else { alert('本機預覽：修改只在這個畫面上，關閉就沒有，不會進雲端。'); if(v49Q) v49AfterCaseSaved(v49Q, stableId, false); }
            };
 
            const formatDate = (d) => {
@@ -24386,7 +24606,7 @@ const v44ExportAnnual=()=>{
                 return report;
            });
  
-           const copyWeeklyReport = () => { navigator.clipboard.writeText(generatedWeeklyReport.value).then(() => alert('✅ 週報已複製！')); };
+           const copyWeeklyReport = () => { navigator.clipboard.writeText(generatedWeeklyReport.value).then(() => { v53NotesDirty.value = false; alert('✅ 週報已複製！'); }); };
  
            const previewText = computed(() => { 
                 let staffTxt = "";
@@ -24463,7 +24683,7 @@ const v44ExportAnnual=()=>{
                searchContacts, suggestions, selectContact, selectAgent, contactsLoaded, handleContactUpload, handleFileUpload,
                copyToClipboard, copyLineProgressReport, sendLineProgressReport, copyWeeklyReport,
                calcDeed, calcLoan, calcResult, stepKey, taskKey, sopProgress, sopDraftStatus, generatedCalendar, generatedWeeklyReport, previewText, handleImportCases,
-               checkVVIP, parseSafePrice, getStepDate, getStepIcon, formatPhone, recoverLocalCaseBackups // 💡 匯出格式化函數供畫面使用
+               checkVVIP, parseSafePrice, getStepDate, getStepIcon, formatPhone, v53Unsynced,v53Conflicts,v53Missing,v53LoadError,v53Busy,v53ImportBackup,v53Left,v53LeftDays,v53Long,v53Folded,v53Notes,v53Show,v53Label,v53MissingOk,v53Retry,v53UseMine,v53UseCloud,v53UndoImport,v53LeftPut,v53LeftDownload,v53LeftDrop // 💡 匯出格式化函數供畫面使用
            };
        }
    }).mount('#app');
