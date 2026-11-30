@@ -434,6 +434,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   </div>
 
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
+  <div v-if="draftOld" class="d16-whatsnew" data-testid="d28-old">這台電腦還有 {{ draftOld }} 件<b>舊版留下的未存檔草稿</b>（含客戶資料），滿 3 天會自動清除。要留的請點開案件按「恢復」後存檔：<button v-for="c in draftRows" :key="c._caseId || c['編號']" type="button" class="btn sm" @click="openCase(c)">{{ c['編號'] }} {{ c['案名'] }}</button> <button type="button" class="btn sm" @click="draftDropAll" data-testid="d28-drop-all">全部清除</button></div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
     <b>作業台更新（11/29）</b>　在辦案件的登記原因、標的、受理機關、文件清單<b>已經從背表帶好了</b>，請直接用；之後的新案件，打開按<b>「帶入並存檔」</b>就好。
     <div data-testid="d26-new"><b>新（試用）：「線上申報」可以產生申報檔。</b>地方稅產一個 ZIP（土增稅、契稅、印花稅），實價登錄產一個 JSON。地方稅的格式還沒有機關受理紀錄，第一次請先跟顧代書同一案的檔案比對，相同再上傳。檔案只在這台電腦產生，含個資，申報完請刪除。</div>
@@ -454,7 +455,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       <li><b>收件檢核</b>：依登記原因帶出應備文件、打勾收件、一鍵寫入附繳證件與份數、產生補件通知；送件前自動檢查必改與待確認項目。</li>
       <li><b>補正紀錄</b>：照補正通知記一行，之後同案型、同一所的案件送件前會提醒。</li>
       <li><b>規費・交屋・範本</b>：登記費、書狀費、印花稅試算；交屋稅費按日分算；公司自己的 Word 範本套印。</li>
-      <li><b>少打字</b>：日期直接打民國（1151129）；以前辦過的客戶、地建號、銀行、地政士資料一鍵帶入；Ctrl+S 存檔，忘了存也會留草稿。</li>
+      <li><b>少打字</b>：日期直接打民國（1151129）；以前辦過的客戶、地建號、銀行、地政士資料一鍵帶入；Ctrl+S 存檔。未存檔的內容不會留在電腦（保護個資），滿 5 分鐘沒存會提醒。</li>
       <li><b>11/26 掃描謄本的層次面積表</b>：表格列很密時也讀得出一層、二層…與各層面積（層數、總面積驗算相符才補，補上的列仍請對照原件）。</li>
       <li><b>11/26 謄本辨識改用高精度模型</b>：「登記與稅務表單 → 從謄本帶入」旁可選「高精度／快速」。掃描檔、照片的錯字約少一半，掃描謄本的區段標題也不再被清空；第一次使用多下載約 21 MB。</li>
       <li><b>案件上方</b>：辦理進度（簽約→用印→完稅→送件→補正→辦結）、法定期限提醒、<b>快速登錄</b>（登記原因、記送件、收件字號）</li>
@@ -607,7 +608,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
               <button type="button" class="btn primary" @click="saveCase" :disabled="saving || !dirty || !!sel.blocked" data-testid="desk-save">{{ saving ? '存檔中…' : '存檔' }}</button>
             </div>
           </div>
-          <div v-if="draft" class="flow-draft" data-testid="flow-draft">這台電腦留有 {{ draft.at }} 還沒存檔的修改{{ draft.stale ? '，但案件之後已被別人存過，不能直接恢復' : '' }}。
+          <div v-if="unsavedLong && !draft" class="flow-draft" role="status" data-testid="d28-unsaved">這件有修改超過 5 分鐘還沒存檔。作業台不在電腦留草稿，關掉就要重打，請按「存檔」或 Ctrl＋S。</div>
+          <div v-if="draft" class="flow-draft" data-testid="flow-draft">這台電腦留有舊版 {{ draft.at }} 還沒存檔的修改{{ draft.stale ? '，但案件之後已被別人存過，不能直接恢復' : '' }}。
             <button v-if="!draft.stale" type="button" class="btn sm primary" @click="draftRestore" data-testid="flow-draft-restore">恢復</button> <button type="button" class="btn sm" @click="draftExport">另存草稿檔</button> <button type="button" class="btn sm" @click="draftDrop">不要了</button></div>
           <div class="kv">
             <div><b>簽約日</b>{{ sel.row['簽約日'] || '—' }}</div>
@@ -1966,21 +1968,26 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         } finally { todayBusy.value = null; }
       };
       const openFromToday = (row, box) => { if (saving.value) return; view.value = 'case'; openCase(row); if (['closing', 'waiting', 'fixing'].includes(box) && sel.value && sel.value.row === row) tab.value = 'flow'; };
-      // 草稿：只存在這台電腦，存檔成功或換案就清掉，最多留 3 天
+      // D28（楊總 2026-11-30：未存檔草稿改成不留個資）：不再把案件內容寫進瀏覽器。舊版留下的草稿可恢復一次，恢復、不要、換案或滿 3 天就清掉
       const DRAFT_KEY = 'hgDeskDraft:', draft = ref(null);
       const fnv = s => { let n = 2166136261; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 16777619); return s.length + '-' + (n >>> 0).toString(16); };
-      const draftRemove = key => { clearTimeout(draftTimer); try { localStorage.removeItem(DRAFT_KEY + key); } catch (e) {} };
+      const draftRemove = key => { try { localStorage.removeItem(DRAFT_KEY + key); } catch (e) {} draftScan(); };
+      const draftKeys = () => { try { return Object.keys(localStorage).filter(k => k.startsWith(DRAFT_KEY)); } catch (e) { return []; } };
+      const draftOld = ref(0), draftScan = () => { draftOld.value = draftKeys().length; };
+      const draftRows = computed(() => { void draftOld.value; const keys = new Set(draftKeys().map(k => k.slice(DRAFT_KEY.length))); return keys.size ? cases.value.filter(c => keys.has(caseKey(c))) : []; });
+      const draftDropAll = () => { const n = draftKeys().length; if (!n || !confirm('清除這台電腦上 ' + n + ' 件舊版留下的未存檔草稿？清除後無法恢復。')) return; draftKeys().forEach(k => { try { localStorage.removeItem(k); } catch (e) {} }); draft.value = null; draftScan(); };
       const draftLoad = () => {
         draft.value = null; if (!sel.value || sel.value.blocked) return;
         try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY + sel.value.key) || 'null'); if (!d) return; if (Date.now() - d.t > 3 * 864e5 || stable(d.data) === snap.value) return draftRemove(sel.value.key); draft.value = { ...d, stale: d.h !== fnv(sel.value.base) }; } catch (e) {}
       };
-      let draftTimer = 0;
-      const draftSave = () => { if (!sel.value || !w.value || draft.value || sel.value.blocked) return; try { if (!dirty.value) localStorage.removeItem(DRAFT_KEY + sel.value.key); else localStorage.setItem(DRAFT_KEY + sel.value.key, JSON.stringify({ t: Date.now(), at: nowText().slice(5, 16), h: fnv(sel.value.base), data: deskSubset(w.value) })); } catch (e) {} };
-      watch(w, () => { clearTimeout(draftTimer); draftTimer = setTimeout(draftSave, 2000); }, { deep: true });
-      const draftRestore = () => { const d = draft.value; if (!d || d.stale) return; Object.entries(clone(d.data)).forEach(([k, v]) => { if (v !== undefined) w.value[k] = v; }); draft.value = null; saveMsg.value = { ok: true, msg: '已恢復草稿，請確認後存檔。' }; };
+      // 不留草稿之後，改成有修改滿 5 分鐘還沒存就在畫面提醒
+      const unsavedLong = ref(false); let unsavedTimer = 0;
+      watch(() => [sel.value && sel.value.key, dirty.value], () => { clearTimeout(unsavedTimer); unsavedLong.value = false; if (sel.value && dirty.value) unsavedTimer = setTimeout(() => { unsavedLong.value = dirty.value; }, window.HG_UNSAVED_MS || 300000); }, { immediate: true });
+      const draftRestore = () => { const d = draft.value; if (!d || d.stale) return; Object.entries(clone(d.data)).forEach(([k, v]) => { if (v !== undefined) w.value[k] = v; }); draftRemove(sel.value.key); draft.value = null; saveMsg.value = { ok: true, msg: '已恢復草稿，請確認後馬上存檔（草稿已從這台電腦清除）。' }; };
       const draftDrop = () => { if (!confirm('確定不要這份草稿？丟掉後無法恢復。')) return; draftRemove(sel.value.key); draft.value = null; };
       const draftExport = () => dlBlob(JSON.stringify(draft.value.data, null, 2), caseNo() + '_未存檔草稿.json', 'application/json');
       try { Object.keys(localStorage).filter(k => k.startsWith(DRAFT_KEY)).forEach(k => { try { if (Date.now() - JSON.parse(localStorage.getItem(k)).t > 3 * 864e5) localStorage.removeItem(k); } catch (e) { localStorage.removeItem(k); } }); } catch (e) {}
+      draftScan();
       window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 's') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); Vue.nextTick(() => { if (sel.value && view.value === 'case' && dirty.value && !saving.value && !sel.value.blocked) saveCase(); }); } });
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tab.value === 'receipts' && sel.value && sel.value.caseId && !rcpt.value.loading) loadReceipts(); });
 
@@ -2857,7 +2864,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D27';
+      const APP_VER = 'desk-D28';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -3010,7 +3017,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
-        flowIndex, agentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, rowForm, isMine, isGift, ping: HGFlow.ping,
+        flowIndex, agentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,
