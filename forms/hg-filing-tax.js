@@ -133,7 +133,7 @@
 
     const contract = roc7(reg.contractDate); if (!contract) err('公契立約日期未填（申報檔的訂約日）。', 'contract');
     const agent = agentOf(agency); if (!agent.name) err('請在「承辦與委任」確認報稅的地政士，並勾選已核對委任。', 'agent');
-    else { if (!isPerson(agent.id) || !idOk(agent.id)) err('地政士的統一編號未填或檢查碼不符。', 'agent'); if (!agent.address) err('地政士的住所（事務所地址）未填。', 'agent'); if (!agent.phone) err('地政士的電話未填。', 'agent'); if (!agent.verified) err('請勾選「已核對本案報稅委任」。', 'agent'); }
+    else { if (!isPerson(agent.id) || !idOk(agent.id)) err('地政士的統一編號未填或檢查碼不符。', 'agent'); if (!agent.address) err('地政士的住所（事務所地址）未填。', 'agent'); if (!agent.phone) err('地政士的電話未填。', 'agent'); if (!agent.verified) err('請勾選地方稅申報的委任核對：「已依本項委任文件核對申報人、範圍及代理人」。', 'agent'); }
 
     const sides = [['O', '原所有權人', people(work.sellers), arr(work.sellers)], ['N', '新所有權人', people(work.buyers), arr(work.buyers)]];
     const who = {};
