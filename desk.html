@@ -287,7 +287,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-online-tax-format.js?v=20261208-1"></script>
 <script src="forms/hg-seccodes.js?v=d26"></script>
 <script src="forms/hg-filing-tax.js?v=d31-1209"></script>
-<script src="forms/hg-online-tax.js?v=d31-1209"></script>
+<script src="forms/hg-online-tax.js?v=d32-1209"></script>
 <script src="forms/hg-online-price.js?v=filing-files-1208c"></script>
 <script src="forms/hg-online-alerts.js?v=filing-files-1208b"></script>
 <script src="forms/hg-online-desk.js?v=filing-files-1208b"></script>
@@ -438,7 +438,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="draftOld" class="d16-whatsnew" data-testid="d28-old">這台電腦還有 {{ draftOld }} 件<b>舊版留下的未存檔草稿</b>（含客戶資料），滿 3 天會自動清除。要留的請點開案件按「恢復」後存檔：<button v-for="c in draftRows" :key="c._caseId || c['編號']" type="button" class="btn sm" @click="openCase(c)">{{ c['編號'] }} {{ c['案名'] }}</button> <button type="button" class="btn sm" @click="draftDropAll" data-testid="d28-drop-all">全部清除</button></div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
-    <b>作業台更新（12/9）</b>　「線上申報」改成<b>一步一步帶著做</b>：選地方稅、實價登錄或臺南異動即時通，畫面會說下一步要補什麼，按一下就跳到缺的欄位。顧代書打過的資料，在同一頁按<b>「從顧代書帶入本案資料」</b>。卡在登記原因、土地類別時，提示上<b>按一下就填好</b>（存檔才生效）。
+    <b>作業台更新（12/9）</b>　「線上申報」改成<b>一步一步帶著做</b>：選地方稅、實價登錄或臺南異動即時通，畫面會說下一步要補什麼，按一下就跳到缺的欄位。顧代書打過的資料，在同一頁按<b>「從顧代書帶入本案資料」</b>。卡在登記原因、土地類別、公契立約日期、本案地政士時，提示上<b>按一下就填好</b>（存檔才生效）；地政士的證號、住址、電話全公司填一次就沿用。
     <div data-testid="d26-new"><b>新（試用）：「線上申報」可以產生申報檔。</b>地方稅依案況產生申報 ZIP。買賣實價 A2 另產含 JSON 的地政申報 ZIP。臺南異動即時通可列印聯合申請書供簽章。地方稅 ZIP 仍在試用。先比對顧代書同案檔；正式申報請依機關流程核對送件。檔案只在這台電腦產生，含個資，申報完請刪除。</div>
     <details><summary>看其他更新</summary><ul>
       <li><b>11/29</b>：在辦案件的登記原因、標的、受理機關、文件清單已經從背表帶好；之後的新案件，打開按「帶入並存檔」。</li>
@@ -668,7 +668,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         <div class="card" v-if="tab === 'flow'" data-testid="desk-flow"><flow-case :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked" @jump="flowJump"></flow-case></div>
         <div class="card" v-if="tab === 'money'" data-testid="desk-money"><flow-money :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked"></flow-money></div>
         <div class="card" v-show="tab === 'online'" data-testid="desk-online">
-          <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" :agent-person="agentPerson" v-model:task="filingTask" @forms="openFilingField"></online-desk>
+          <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" :agent-person="onlineAgentPerson" v-model:task="filingTask" @forms="openFilingField"></online-desk>
         </div>
         <div class="card" v-show="tab === 'forms'" data-testid="desk-forms">
           <div v-if="fromFiling" class="filing-return"><button type="button" class="btn sm" data-testid="filing-return" @click="returnToFiling">返回線上申報</button><span>補好的資料會帶回申報工作台。</span></div>
@@ -1959,6 +1959,13 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         const ag = (w.value.v50Reg.online || {}).agency || {}, own = trim(ag.primary) === n ? (ag.profiles || {}).primary || {} : {}, old = flowIndex.value.agents.get(n) || {};
         return { name: n, birthDate: own.birth || old.birth || '', identityNo: trim(own.id || old.id), address: trim(own.address || old.address), phone: trim(own.phone || old.phone) };
       });
+      // D32：線上申報用的地政士資料。背表沒有登記代理人時，改用「承辦與委任」選的地政士，套用公司其他案件存過的資料；登記表單仍用 agentPerson，不受影響
+      const onlineAgentPerson = computed(() => {
+        if (agentPerson.value) return agentPerson.value; if (!w.value) return null;
+        const ag = (w.value.v50Reg.online || {}).agency || {}, n = trim(ag.primary); if (!n) return null;
+        const own = (ag.profiles || {}).primary || {}, old = flowIndex.value.agents.get(n) || {};
+        return { name: n, birthDate: own.birth || old.birth || '', identityNo: trim(own.id || old.id), address: trim(own.address || old.address), phone: trim(own.phone || old.phone) };
+      });
       const flowDual = computed(() => w.value ? HGOnlineDesk.registration(w.value) : null);
       const flowEnv = computed(() => ({ index: flowIndex.value, no: sel.value ? trim(sel.value.row['編號']) || '未編號' : '', staff: sel.value ? trim(sel.value.row['承辦']) : '', operator: operator.value, firm: loadFirm(), sign: loadFirm(), type: caseTypeName.value, date: isoToday(), dual: !!flowDual.value, dualOk: flowDual.value ? !!flowDual.value.note : undefined, idCheck: v => window.HGTranscript.idCheck(v) }));
       const flowChecks = computed(() => w.value && sel.value ? HGFlow.autoChecks(w.value, { type: caseTypeName.value, idCheck: flowEnv.value.idCheck, dual: flowEnv.value.dual, dualOk: flowEnv.value.dualOk, officeOf: d => HGFlow.officeOf(flowIndex.value, d) }) : []);
@@ -1979,6 +1986,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       // D20 背表已有的資料一鍵帶入（HGInfer 只填空白；按了才寫，仍走同一套存檔檢查）
       const AGENT_KEY = 'hgDeskAgent', agentPref = ref((() => { try { return localStorage.getItem(AGENT_KEY) || ''; } catch (e) { return ''; } })());
       const setAgentPref = v => { agentPref.value = v; try { localStorage.setItem(AGENT_KEY, v); } catch (e) {} };
+      window.HGDeskScriveners = () => [...new Set([agentPref.value, ...SCRIVENERS, ...flowIndex.value.agents.keys()].map(trim).filter(Boolean))];
       const inferNow = computed(() => w.value && sel.value && !sel.value.blocked ? HGInfer.infer(sel.value.row, w.value) : null), inferMsg = ref('');
       const noteTags = computed(() => w.value ? HGInfer.noteTags(w.value.notes) : []);
       watch(() => sel.value && sel.value.key, () => { inferMsg.value = ''; });
@@ -2900,7 +2908,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D31';
+      const APP_VER = 'desk-D32';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -3056,7 +3064,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
-        flowIndex, agentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, fromFiling, filingTask, openFilingField, returnToFiling, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
+        flowIndex, agentPerson, onlineAgentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, fromFiling, filingTask, openFilingField, returnToFiling, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,

@@ -108,11 +108,27 @@
           return t && t.type && /^(買賣|贈與|夫妻贈與)$/.test(t.type) && t.why ? t : null;
         } catch (e) { return null; }
       }
+      // D32：公契立約日期的候選＝背表的用印日、簽約日（只列出，不猜哪一天）
+      const roc = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(iso)); return m ? (Number(m[1]) - 1911) + '/' + m[2] + '/' + m[3] : ''; };
+      function contractChoices() {
+        const w = props.work || {}, out = [];
+        for (const [label, v] of [['用印日', w.sealDate], ['簽約日', w.contractDate]]) { const iso = text(v); if (roc(iso) && !out.some(c => c.value === iso)) out.push({key:'contract',value:iso,label:'公契日期＝' + label + ' ' + roc(iso)}); }
+        return out;
+      }
+      // D32：本案地政士候選（單一地政士、還沒選時才給）
+      function agentChoices() {
+        const a = props.work?.v50Reg?.online?.agency;
+        if (!a || a.mode === 'dual' || text(a.primary)) return [];
+        let names = []; try { names = typeof window !== 'undefined' && typeof window.HGDeskScriveners === 'function' ? window.HGDeskScriveners() : []; } catch (e) { names = []; }
+        return names.slice(0, 4).map(n => ({key:'agent',value:n,label:'本案地政士：' + n}));
+      }
       // 提示上的一鍵選擇：只改畫面上的案件資料，存檔後才生效
       function pick(c) {
         if (!c) return;
         if (c.key === 'zone' && FT.ZONES.includes(c.value)) setOpt('zone', c.value);
         if (c.key === 'type' && /^(買賣|贈與|夫妻贈與)$/.test(c.value) && props.work.v50Reg && !text(props.work.v50Reg.type)) props.work.v50Reg.type = c.value;
+        if (c.key === 'contract' && /^\d{4}-\d{2}-\d{2}$/.test(c.value) && props.work.v50Reg && !text(props.work.v50Reg.contractDate)) props.work.v50Reg.contractDate = c.value;
+        if (c.key === 'agent' && text(c.value)) { const a = props.work.v50Reg?.online?.agency; if (a && a.mode !== 'dual' && !text(a.primary)) { a.primary = text(c.value); a.roles ||= {}; a.roles.tax ||= 'primary'; } }
       }
       function actionFor(e) {
         if (!e) return ['d12-copy-panel','開啟逐筆填報資料'];
@@ -238,6 +254,8 @@
         if (!r.ok) {
           const issue = r.errors[0];
           if (issue?.at === 'type') { const t = inferType(); if (t) return {title:'先確認登記原因',info:'背表看起來是「' + t.type + '」（依據：' + t.why + '）。是的話按「用「' + t.type + '」」；不是的話按「核對登記原因」自己選。改完請存檔。',action:JUMP.type,choices:[{key:'type',value:t.type,label:'用「' + t.type + '」'}]}; }
+          if (issue?.at === 'contract') { const cs = contractChoices(); if (cs.length) return {title:'先填公契立約日期',info:'公契立約日期要和公契上寫的一樣（土增稅、契稅的訂約日，也用來算申報期限）。請看公契，日期相同就按；都不是就按「填公契立約日」自己填。選完請存檔。',action:JUMP.contract,choices:cs}; }
+          if (issue?.at === 'agent' && /確認報稅的地政士/.test(issue.text)) { const as = agentChoices(); if (as.length) return {title:'先選本案地政士',info:'選這件由哪位地政士申報。公司裡有人存過這位地政士的證號、住址、電話，會自動帶入；第一次請在「承辦與委任」填一次，之後全公司沿用。選完請存檔。',action:['agency','核對承辦與委任'],choices:as}; }
           if (issue?.at === 'zone') return {title:'先選土地類別',info:'看謄本土地標示部的「使用分區」：空白多為都市土地；寫特定農業區、一般農業區、鄉村區、山坡地保育區等，是非都市土地。不確定可申請土地使用分區證明。選完請存檔。',action:['d27-zone','到申報選項修改'],choices:FT.ZONES.map(z => ({key:'zone',value:z,label:z}))};
           return {title:issue?.at === 'template' ? '先核對本案類別的申報代碼' : '先補齊本案資料',info:issue?.text || '目前沒有可產生的申報檔。',action:actionFor(issue)};
         }
