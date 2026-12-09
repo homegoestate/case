@@ -15,13 +15,21 @@ let big5Map;
 function encodeBig5Strict(value) {
   if (typeof value!=='string') err('Big5 編碼內容必須是文字。','TAX_ENCODING_INPUT');
   if (!big5Map) {
-    const map=new Map(),decoder=new TextDecoder('big5',{fatal:true});
-    for(let i=0;i<128;i++)map.set(String.fromCharCode(i),[i]);
-    // Use the runtime's WHATWG Big5 decoder as the mapping authority. Duplicate
-    // Unicode mappings are deterministic; original files retain original bytes.
-    for(let lead=0x81;lead<=0xfe;lead++)for(let trail=0x40;trail<=0xfe;trail++) {
-      if(trail>0x7e&&trail<0xa1)continue;
-      try {const s=decoder.decode(Uint8Array.of(lead,trail));if(s&&!s.includes('\ufffd')&&!map.has(s))map.set(s,[lead,trail]);} catch { /* Invalid byte pair. */ }
+    const map = new Map(), decoder = new TextDecoder('big5', {fatal:true});
+    for (let i = 0; i < 128; i++) map.set(String.fromCharCode(i), [i]);
+    // Encoding Standard, "index Big5 pointer": encoder mappings start at A1.
+    // A decoder can also read HKSCS aliases (e.g. 9C62 and C0E7 both mean 營).
+    const preferLast = new Set(['═','╞','╡','╪','十','卅']);
+    for (let lead = 0xa1; lead <= 0xfe; lead++) {
+      for (let trail = 0x40; trail <= 0xfe; trail++) {
+        if (trail > 0x7e && trail < 0xa1) continue;
+        let decoded;
+        try { decoded = decoder.decode(Uint8Array.of(lead,trail)); }
+        catch { continue; }
+        if (decoded && !decoded.includes('\ufffd') && (!map.has(decoded) || preferLast.has(decoded))) {
+          map.set(decoded, [lead,trail]);
+        }
+      }
     }
     big5Map=map;
   }

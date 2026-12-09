@@ -48,7 +48,11 @@
     const online = reg.online ||= {};
     const state = online.alerts ||= {};
     const owners = state.byOwner ||= {};
-    if (!owners[key]) owners[key] = fresh();
+    if (!owners[key]) {
+      const {person} = who;
+      owners[key] = {...fresh(), phone:validPhone(person.phone) ? telephone(person.phone) : '',
+        email:validMail(person.email) ? clean(person.email) : ''};
+    }
     state.selected = key;
   }
   const validPhone = n => /^09\d{8}$/.test(clean(n).replace(/[ -]/g,''));
@@ -66,7 +70,7 @@
     return JSON.stringify([key, d.land, d.tax, d.capacity, d.registered, d.scope, d.repName, d.repId,
       d.phone, d.email, d.land ? d.phone2 : '', d.land ? d.email2 : '', d.tax && d.line,
       d.ownership, d.ownership === 'other' && d.thirdParty, d.tax && d.allTax,
-      d.tax && !d.allTax ? [...d.taxCities].sort() : []]);
+      d.tax && !d.allTax && Array.isArray(d.taxCities) ? [...d.taxCities].sort() : []]);
   }
   function inspect(work, key) {
     const {who, draft:d} = profile(work, key);
@@ -78,7 +82,7 @@
     if (!(org ? ['organization','authorized'] : ['self','statutory','authorized']).includes(d.capacity)) errors.push(org ? '請確認法人由代表人或被授權人提出。' : '請確認申辦身分。');
     if (d.capacity === 'authorized' && d.tax) errors.push('稅籍臨櫃限本人、法人代表或法定代理人。一般被授權人可另備地籍申請。');
     if (['statutory','authorized'].includes(d.capacity) && (!clean(d.repName) || !personId(d.repId))) errors.push('請填法定代理人或被授權人的姓名、身分證或居留證編號。');
-    if (d.land && (!d.registered || !clean(d.scope))) errors.push('請核對登記名義人資格，並填入其名下不動產適用的登記機關或行政區。');
+    if (d.land && (!d.registered || !clean(d.scope))) errors.push('請核對地籍申請資格，並填入適用的登記機關或行政區。');
     if (d.tax && !d.allTax && (!Array.isArray(d.taxCities) || !d.taxCities.length || d.taxCities.some(c => !towns.flat().includes(c)))) errors.push('請選取稅籍服務縣市或全部申請。');
     if (d.date && !root.HGTaxPdf.dateParts(d.date)) errors.push('請核對申請日期。');
     if (d.tax && !clean(d.email)) errors.push('稅籍服務必填第一組電子信箱供驗證。');
@@ -108,9 +112,13 @@
     const {who, draft} = profile(work,key);
     // Snapshot before the first await so that a case switch cannot mix applicants.
     const d = JSON.parse(JSON.stringify(draft)), name = clean(who.person.name), id = idOf(who.person.ledgerId);
-    const {pdf, page, cell, tick, markDraft} = await root.HGTaxPdf.open([[formFile, formHash]]);
+    const {pdf, cell, tick} = await root.HGTaxPdf.open([[formFile, formHash]]);
+    const printNotes = root.HGTaxPdf.lastNotes;
     if (pdf.getPageCount() !== 2) throw new Error('官方聯合申請書頁數異常。');
-    markDraft(page, 62, 24);
+    const latin = pdf.embedStandardFont('Helvetica');
+    // Match the shared renderer's 5-point minimum. Non-ASCII glyphs use a full em.
+    const minimumWidth = text => [...text].reduce((width, char) => width +
+      (/^[\x20-\x7e]$/.test(char) ? latin.widthOfTextAtSize(char,5) : 5), 0);
     if (d.date) {
       const [y,m,day] = root.HGTaxPdf.dateParts(d.date);
       cell(y,143,77,35,15,'年'); cell(m,192,77,23,15,'月'); cell(day,228,77,23,15,'日');
@@ -127,19 +135,12 @@
     if (d.land && clean(d.phone2)) cell(telephone(d.phone2),155,213,59,12,'手機 2',10);
     if (clean(d.email)) {
       tick(144,232);
-      try { cell(d.email,248,229,100,12,'信箱 1',10); }
-      catch (e) {
-        if (!e.message.includes('超過')) throw e;
-        // The second phone wraps under its left label, leaving this area above email 1 clear.
-        cell(d.email,248,214,100,27,'信箱 1',9,2);
-      }
+      // Long addresses can use the clear space immediately above their first underline.
+      if (minimumWidth(d.email) > 100) cell(d.email,248,215,100,26,'信箱 1',9,2);
+      else cell(d.email,248,229,100,12,'信箱 1',10);
     }
     if (d.land && clean(d.email2)) {
-      try { cell(d.email2,155,244,107,12,'信箱 2',10); }
-      catch (e) {
-        if (!e.message.includes('超過')) throw e;
-        cell(d.email2,155,244,260,12,'信箱 2',10);
-      }
+      cell(d.email2,155,244,minimumWidth(d.email2) > 107 ? 260 : 107,12,'信箱 2',10);
     }
     if (d.tax && d.line) tick(144,275);
     tick(d.ownership === 'own' ? 389 : 425,304);
@@ -149,7 +150,11 @@
       if (d.taxCities.includes(city)) tick(220 + 48*c,388 + 12*r);
     }));
     if (d.consentStamp === consentVersion(key,d)) tick(144,470);
-    pdf.setTitle('臺南市地籍、稅籍異動即時通服務申請書（核對草稿）');
+    if (printNotes?.length) {
+      const labels = printNotes.map(note => (note.split('：')[1] || '').split('＝')[0]).filter(Boolean);
+      throw new Error('官方表格容不下' + (labels.join('、') || '部分資料') + '。請核對輸入內容，或下載官方原表手寫完整資料。');
+    }
+    pdf.setTitle('臺南市地籍、稅籍異動即時通服務申請書');
     return pdf.save();
   }
   const component = {
@@ -206,14 +211,17 @@
       async download() {
         if (this.busy || this.errors.length) return;
         const work = this.work, key = this.key, version = JSON.stringify(this.d);
-        const filename = '即時通聯合申請書-' + clean(this.row.person.name).replace(/[\\/:*?"<>|]/g,'_') + '-核對草稿.pdf';
+        const service = this.d.land && this.d.tax ? '地籍及稅籍' : this.d.land ? '地籍' : '稅籍';
+        const sameSide = people(work).filter(r => r.label === this.row.label), seq = Math.max(1, sameSide.findIndex(r => r.key === this.row.key) + 1);
+        // 檔名不放姓名（Claude 2026-12-09，個資第一）：用身分與序號辨識，例如「賣方1」
+        const filename = '臺南市' + service + '異動即時通申請書-' + this.row.label + seq + '-待簽章.pdf';
         this.busy = true; this.message = '';
         try {
           const bytes = await generate(work,key);
           if (work !== this.work || key !== this.key || version !== JSON.stringify(this.d) || !this.row || this.$?.isUnmounted) return;
           saveBlob(new Blob([bytes],{type:'application/pdf'}),filename);
           this.$emit('prepared',{service:'alerts',name:filename,filename});
-          this.message = '已產生聯合申請書草稿，請逐欄核對並由應簽章人簽章。';
+          this.message = '已產生「' + filename + '」。請印出兩頁，依表核對、補日期並簽章。';
         } catch (e) { if (work === this.work && key === this.key) this.message = e.message; }
         finally { this.busy = false; }
       },
@@ -228,7 +236,8 @@
     },
     template:`<section class="card" data-testid="online-alerts">
       <h3>地籍、稅籍異動即時通</h3>
-      <p>臺南市任一地政事務所或財政稅務分局可臨櫃合辦。地籍服務通知登記案件收件及異動完成，稅籍服務通知土地增值稅、契稅申報收件。每位申請人各填一份。</p>
+      <p>先選本案申請人，再勾選本人要辦的服務。每人產生一份臺南市官方申請書，印出簽章後可至臺南市任一地政事務所或財政稅務分局臨櫃辦理。</p>
+      <p v-if="!rows.some(r=>r.usable)" class="note">請到上方「查看或修改本案共用資料」的當事人欄，補上申請人姓名、統一編號，再回來選取。</p>
       <div class="grid"><label>本案申請人<select :value="key" @change="select($event.target.value)" data-testid="alerts-person">
         <option value="">請選擇一位申請人</option><option v-for="(r,i) in rows" :key="i" :value="r.key" :disabled="!r.usable">{{r.label}}｜{{r.person.name}}{{!r.usable ? '（請核對當事人的統一編號及重複列）' : ''}}</option>
       </select></label></div>
@@ -236,8 +245,8 @@
         <p class="muted">當事人欄現有紀錄　地籍 {{row.person.landAlert || '未確認'}} ／ 稅籍 {{row.person.taxAlert || '未確認'}}。本次申請依下列選擇填表。</p>
         <div class="grid">
           <label>地籍服務<select v-model="d.land" data-testid="alerts-land"><option value="">本次不辦</option><option>新申請</option><option>資料變更</option></select></label>
-          <label>稅籍服務<select v-model="d.tax" data-testid="alerts-tax"><option value="">本次不辦</option><option>新申請</option><option>資料變更</option></select></label>
-          <label>臨櫃申辦身分<select v-model="d.capacity" data-testid="alerts-capacity"><option value="">請確認</option><option v-if="!organization" value="self">本人</option><option v-if="!organization" value="statutory">法定代理人</option><option v-if="organization" value="organization">法人、公司或寺廟的代表人</option><option value="authorized">持授權證明的被授權人（地籍）</option></select></label>
+          <label>稅籍服務<select v-model="d.tax" @change="d.registered=false" data-testid="alerts-tax"><option value="">本次不辦</option><option>新申請</option><option>資料變更</option></select></label>
+          <label>紙本申辦身分<select v-model="d.capacity" data-testid="alerts-capacity"><option value="">請確認</option><option v-if="!organization" value="self">本人</option><option v-if="!organization" value="statutory">法定代理人</option><option v-if="organization" value="organization">法人、公司或寺廟的代表人</option><option value="authorized">持授權證明的被授權人（地籍）</option></select></label>
           <label>申請日期（可留待簽署時填）<input type="date" v-model="d.date"></label>
         </div>
         <p v-if="organization" class="note">請備妥登記證明、代表人資格及身分證明。申請人欄列法人名稱與統編，代表人請依櫃檯指示簽章。</p>
@@ -247,7 +256,7 @@
           <button v-if="d.capacity === 'authorized' && assigned?.name" class="btn sm" type="button" :disabled="!!(d.repName || d.repId)" @click="importAgent">帶入本案分工的 {{assigned.name}}</button>
         </template>
         <template v-if="d.land">
-          <p><label><input style="width:auto" type="checkbox" v-model="d.registered" data-testid="alerts-owner"> 已核對申請人是下列範圍的土地或建物登記所有權人</label></p>
+          <p><label><input style="width:auto" type="checkbox" v-model="d.registered" data-testid="alerts-owner"> 已核對申請人為下列範圍的登記所有權人<span v-if="!d.tax">，或隨登記案申辦的本案權利人／義務人（限本件標的所在登記機關轄區）</span></label></p>
           <div class="grid"><label>地籍服務適用的登記機關或行政區<input v-model.trim="d.scope" placeholder="如臺南市中西區、高雄市前金區" data-testid="alerts-scope"></label></div>
           <button type="button" v-if="caseScope" class="btn sm" :disabled="!!d.scope" @click="d.scope=caseScope">帶入本案標的行政區，再核對所有權</button>
         </template>
@@ -267,10 +276,11 @@
         <p v-if="d.tax"><label><input type="checkbox" style="width:auto" v-model="d.line"> 申請人已綁定財政部地方稅網路申報作業 LINE 進階會員，選用推播</label></p>
         <p v-if="d.tax" class="note">稅籍僅採第一組手機及信箱。請於收到驗證信後 7 天內點選完成驗證。</p>
         <p><label><input type="checkbox" style="width:auto" :checked="consent" @change="confirmConsent" :disabled="!!errors.length" data-testid="alerts-consent"> 申請人已審閱並同意官方服務說明與免責聲明</label> <button type="button" class="btn sm" @click="blankForm">下載官方原表閱讀</button></p>
-        <p class="muted">可先印草稿請本人核閱。未確認同意時，原表同意欄留白。簽章及機關核章由紙本辦理。</p>
+        <p class="muted">若留待紙本確認，請本人閱讀兩頁條款後自行勾選同意並簽章。</p>
         <ul v-if="errors.length" class="note" aria-live="polite"><li v-for="e in errors" :key="e">{{e}}</li></ul>
-        <button class="btn primary" type="button" :disabled="busy || !!errors.length" @click="download" data-testid="alerts-download">{{busy ? '正在套印…' : '下載本人的聯合申請書 PDF'}}</button>
-        <div v-if="d.land || d.tax" style="margin-top:10px"><b>線上填報資料</b><p>由申請人自行登入各服務。選取一項即可檢視、複製本人的對應資料。</p>
+        <button class="btn primary" type="button" :disabled="busy || !!errors.length" @click="download" data-testid="alerts-download">{{busy ? '正在套印…' : '下載已填官方申請書 PDF（列印簽章）'}}</button>
+        <p v-if="d.land || d.tax" class="note">臨櫃時攜帶簽章正本及身分證明正本<span v-if="d.tax">，另備稅籍所需身分／資格證明影本</span>。<span v-if="d.land && !d.tax">地籍也可隨土地登記案附申請書，申請範圍限本件標的所在登記機關轄區。</span><span v-if="d.land && d.tax">兩項要同辦請至臨櫃窗口。土地登記案件併辦限地籍服務。</span></p>
+        <div v-if="d.land || d.tax" style="margin-top:10px"><b>改走線上申請</b><p>官方公開流程為本人分別登入服務、逐欄填報。下載的 PDF 供紙本遞件。可先複製下列本案資料核對。</p>
           <button v-if="d.land" class="btn sm" type="button" @click="transfer='land'">查看地籍填報資料</button>
           <button v-if="d.tax" class="btn sm" type="button" @click="transfer='tax'">查看稅籍填報資料</button>
           <template v-if="transferText"><textarea ref="transferBox" aria-label="本次單項服務填報資料" readonly :value="transferText" rows="6" style="width:100%;margin:6px 0"></textarea><button class="btn sm" type="button" @click="copyTransfer">複製本項資料</button></template>
@@ -282,7 +292,7 @@
         <p><a :href="links.tax" target="_blank" rel="noopener noreferrer">地方稅網路申報作業｜稅籍異動即時通</a>　由本人以官方支援的身分驗證方式登入後申請。權屬以稅籍資料核對，未保存登記房屋可申辦稅籍服務。</p>
         <p>兩項同辦可持紙本至臺南市任一地政事務所或財稅分局。請備妥身分證明正本，稅籍另依身分備妥證明影本。跨縣市地籍可同表列明管轄地所或行政區。</p>
         <p>隨土地登記案併辦地籍服務，權利人或義務人可附申請書，範圍限本件標的之登記機關轄區。簽章與登記案相同得免再核對身分。另辦稅籍可選臨櫃或地方稅網路申報。</p>
-        <p><a :href="links.landGuide" target="_blank" rel="noopener noreferrer">臺南市地政局申辦說明</a>　<a :href="links.taxGuide" target="_blank" rel="noopener noreferrer">臺南市財政稅務局申辦說明</a>　<button type="button" class="btn sm" @click="blankForm">下載 115 年 8 月施行官方空白表（含終止服務欄）</button></p>
+        <p><a :href="links.landGuide" target="_blank" rel="noopener noreferrer">臺南市地政局申辦說明及原表（PDF、Word、ODT）</a>　<a :href="links.taxGuide" target="_blank" rel="noopener noreferrer">臺南市財政稅務局申辦說明及應備證件</a>　<button type="button" class="btn sm" @click="blankForm">下載 115 年 8 月施行官方空白表（含終止服務欄）</button></p>
       </details>
     </section>`
   };

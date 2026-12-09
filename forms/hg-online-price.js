@@ -89,7 +89,8 @@
   const MONTHS = 'hgPriceMonths', lastMonths = () => { try { const v=root.localStorage.getItem(MONTHS)||''; return /^\d{1,2}$/.test(v)?v:''; } catch { return ''; } };
   function parkingOf(props) {
     const notes = props.map(p=>clean(p.parkNote)).filter(Boolean).join('；').normalize('NFKC');
-    if (!/車位|停車/.test(notes)) return {count:'',floor:''};
+    const excluded = /(?:無|沒有|不含|未含|不包含|未包含)\s*(?:任何)?\s*(?:車位|停車)|(?:車位|停車位)\s*(?:未交易|不在(?:本次)?交易範圍|不隨同出售)/.test(notes);
+    if (!/車位|停車/.test(notes)||excluded) return {count:'',floor:''};
     const spots = new Set([...notes.matchAll(/車位(?:編號)?[:：]?(?:第)?\s*([A-Za-z]?\d{0,2}[-－之]?\d{1,4})/g)].map(m=>m[1].toUpperCase()));
     const floors = new Set([...notes.matchAll(/B([1-5])(?=[-－之F層\s、,，]|\d)|地下([一二三四五])[樓層]/gi)].map(m=>'B'+(m[1]||'一二三四五'.indexOf(m[2])+1)));
     return {count:String(spots.size||1),floor:floors.size===1?[...floors][0]:''};
@@ -204,12 +205,15 @@
         const value=field(b,'room'+i,label+'數',{inputmode:'numeric'});
         check(integer(value),'請核對'+label+'數，無時填 0。');c['p1ma_build'+(i+1)]=value;
       }
+    }
+    // 官網選「僅有車位」時，格局停用，管理組織及電梯仍可填。
+    if(kind==='building'||kind==='parking'){
       for(const [name,label] of [['p1ma_manage','管理組織'],['p1ma_build11','電梯']]){
         c[name]=field(b,name,label,{options:yesNo});check(['1','0'].includes(c[name]),'請核對有無'+label+'。');
       }
     }
     const spots=parkingOf(props);
-    c.p1ma_parkflag=kind==='parking'?'01':field(b,'park','有無車位交易',{fallback:spots.count?'01':kind==='land'?'2':'',options:choices([['01','有車位'],['2','無車位']])});
+    c.p1ma_parkflag=kind==='parking'?'01':kind==='land'?'2':field(b,'park','有無車位交易',{fallback:spots.count?'01':'',options:choices([['01','有車位'],['2','無車位']])});
     check(['01','2'].includes(c.p1ma_parkflag),'請依契約核對有無車位交易。');
     const case_park=[];
     if(c.p1ma_parkflag==='01'){
@@ -232,9 +236,9 @@
           const other=type==='7'?field(b,k+'other',label+'其他類別說明'):'';
           if(type==='7')check(other,label+'請補其他類別說明。');
           const price=c.p1ma_parkflag2==='0'?field(b,k+'price',label+'價格（無法拆算可留白）',{inputmode:'numeric',optional:true}):'';
-          const area=field(b,k+'area',label+'面積（㎡，無法拆算可留白）',{inputmode:'decimal',optional:true});
-          if(price)check(integer(price),label+'價格須為整數元。');
-          if(area)check(/^\d+(?:\.\d+)?$/.test(area),label+'面積請填平方公尺。');
+          const area=field(b,k+'area',label+'面積（㎡，土地車位依移轉面積，無法拆算可留白）',{inputmode:'decimal',optional:true});
+          if(price)check(positive(price),label+'價格請填正整數元，無法拆算時留白。');
+          if(area)check(/^\d+(?:\.\d{1,2})?$/.test(area)&&/[1-9]/.test(area),label+'面積請依謄本填正數，四捨五入至小數第 2 位。無記載或無法計算時留白。');
           case_park.push({car_seq:String(i),car_type:type,car_typec:parkingTypes[Number(type)-1]||'',car_typeText:other,car_price:price,car_area:area,car_floor:floor,car_floorc:floors[floor]||''});
         }
         if(c.p1ma_parkflag2==='0' && integer(c.p1ma_parkprice) && case_park.every(p=>!p.car_price||integer(p.car_price))){
@@ -256,7 +260,7 @@
     if(presale){c.p1sp_code0901='Y';c.p1sp_code0901no=presale;}
     c.p1ma_note=field(sp,'note','其他實際交易情形（最多 200 字）',{optional:true});
     check(Array.from(c.p1ma_note).length<=200,'其他實際交易說明超過 200 字。');
-    const master={case_type:'A',case_no:'',case_kind:who,case_x45:c.case_x45,case_unit:c.case_unit,caseflag:'',apply_caid:'',notify_type:'',tab_cnt:1};
+    const master={case_type:'A',case_no:'',case_kind:who,case_x45:c.case_x45,case_unit:c.case_unit,caseflag:c.caseflag3||c.caseflag5,apply_caid:'',notify_type:'',tab_cnt:1};
     return {document:{case_master:master,case_detail:{tab1:{case_content:c,buyer,seller,case_park}}},groups,issues,scope,props,agentName:c.agents_name,specialGroups};
   }
 
@@ -282,6 +286,22 @@
       for(let i=1;i<parts.length;i++)if(files.has(parts.slice(0,i).join('/')))throw Error('ZIP 的檔案與資料夾路徑衝突。');
     }
   }
+  // RFC 1951 DEFLATE stored blocks. This keeps the export API synchronous.
+  function deflateStored(data) {
+    const blocks=Math.max(1,Math.ceil(data.length/65535));
+    const packed=new Uint8Array(data.length+blocks*5);
+    const view=new DataView(packed.buffer);
+    for(let i=0,src=0,dst=0;i<blocks;i++){
+      const length=Math.min(65535,data.length-src);
+      packed[dst]=i===blocks-1 ? 1 : 0;
+      view.setUint16(dst+1,length,true);
+      view.setUint16(dst+3,length^0xffff,true);
+      packed.set(data.subarray(src,src+length),dst+5);
+      src+=length;
+      dst+=length+5;
+    }
+    return packed;
+  }
   function writeFilingArchive(entries) {
     if (!Array.isArray(entries) || !entries.length || entries.length>LIMITS.entries) throw Error('ZIP 檔案數量不正確。');
     const names=new Set(); let total=0, localSize=0, centralSize=0;
@@ -289,17 +309,20 @@
       if(!entry||typeof entry!=='object')throw Error('ZIP 檔案項目格式不正確。');
       const name=validName(entry.name), data=asBytes(entry.bytes ?? entry.data), nameBytes=encoder.encode(name);
       if (name.endsWith('/') || names.has(pathKey(name))) throw Error('ZIP 不能輸出目錄或重複檔名。'); names.add(pathKey(name));
-      total+=data.length; localSize+=30+nameBytes.length+data.length; centralSize+=46+nameBytes.length;
+      total+=data.length;
+      if(total>LIMITS.totalBytes)throw Error('輸出 ZIP 超過大小限制。');
+      const packed=deflateStored(data);
+      localSize+=30+nameBytes.length+packed.length; centralSize+=46+nameBytes.length;
       if (total>LIMITS.totalBytes || localSize+centralSize+22>LIMITS.archiveBytes) throw Error('輸出 ZIP 超過 10 MiB 限制。');
-      return {nameBytes,data,crc:filingCrc32(data)};
+      return {nameBytes,data,packed,crc:filingCrc32(data)};
     });
     checkPathCollisions(names);
     if (total>LIMITS.totalBytes || localSize+centralSize+22>LIMITS.archiveBytes) throw Error('輸出 ZIP 超過 10 MiB 限制。');
     const out=new Uint8Array(localSize+centralSize+22), v=new DataView(out.buffer); let p=0, c=localSize;
     for (const r of rows) {
-      v.setUint32(p,0x04034b50,true); v.setUint16(p+4,20,true); v.setUint16(p+6,0x800,true); v.setUint16(p+12,33,true); v.setUint32(p+14,r.crc,true); v.setUint32(p+18,r.data.length,true); v.setUint32(p+22,r.data.length,true); v.setUint16(p+26,r.nameBytes.length,true); out.set(r.nameBytes,p+30); out.set(r.data,p+30+r.nameBytes.length);
-      v.setUint32(c,0x02014b50,true); v.setUint16(c+4,20,true); v.setUint16(c+6,20,true); v.setUint16(c+8,0x800,true); v.setUint16(c+14,33,true); v.setUint32(c+16,r.crc,true); v.setUint32(c+20,r.data.length,true); v.setUint32(c+24,r.data.length,true); v.setUint16(c+28,r.nameBytes.length,true); v.setUint32(c+42,p,true); out.set(r.nameBytes,c+46);
-      p+=30+r.nameBytes.length+r.data.length; c+=46+r.nameBytes.length;
+      v.setUint32(p,0x04034b50,true); v.setUint16(p+4,20,true); v.setUint16(p+6,0x800,true); v.setUint16(p+8,8,true); v.setUint16(p+12,33,true); v.setUint32(p+14,r.crc,true); v.setUint32(p+18,r.packed.length,true); v.setUint32(p+22,r.data.length,true); v.setUint16(p+26,r.nameBytes.length,true); out.set(r.nameBytes,p+30); out.set(r.packed,p+30+r.nameBytes.length);
+      v.setUint32(c,0x02014b50,true); v.setUint16(c+4,20,true); v.setUint16(c+6,20,true); v.setUint16(c+8,0x800,true); v.setUint16(c+10,8,true); v.setUint16(c+14,33,true); v.setUint32(c+16,r.crc,true); v.setUint32(c+20,r.packed.length,true); v.setUint32(c+24,r.data.length,true); v.setUint16(c+28,r.nameBytes.length,true); v.setUint32(c+42,p,true); out.set(r.nameBytes,c+46);
+      p+=30+r.nameBytes.length+r.packed.length; c+=46+r.nameBytes.length;
     }
     v.setUint32(c,0x06054b50,true); v.setUint16(c+8,rows.length,true); v.setUint16(c+10,rows.length,true); v.setUint32(c+12,centralSize,true); v.setUint32(c+16,localSize,true); return out;
   }
@@ -368,14 +391,22 @@
     return {name:'D1-數位櫃臺五區逐欄交接.txt',bytes:new TextEncoder().encode('\uFEFF'+lines.join('\r\n')),mime:'text/plain;charset=utf-8'};
   }
 
-  // 官方範例（V1120218）的欄位清單，順序不同也不放行，避免改版或程式誤改時送出錯檔
+  // 官方範例（V1120218）的欄位清單；JSON 物件的鍵順序不影響匯入內容。
   const CONTENT_KEYS=Object.keys(baseContent()), PERSON=['seq','sign','name','id','tel','mail','x45','x45c','x46','x46c','addr'], MASTER='case_type case_no case_kind case_x45 case_unit caseflag apply_caid notify_type tab_cnt'.split(' '), PARK='car_seq car_type car_typec car_typeText car_price car_area car_floor car_floorc'.split(' ');
+  function exportDocument(doc) {
+    const tab=doc.case_detail?.tab1;
+    if(!Array.isArray(tab?.case_park)||tab.case_park.length)return doc;
+    const {case_park,...withoutParking}=tab;
+    return {...doc,case_detail:{...doc.case_detail,tab1:withoutParking}};
+  }
   function selfCheck(bytes,doc) {
     const bad=m=>{throw Error('產檔自我檢查不通過（'+m+'），沒有輸出檔案。');}, same=(o,list)=>Object.keys(o).sort().join()===[...list].sort().join();
     let back; try{back=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{bad('格式');}
-    if(JSON.stringify(back)!==JSON.stringify(doc))bad('內容');
+    if(JSON.stringify(back)!==JSON.stringify(exportDocument(doc)))bad('內容');
     const t=back.case_detail?.tab1; if(!same(back.case_master,MASTER)||!t||!same(t.case_content,CONTENT_KEYS))bad('案件欄位');
-    if(!t.buyer.length||!t.seller.length||t.buyer.some(x=>!same(x,PERSON.map(k=>'buy_'+k)))||t.seller.some(x=>!same(x,PERSON.map(k=>'sell_'+k)))||t.case_park.some(x=>!same(x,PARK)))bad('當事人或車位欄位');
+    const parks=t.case_park||[];
+    if(!t.buyer.length||!t.seller.length||t.buyer.some(x=>!same(x,PERSON.map(k=>'buy_'+k)))||t.seller.some(x=>!same(x,PERSON.map(k=>'sell_'+k)))||parks.some(x=>!same(x,PARK)))bad('當事人或車位欄位');
+    if(back.case_master.caseflag!==(t.case_content.caseflag3||t.case_content.caseflag5) || (t.case_content.p1ma_parkflag==='01')!==!!parks.length)bad('標的種類或車位清冊');
     if(back.case_master.case_unit!==t.case_content.case_unit||!/^[A-Z]{2}$/.test(t.case_content.case_unit)||!/^\d{7}$/.test(t.case_content.p1ma_date)||!/^[1-9]\d*$/.test(t.case_content.p1ma_totprice))bad('機關、日期或總價');
     if((back.case_master.case_kind==='20')!==!!t.case_content.agents_name)bad('申報身分');
   }
@@ -384,11 +415,41 @@
     const result=projection(work,agency);
     if(result.issues.length) throw new Error(result.issues.join('\n'));
     if(!['json','zip'].includes(format)) throw new Error('請選擇 JSON 或 ZIP。');
-    const bytes=new TextEncoder().encode(JSON.stringify(result.document,null,2));
+    const bytes=new TextEncoder().encode(JSON.stringify(exportDocument(result.document),null,2));
     selfCheck(bytes,result.document);
     const base='RPS0401_'+result.document.case_detail.tab1.case_content.p1ma_date;
     return format==='zip' ? { name:base+'.zip', bytes:writeFilingArchive([{name:base+'.json',bytes}]), mime:'application/zip' }
       : { name:base+'.json', bytes,mime:'application/json;charset=utf-8' };
+  }
+  function equalFilingData(expected,actual) {
+    if(expected===actual)return true;
+    if(!expected||!actual||typeof expected!=='object'||typeof actual!=='object')return false;
+    if(Array.isArray(expected)!==Array.isArray(actual))return false;
+    const keys=Object.keys(expected);
+    return keys.length===Object.keys(actual).length &&
+      keys.every(key=>Object.hasOwn(actual,key)&&equalFilingData(expected[key],actual[key]));
+  }
+  function checkDownloadedJson(bytes,expected) {
+    let parsed;
+    try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+    catch{throw Error('讀不到 UTF-8 JSON。請重新選擇本案下載的檔案。');}
+    if(!equalFilingData(exportDocument(expected),parsed)){
+      throw Error('檔案與目前案件欄位不符。請確認選到本案最新下載的檔案，再核對一次。');
+    }
+    const {case_content:c,buyer,seller,case_park=[]}=parsed.case_detail.tab1;
+    return c.case_x45c+c.case_x46c+'／'+c.case_unitc+'，交易日 '+c.p1ma_date+
+      '，總價 '+BigInt(c.p1ma_totprice).toLocaleString('zh-TW')+' 元，買方 '+buyer.length+
+      ' 人、賣方 '+seller.length+' 人、車位 '+case_park.length+' 個。';
+  }
+  async function checkDownloadedFile(file,expected) {
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(!/\.zip$/i.test(file.name||''))return checkDownloadedJson(bytes,expected);
+    if(!root.HGOnlineTaxFormat?.readFilingArchive)throw Error('請解壓後選擇內附 JSON 在本機核對。');
+    const entries=await root.HGOnlineTaxFormat.readFilingArchive(bytes);
+    if(entries.length!==1||!/^RPS0401_[\w-]+\.json$/i.test(entries[0].name)){
+      throw Error('請選本案 A2 ZIP；內含一份位於根目錄的 RPS0401 買賣 JSON。');
+    }
+    return checkDownloadedJson(entries[0].bytes,expected);
   }
   function handoff(work,agency) {
     if(sourceDraft(work).channel!=='A2')throw Error('請先選擇 A2 線上登錄、紙本送件。');
@@ -416,7 +477,7 @@
   }
   const component={
     props:{work:{type:Object,required:true},agency:Object,locked:Boolean,confirmable:Boolean},emits:['prepared','confirm'],
-    data(){return {touched:{},layoutText:'',approved:'',message:'',showMissing:false,group:'交易與受理機關',d1Group:'申報案件基本資訊',d1Manual,copyFallback:''};},
+    data(){return {touched:{},layoutText:'',approved:'',message:'',fileCheck:'',readRequest:0,showMissing:false,group:'交易與受理機關',d1Group:'申報案件基本資訊',d1Manual,copyFallback:''};},
     computed:{
       result(){return projection(this.work,this.agency);},
       draft(){return sourceDraft(this.work);},
@@ -434,7 +495,7 @@
       fingerprint(){this.resetReview();}
     },
     methods:{
-      resetReview(){this.approved='';this.message='';},
+      resetReview(){this.approved='';this.message='';this.fileCheck='';this.readRequest++;},
       selectChannel(channel){this.write(null,'channel',channel);this.copyFallback='';this.showMissing=false;},
       showField:fieldText,
       async copyField(f){
@@ -476,9 +537,22 @@
         if(!this.ready)return;
         try{
           download(artifact(this.work,this.agency,format));
-          this.$emit('prepared',format==='zip'?'買賣實價登錄備存 ZIP':'買賣實價登錄 JSON');
-          this.message=format==='zip'?'已下載備存 ZIP，解壓後可取得同一份申報 JSON。':'已準備 JSON。請至申報網選「買賣成交資訊申報」→「線上登錄，紙本送件」→「成交申報」，匯入後核對各頁。';
+          this.$emit('prepared',format==='zip'?'買賣實價登錄 A2 匯入 ZIP':'買賣實價登錄 JSON');
+          this.message=format==='zip'?'已下載 A2 匯入 ZIP，可在下方選回檔案核對。官網「檔案匯入」直接選 ZIP。':'已下載供核對的 JSON。要匯入 A2 官網，請使用「下載 A2 匯入 ZIP」。';
         }catch(error){this.message=error.message;}
+      },
+      async inspectDownload(event){
+        const input=event.target, file=input.files?.[0], request=++this.readRequest;
+        input.value='';
+        this.fileCheck='';
+        if(!file||this.channel!=='A2'||this.locked||this.result.issues.length)return;
+        if(file.size>LIMITS.archiveBytes){this.fileCheck='檔案過大，請選本案下載的單張申報檔。';return;}
+        const work=this.work, fingerprint=this.fingerprint;
+        const current=()=>request===this.readRequest && work===this.work && fingerprint===this.fingerprint && this.channel==='A2' && !this.locked;
+        try{
+          const summary=await checkDownloadedFile(file,this.result.document);
+          if(current())this.fileCheck='本機逐欄核對相符。'+summary;
+        }catch(error){if(current())this.fileCheck=error.message;}
       },
       manual(){if(!this.locked){download(handoff(this.work,this.agency));this.message='已下載逐欄核對清單，請依各張申報書內容至官網填寫。';}}
     },
@@ -493,7 +567,7 @@
           <label><input type="checkbox" data-testid="price-d1-mandate" :disabled="!digital.mandateKey" :checked="digital.mandate" @change="write(null,'d1Mandate',$event.target.checked?digital.mandateKey:'')"> 已核對同一地政士受買賣雙方委任，同時辦理買賣移轉登記及實價申報</label>
           <p><b>2. 開啟買賣登記案件</b>　在數位櫃臺選「登記案件 → 所有權移轉－買賣」，於「其他申請資訊」選「憑證申報（D1）」。</p>
           <p><a href="https://dcland.moi.gov.tw/" target="_blank" rel="noopener noreferrer">進入地政數位櫃臺</a> · <a :href="d1Manual" target="_blank" rel="noopener noreferrer">操作手冊第 74–79 頁</a></p>
-          <p>手上已有地政線上申辦系統產製的「不動產買賣資訊申報」ZIP，可在數位櫃臺「申報案件基本資訊」點「資料匯入」，匯入後核對新增的標的。本作業台的 A2 備存 ZIP 尚未驗證可供 D1 匯入。逐欄登打時，填完五區再點「新增標的」。</p>
+          <p>手上已有地政線上申辦系統產製的「不動產買賣資訊申報」ZIP，可在數位櫃臺「申報案件基本資訊」點「資料匯入」，匯入後核對新增的標的。本作業台的 A2 匯入 ZIP 尚未驗證可供 D1 匯入。逐欄登打時，填完五區再點「新增標的」。</p>
           <label>數位櫃臺頁面 <select v-model="d1Group" data-testid="price-d1-group"><option v-for="g in digital.groups" :value="g.title" :key="g.title">{{ g.title }}</option></select></label>
           <p class="note" v-if="d1Group==='申報案件基本資訊'">權利人與義務人從登記案件名單選取，再點「新增」。申報範圍供本案判斷是否須分張。</p>
           <p class="note" v-if="d1Group==='交易總價'">本案成交總價已由背表的萬元換算為元。若應分張，須按各張標的的實際交易價款申報。</p>
@@ -518,7 +592,7 @@
       <p>買賣雙方共同申報。A2 在申報網匯入、取得序號後，列印簽章並隨登記案件送件。</p>
       <fieldset :disabled="locked" style="border:0;padding:0;min-width:0">
         <div class="online-panel" data-testid="d26-price">
-          <h3>一鍵產生實價登錄申報檔（JSON）</h3>
+          <h3>產生 A2 買賣實價登錄匯入檔</h3>
           <p>已從案件帶入 {{filled}} 格（雙方姓名、證號、電話、地址、總價、日期、地所、地政士）。{{todo.length?'只需補下面這些：':'需要的欄位都齊了。'}}</p>
           <label class="online-check" v-if="confirmable && !agency?.verified?.price"><input type="checkbox" :checked="false" @change="$emit('confirm',$event.target.checked)" data-testid="d26-price-confirm"> 已核對本案實價申報委任（{{agency?.primary}}地政士受雙方委任申報）</label>
           <div v-if="!result.document.case_detail.tab1.case_content.caseflag3 && !result.document.case_detail.tab1.case_content.caseflag5" class="d9-actions"><label>格局 <input v-model="layoutText" placeholder="3房2廳2衛" style="width:9em" data-testid="d26-layout" @keydown.enter.prevent="applyLayout"></label><button type="button" class="mini" @click="applyLayout" data-testid="d26-layout-go">帶入格局</button>
@@ -528,8 +602,10 @@
             <input v-else :type="f.type||'text'" :value="f.value" :inputmode="f.inputmode" :data-price-todo="f.key" @change="put(f.key,$event.target.value)"></label></div>
           <ul v-if="result.issues.length" class="flow-auto" data-testid="d26-price-issues"><li v-for="x in result.issues" :key="x" class="err">{{x}}</li></ul>
           <label class="online-check"><input type="checkbox" data-testid="price-reviewed" :disabled="!!result.issues.length" :checked="approved===fingerprint" @change="approved=$event.target.checked?fingerprint:''"> 我已核對實際價款、全體當事人、申報身分、車位與特殊交易。</label>
-          <p class="d9-actions"><button type="button" :disabled="!ready" data-testid="price-json" @click="prepare('json')">下載買賣申報 JSON</button> <button type="button" :disabled="!ready" data-testid="price-zip" @click="prepare('zip')">下載備存 ZIP</button></p>
-          <p class="note">檔案含身分證字號與地址，匯入後請從「下載」資料夾刪除。</p>
+          <p class="d9-actions"><button type="button" :disabled="!ready" data-testid="price-zip" @click="prepare('zip')">下載 A2 匯入 ZIP</button> <button type="button" class="mini" :disabled="!ready" data-testid="price-json" @click="prepare('json')">另存內層 JSON</button></p>
+          <div><label>在本機核對下載的 ZIP 或 JSON <input type="file" accept=".zip,.json,application/zip,application/json" data-testid="price-json-readback" :disabled="!!result.issues.length" @change="inspectDownload"></label>
+            <p v-if="fileCheck" role="status" data-testid="price-json-readback-result">{{fileCheck}}</p></div>
+          <p class="note">檔案含身分證字號與地址。核對只在本機進行，用畢請依事務所流程清理下載副本。</p>
         </div>
         <details class="online-panel"><summary>核對全部欄位、特殊交易與備註</summary>
         <label>選擇要核對的資料 <select v-model="group" data-testid="price-group"><option v-for="g in result.groups" :key="g.title">{{ g.title }}</option></select></label>
@@ -549,13 +625,18 @@
         <ul v-if="showMissing && result.issues.length" role="alert" data-testid="price-missing"><li v-for="item in result.issues" :key="item">{{ item }}</li></ul>
         </details>
       </fieldset>
-      <p class="note">本機依 V1120218 格式產生單張 A2 申報資料。請將 JSON 帶到申報網，匯入後核對受理機關、標的與金額。申報書序號及紙本收件結果由機關提供。</p>
+      <details><summary>A2 下載後，如何在申報網帶入？</summary>
+        <ol><li>進入內政部申報網，選「買賣成交資訊申報」→「線上登錄，紙本送件」→「成交申報」。</li>
+          <li>在「檔案匯入」直接選本案下載的 .zip 檔，按「匯入」會上傳檔案並帶入表單。</li>
+          <li>核對標的行政區、受理地所、交易日、全體買賣方、總價與車位。正式申報時按「產製申報書」，預覽核對後按「送件」。取得序號後列印簽章並隨登記案送件。</li></ol>
+        <a href="https://www-ws.land.ntpc.gov.tw/001/Upload/409/relfile/9050/8369/0dbb1c42-f73c-4e53-82e8-f4fd765901d3.pdf#page=32" target="_blank" rel="noopener noreferrer">買賣案件線上申報步驟圖解</a></details>
+      <p class="note">本機依 V1120218 格式產生單張 A2 資料。申報書序號及紙本收件結果由機關提供。</p>
       <p><a href="https://vlir.land.moi.gov.tw/" target="_blank" rel="noopener noreferrer">進入內政部申報網</a> · <a href="https://www.land.moi.gov.tw/chhtml/content/10?mcid=4716" target="_blank" rel="noopener noreferrer">地政司檔案格式</a> · <a href="https://land.tainan.gov.tw/cp.aspx?Create=1&amp;n=32427" target="_blank" rel="noopener noreferrer">臺南市申報方式</a></p>
       </template>
       <p role="status">{{ message }}</p>
     </section>`
   };
-  const api={component,projection,artifact,handoff,digitalHandoff,digitalFile,yuan,rocDate,splitAddress,parkingOf,selfCheck};
+  const api={component,projection,artifact,handoff,digitalHandoff,digitalFile,yuan,rocDate,splitAddress,parkingOf,selfCheck,checkDownloadedJson,checkDownloadedFile};
   root.HGOnlinePrice=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

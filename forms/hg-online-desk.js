@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const clean = v => String(v ?? '').trim();
-  const tracks = {land:'土地增值稅', deed:'契稅', price:'買賣實價登錄', landAlert:'地籍異動即時通', taxAlert:'稅籍異動即時通'};
+  const tracks = {land:'土地增值稅', deed:'契稅', stamp:'印花稅', price:'買賣實價登錄', landAlert:'地籍異動即時通', taxAlert:'稅籍異動即時通'};
   const tasks = {tax:'地方稅申報', price:'買賣實價登錄', alerts:'異動即時通聯繫'};
   const statuses = ['已取得列印序號（待送件）','等待電子簽章','已簽章待核對送件','已隨登記案線上送出','已送出待收件','已收件','待補正','已補正待回覆','已辦結','已撤回','機關確認服務已啟用','機關確認服務已終止'];
   function init(w) {
@@ -48,12 +48,14 @@
     }),note:delegationNote(a),phone:['primary','secondary'].includes(a.registrationLead) ? a.profiles[a.registrationLead].phone || '' : ''};
   }
   const component = {
-    props:['work','operator','locked','agentPerson'], emits:['forms'], components:{TaxOnline:root.HGOnlineTax.component,PriceOnline:root.HGOnlinePrice.component,AlertsOnline:root.HGOnlineAlerts.component},
-    setup(props) {
+    props:['work','operator','locked','agentPerson','task'], emits:['forms','update:task'], components:{TaxOnline:root.HGOnlineTax.component,PriceOnline:root.HGOnlinePrice.component,AlertsOnline:root.HGOnlineAlerts.component},
+    setup(props,{emit}) {
       const {ref, computed, watch} = root.Vue;
       const o = computed(() => props.work.v50Reg.online), a = computed(() => o.value.agency);
-      const initial = new URLSearchParams(root.location.search).get('task');
-      const step = ref(['price','alerts'].includes(initial) ? initial : 'tax'), track = ref(({price:'price',alerts:'landAlert'})[step.value] || 'land'), event = ref('已收件'), reference = ref(''), note = ref(''), subject = ref(''), msg = ref('');
+      const step = computed(() => ['price','alerts'].includes(props.task) ? props.task : 'tax');
+      const visited = ref({[step.value]:true});
+      const defaultTrack = {tax:'land',price:'price',alerts:'landAlert'};
+      const track = ref(defaultTrack[step.value]), event = ref('已收件'), reference = ref(''), note = ref(''), subject = ref(''), msg = ref('');
       const alertTrack = computed(() => ['landAlert','taxAlert'].includes(track.value));
       const subjects = computed(() => root.HGOnlineAlerts.people(props.work).filter(p=>p.usable)
         .map(p=>({key:p.key,label:p.label+' '+clean(p.person.name)})));
@@ -94,9 +96,28 @@
           a.value.profiles.primary={}; a.value.primary=name;
         }
       });
-      function selectStep(s) {
-        step.value=s; track.value=({tax:'land',price:'price',alerts:'landAlert'})[s];
+      const agencyPanel = ref(null), receiptPanel = ref(null);
+      function openAgency() {
+        const panel = agencyPanel.value;
+        panel.open = true;
+        const side = a.value.roles[step.value] || 'primary';
+        const target = panel.querySelector('[data-testid="agent-' + side + '"]') || panel.querySelector('summary');
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'center'});
       }
+      function openReceipt() {
+        if (step.value === 'tax' && !['land','deed','stamp'].includes(track.value)) track.value='land';
+        const target = receiptPanel.value.querySelector('select');
+        target.focus({preventScroll:true});
+        receiptPanel.value.scrollIntoView({block:'start'});
+      }
+      function selectStep(s) {
+        if (Object.hasOwn(defaultTrack,s)) emit('update:task',s);
+      }
+      watch(step,s => {
+        visited.value[s] = true;
+        track.value = defaultTrack[s];
+      },{flush:'sync'});
       watch(track,()=>{event.value='已收件';reference.value='';note.value='';subject.value=alertTrack.value && subjects.value.some(x=>x.key===o.value.alerts.selected) ? o.value.alerts.selected : '';msg.value='';});
       watch(() => o.value.alerts.selected, key => {if (alertTrack.value) subject.value=subjects.value.some(x=>x.key===key) ? key : '';});
       function prepared(which,payload) {
@@ -123,15 +144,21 @@
         }
         o.value.history.unshift(e); reference.value='';note.value='';msg.value='進度已加入本案，按作業台「存檔」保留。';
       }
-      return {o,a,tasks,tracks,allowedStatuses,step,track,noticeRefs,event,reference,note,subject,subjects,msg,agency,alertTrack,validNames,confirmed,confirmScope,setMode,setName,selectStep,prepared,record,
+      return {agencyPanel,receiptPanel,openAgency,openReceipt,o,a,tasks,tracks,allowedStatuses,step,visited,track,noticeRefs,event,reference,note,subject,subjects,msg,agency,alertTrack,validNames,confirmed,confirmScope,setMode,setName,selectStep,prepared,record,
         profileFields:{office:'事務所',id:'統一編號',birth:'出生日期',address:'住所',phone:'電話',email:'電子郵件'},
         trackNames:{tax:'地方稅申報',price:'實價登錄',alerts:'異動即時通'},
+        trackOutput:{tax:'三稅申報 ZIP',price:'A2 申報 ZIP',alerts:'臺南聯合申請書'},
         time:s=>new Date(s).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})};
     },
     template:`<div class="online-desk">
-      <div class="online-title"><div><h2>線上申報工作台</h2><p>先確認本案的土地、建物和當事人，再依各機關的方式送件。已取得的案號與補正事項可留給下一位承辦。</p></div><button type="button" class="btn" @click="$emit('forms','')">查看或修改本案共用資料</button></div>
-      <p v-if="locked" class="alert warn">{{ locked }}</p><fieldset :disabled="!!locked">
-      <details data-testid="agency" class="online-panel"><summary>承辦與委任　{{a.mode === 'dual' ? '買賣雙方各自委任' : '單一地政士'}}　{{a.primary || '待指定'}}{{a.mode==='dual' && a.secondary ? '、'+a.secondary : ''}}</summary>
+      <div class="online-title"><div><h2 tabindex="-1" data-testid="filing-heading">線上申報工作台</h2><p>選擇要產生的檔案。本案共用資料會帶入，請核對後交給對應機關。</p></div></div>
+      <p v-if="locked" class="alert warn">{{locked}}</p><fieldset :disabled="!!locked">
+      <nav class="online-nav" aria-label="申報作業"><button v-for="(name,k) in trackNames" :key="k" class="btn" :class="{primary:step===k}" :aria-label="name" :aria-pressed="step===k" :data-testid="'work-'+k" @click="selectStep(k)">{{name}}<small class="filing-output">{{trackOutput[k]}}</small></button></nav>
+      <div class="filing-shortcuts">
+        <button type="button" class="btn sm" @click="$emit('forms','desk-kcku')" data-testid="filing-import-kcku">從顧代書帶入本案資料</button>
+        <button type="button" class="btn sm" @click="$emit('forms','')" data-testid="filing-shared">查看或修改本案共用資料</button>
+      </div>
+      <details ref="agencyPanel" data-testid="agency" class="online-panel"><summary>承辦與委任　{{a.mode === 'dual' ? '買賣雙方各自委任' : '單一地政士'}}　{{a.primary || '待指定'}}{{a.mode==='dual' && a.secondary ? '、'+a.secondary : ''}}</summary>
         <div class="grid"><label>委任方式<select aria-label="委任方式" :value="a.mode" @change="setMode($event.target.value)"><option value="single">單一地政士</option><option value="dual">雙地政士（買賣雙方各自委任）</option></select></label>
         <label v-if="a.mode==='dual'">登記送件分工<select aria-label="登記送件分工" v-model="a.registrationLead"><option value="">雙方分別辦理／尚未約定主辦</option><option value="primary">已約定買方地政士主辦</option><option value="secondary">已約定賣方地政士主辦</option></select></label></div>
         <div v-for="side in (a.mode==='dual'?['primary','secondary']:['primary'])" :key="side" class="party"><div class="grid">
@@ -141,18 +168,18 @@
         <div v-for="(name,k) in tasks" :key="k" class="online-task"><label>{{name}}承辦<select :aria-label="name+'承辦'" v-model="a.roles[k]"><option value="">待分工</option><option value="primary">{{ a.primary || '第一位地政士' }}</option><option v-if="a.mode==='dual'" value="secondary">{{a.secondary || '第二位地政士'}}</option></select></label>
         <label v-if="k!=='alerts'" class="online-check"><input type="checkbox" :data-testid="'scope-'+k" :disabled="!validNames(a) || !a.roles[k]" :checked="confirmed(k)" @change="confirmScope(k,$event.target.checked)">已依本項委任文件核對申報人、範圍及代理人</label></div>
         <p class="note">雙地政士登記草稿會在申請人欄分列兩位代理人，簽章及主辦協議由當事人核對。各項線上申報另依該項委任辦理。 <a href="https://dsland.land.taichung.gov.tw/news/?id=4987&mode=data&parent_id=10024&type_id=10025" target="_blank" rel="noopener">地政機關雙地政士送件說明</a></p></details>
-      <nav class="online-nav" aria-label="申報作業"><button v-for="(name,k) in trackNames" :key="k" class="btn" :class="{primary:step===k}" :aria-pressed="step===k" :data-testid="'work-'+k" @click="selectStep(k)">{{name}}</button></nav>
-      <tax-online v-if="step==='tax'" :work="work" :agency="agency" :confirmable="validNames(a) && !!a.roles.tax" @confirm="confirmScope('tax',$event)" @jump="$emit('forms',$event)" @prepared="prepared('tax',$event)"></tax-online>
-      <price-online v-if="step==='price'" :work="work" :agency="agency" :locked="!!locked" :confirmable="validNames(a) && !!a.roles.price" @confirm="confirmScope('price',$event)" @prepared="prepared('price',$event)"></price-online>
-      <alerts-online v-if="step==='alerts'" :work="work" :agency="agency" :locked="!!locked" @prepared="prepared('alerts',$event)"></alerts-online>
+      <tax-online v-if="visited.tax" v-show="step==='tax'" :work="work" :agency="agency" :confirmable="validNames(a) && !!a.roles.tax" @confirm="confirmScope('tax',$event)" @agency="openAgency" @receipt="openReceipt" @jump="$emit('forms',$event)" @prepared="prepared('tax',$event)"></tax-online>
+      <price-online v-if="visited.price" v-show="step==='price'" :work="work" :agency="agency" :locked="!!locked" :confirmable="validNames(a) && !!a.roles.price" @confirm="confirmScope('price',$event)" @prepared="prepared('price',$event)"></price-online>
+      <alerts-online v-if="visited.alerts" v-show="step==='alerts'" :work="work" :agency="agency" :locked="!!locked" @prepared="prepared('alerts',$event)"></alerts-online>
       <p v-if="o.prepared[step]" class="note">最近準備檔案　{{o.prepared[step].file}}　{{time(o.prepared[step].at)}}。送件進度依下方機關憑據登記。</p>
-      <section class="online-panel"><h3>機關回執與補正追蹤</h3><div class="grid">
+      <section ref="receiptPanel" class="online-panel"><h3>機關回執與補正追蹤</h3>
+      <p v-if="step==='tax'">收到稅務機關的收件編號後，按稅目記錄。收到補正通知時，改選「待補正」並填入機關要求。記錄後按作業台「存檔」，下一位承辦就能接續。</p><div class="grid">
       <label>作業項目<select v-model="track" data-testid="receipt-track"><option v-for="(name,k) in tracks" :key="k" :value="k">{{name}}</option></select></label>
       <label v-if="alertTrack">申請人<select v-model="subject" data-testid="receipt-subject"><option value="">請選擇</option><option v-for="p in subjects" :value="p.key">{{p.label}}</option></select></label>
       <label>機關進度<select v-model="event" data-testid="receipt-status"><option v-for="s in allowedStatuses">{{s}}</option></select></label>
       <label>機關案號／憑據識別<input v-model="reference" data-testid="receipt-ref" maxlength="160"><span v-if="noticeRefs.length">從本案稅務文件帶入　<button type="button" class="mini" v-for="n in noticeRefs" :key="n" @click="reference=n">{{n}}</button></span></label><label>補正事項或說明<input v-model="note" maxlength="500" data-testid="receipt-note"></label></div>
       <button type="button" class="btn" @click="record" data-testid="record-receipt">記錄進度</button><span role="status">{{msg}}</span>
-      <p class="note">A2 的列印序號可記為待送件；D1 可依數位櫃臺進度記錄待簽章、已簽章及隨案送出。兩項異動服務可引用同一張收執聯，按各機關回覆分別記錄。選「機關確認服務已啟用」或「已終止」會同步更新該申請人的同項服務狀態。</p>
+      <p v-if="step==='price'" class="note">A2 取得序號後可記為待送件。D1 請依數位櫃臺實際進度記錄簽章或隨案送出。</p><p v-if="step==='alerts'" class="note">兩項異動服務可引用同一張收執聯，按各機關回覆分別記錄。選「機關確認服務已啟用」或「已終止」會同步更新該申請人的同項服務狀態。</p>
       <ol v-if="o.history.length" class="online-history"><li v-for="(e,i) in o.history" :key="i"><b>{{tracks[e.track]}} {{e.channel}} {{e.subject}} · {{e.status}}</b>　{{e.reference}}　{{e.note}}<br><small>{{e.by}}　{{time(e.at)}}</small></li></ol><p v-else>尚無機關回執。</p></section></fieldset></div>`
   };
   root.HGOnlineDesk = {init, scopeStamp, registration, validNames, component};

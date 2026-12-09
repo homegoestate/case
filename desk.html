@@ -284,13 +284,13 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-land-tax.js?v=d22"></script>
 <script src="forms/hg-deed-tax.js?v=d22"></script>
 <script src="forms/hg-desk-tax.js?v=d21"></script>
-<script src="forms/hg-online-tax-format.js?v=d26"></script>
+<script src="forms/hg-online-tax-format.js?v=20261208-1"></script>
 <script src="forms/hg-seccodes.js?v=d26"></script>
-<script src="forms/hg-filing-tax.js?v=d27"></script>
-<script src="forms/hg-online-tax.js?v=d27"></script>
-<script src="forms/hg-online-price.js?v=d26"></script>
-<script src="forms/hg-online-alerts.js?v=d10"></script>
-<script src="forms/hg-online-desk.js?v=d26"></script>
+<script src="forms/hg-filing-tax.js?v=filing-files-1208b"></script>
+<script src="forms/hg-online-tax.js?v=filing-files-1208b"></script>
+<script src="forms/hg-online-price.js?v=filing-files-1208c"></script>
+<script src="forms/hg-online-alerts.js?v=filing-files-1208b"></script>
+<script src="forms/hg-online-desk.js?v=filing-files-1208b"></script>
 <script src="forms/hg-desk-docs.js?v=d21"></script>
 <script src="forms/hg-flow.js?v=d25"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
@@ -338,6 +338,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 </style>
 <style>
 .online-desk fieldset{border:0;padding:0;margin:0;min-width:0}
+.filing-shortcuts,.filing-return{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.filing-return{position:sticky;top:0;z-index:3;background:white;padding:8px 0;border-bottom:1px solid var(--line)}
 .online-title,.online-task,.online-nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .online-title{justify-content:space-between}.online-title h2,.online-panel h3{margin:0 0 8px}.online-title p{margin:0;color:#42546a}
 .online-panel{border:1px solid var(--line);border-radius:8px;padding:14px;margin:14px 0;background:#fafcfd;min-width:0}
@@ -348,7 +350,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .online-desk details>summary{line-height:1.7}.online-desk section p,.online-desk .d10-tax-online p{line-height:1.65}
 .online-desk .online-price button:not(.mini){background:#f2f7fa;color:var(--navy);border:1px solid #bbcbd5;border-radius:5px;padding:7px 11px}
 .online-desk .online-price button:disabled{opacity:.52}
-.online-nav{margin:14px 0}.online-panel summary{cursor:pointer;font-weight:700;color:var(--navy)}.online-panel[open] summary{margin-bottom:12px}
+.online-nav{margin:14px 0;gap:6px}.online-nav .btn{line-height:1.35;text-align:left}.filing-output{display:block;font-size:.8em;font-weight:normal;margin-top:2px}.online-panel summary{cursor:pointer;font-weight:700;color:var(--navy)}.online-panel[open] summary{margin-bottom:12px}
 .online-task{margin:10px 0}.online-task .online-check{display:flex;align-items:center;gap:8px}.online-check input{width:auto}
 .d26-tax .d26-item{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fff}.d26-item legend{font-weight:700;color:var(--navy);padding:0 6px}.d26-tax .scroll{overflow-x:auto}.d26-table{border-collapse:collapse;min-width:460px;width:100%;margin:6px 0}.d26-table caption{text-align:left;font-size:12.5px;color:var(--muted);padding:4px 0}.d26-table th{font-size:12px;text-align:left;color:#475569;font-weight:600;padding:2px 4px}.d26-table td{padding:2px 4px}.d26-table input,.d26-table select{width:100%;min-width:6.5em}.d26-next{font-size:13.5px;line-height:1.8}.d26-tax .flow-auto li{overflow-wrap:anywhere}
 .online-desk .online-panel>label.online-check{display:flex;align-items:center;gap:8px;margin:8px 0}.online-desk input,.online-desk select{max-width:100%}.online-history li{margin:8px 0;overflow-wrap:anywhere}.online-desk a{color:#16527a}
@@ -436,9 +438,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="draftOld" class="d16-whatsnew" data-testid="d28-old">這台電腦還有 {{ draftOld }} 件<b>舊版留下的未存檔草稿</b>（含客戶資料），滿 3 天會自動清除。要留的請點開案件按「恢復」後存檔：<button v-for="c in draftRows" :key="c._caseId || c['編號']" type="button" class="btn sm" @click="openCase(c)">{{ c['編號'] }} {{ c['案名'] }}</button> <button type="button" class="btn sm" @click="draftDropAll" data-testid="d28-drop-all">全部清除</button></div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
-    <b>作業台更新（11/29）</b>　在辦案件的登記原因、標的、受理機關、文件清單<b>已經從背表帶好了</b>，請直接用；之後的新案件，打開按<b>「帶入並存檔」</b>就好。
-    <div data-testid="d26-new"><b>新（試用）：「線上申報」可以產生申報檔。</b>地方稅產一個 ZIP（土增稅、契稅、印花稅），實價登錄產一個 JSON。地方稅的格式還沒有機關受理紀錄，第一次請先跟顧代書同一案的檔案比對，相同再上傳。檔案只在這台電腦產生，含個資，申報完請刪除。</div>
+    <b>作業台更新（12/9）</b>　「線上申報」改成<b>一步一步帶著做</b>：選地方稅、實價登錄或臺南異動即時通，畫面會說下一步要補什麼，按一下就跳到缺的欄位。顧代書打過的資料，在同一頁按<b>「從顧代書帶入本案資料」</b>。
+    <div data-testid="d26-new"><b>新（試用）：「線上申報」可以產生申報檔。</b>地方稅依案況產生申報 ZIP。買賣實價 A2 另產含 JSON 的地政申報 ZIP。臺南異動即時通可列印聯合申請書供簽章。地方稅 ZIP 仍在試用。先比對顧代書同案檔；正式申報請依機關流程核對送件。檔案只在這台電腦產生，含個資，申報完請刪除。</div>
     <details><summary>看其他更新</summary><ul>
+      <li><b>11/29</b>：在辦案件的登記原因、標的、受理機關、文件清單已經從背表帶好；之後的新案件，打開按「帶入並存檔」。</li>
       <li><b>身分證、印鑑證明影本</b>：「登記與稅務表單 → 3. 權利人／義務人」選影本，姓名、證號、出生、住址辨識後核對帶入，並勾收文件；影像不上傳。</li>
       <li><b>住址</b>：內建全國 368 個鄉鎮市區、7,781 個村里，打錯或辨識錯會提醒。</li>
       <li><b>顧代書</b>：選 C:\KCKU 資料夾，打過的證號、住址、面積、持分、前次移轉可帶進本案。</li>
@@ -665,9 +668,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         <div class="card" v-if="tab === 'flow'" data-testid="desk-flow"><flow-case :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked" @jump="flowJump"></flow-case></div>
         <div class="card" v-if="tab === 'money'" data-testid="desk-money"><flow-money :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked"></flow-money></div>
         <div class="card" v-show="tab === 'online'" data-testid="desk-online">
-          <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" :agent-person="agentPerson" @forms="$event ? flowJump($event) : (tab = 'forms')"></online-desk>
+          <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" :agent-person="agentPerson" v-model:task="filingTask" @forms="openFilingField"></online-desk>
         </div>
         <div class="card" v-show="tab === 'forms'" data-testid="desk-forms">
+          <div v-if="fromFiling" class="filing-return"><button type="button" class="btn sm" data-testid="filing-return" @click="returnToFiling">返回線上申報</button><span>補好的資料會帶回申報工作台。</span></div>
           <nav class="d9-jump" aria-label="登記表單區段"><a href="#d9-registration">登記資料與備註</a> · <a href="#flow-linked-top">連件</a> · <a href="#d9-taxes">稅務資料</a> · <a href="#d9-outputs">預覽及下載表單</a></nav>
           <div class="imp" data-testid="desk-import">
             <div class="row">
@@ -805,7 +809,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <h3 id="d9-registration" style="margin-top:14px">1. 登記資料</h3>
           <div class="grid">
             <label>登記原因
-              <select v-model="w.v50Reg.type"><option value="">依受託業務類別（目前：{{ autoType || '未選' }}）</option><option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option><option v-if="w.v50Reg.type && !TYPES.includes(w.v50Reg.type)" :value="w.v50Reg.type">{{ w.v50Reg.type }}</option></select>
+              <select id="filing-reg-reason" v-model="w.v50Reg.type"><option value="">依受託業務類別（目前：{{ autoType || '未選' }}）</option><option v-for="t in TYPES" :key="t" :value="t">{{ t }}</option><option v-if="w.v50Reg.type && !TYPES.includes(w.v50Reg.type)" :value="w.v50Reg.type">{{ w.v50Reg.type }}</option></select>
             </label>
             <label>受理地政事務所（與背表紀錄簿「申請機關」同一欄）
               <select v-model="w.ledgerAuthority" data-testid="desk-office"><option value="">請選擇</option><option v-for="o in officeOptions" :key="o" :value="o">{{ o }}</option></select>
@@ -1495,6 +1499,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         clearImport();
         if (sel.value && !draft.value) draftRemove(sel.value.key);
         const { f, blocked } = buildForm(row);
+        if (sel.value?.key !== caseKey(row)) filingTask.value = 'tax';
         sel.value = { key: caseKey(row), caseId: row._caseId || '', row, base: stable(row), blocked };
         w.value = f; snap.value = stable(deskSubset(f));
         ckLoadRecord(row); fbTrack = [];
@@ -1813,14 +1818,45 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       };
 
       // D2 收據分頁（Claude 2026-11-17）：只讀雲端 case_receipts；開收據到收據系統新分頁
-      const tab = ref('forms');
+      const tab = ref('forms'), fromFiling = ref(false), filingTask = ref('tax');
+      watch(() => sel.value?.key, () => { fromFiling.value = false; });
+      watch(tab, value => { if (value !== 'forms') fromFiling.value = false; });
+      async function openFilingField(id) {
+        fromFiling.value = true;
+        tab.value = 'forms';
+        await Vue.nextTick();
+        if (id === 'desk-kcku') {
+          const panel = document.querySelector('[data-testid="kcku"]');
+          if (panel) {
+            panel.open = true;
+            panel.querySelector('summary').focus({preventScroll:true});
+            panel.scrollIntoView({block:'center'});
+          }
+        } else if (id) {
+          let field = id;
+          if (id === 'd14-type') field = 'filing-reg-reason';
+          if (id === 'desk-props' && !w.value.v50Props.length) field = 'desk-add-land';
+          if (id === 'desk-parties') field = partyRows.value.length ? 'desk-party-0' : 'desk-add-seller';
+          await flowJump(field);
+        } else {
+          document.querySelector('[data-testid="filing-return"]')?.focus();
+        }
+      }
+      async function returnToFiling() {
+        tab.value = 'online';
+        await Vue.nextTick();
+        document.querySelector('[data-testid="filing-heading"]')?.focus();
+      }
       function syncCaseUrl(id) {
         const params = new URLSearchParams();
         if (id) params.set('case', id);
-        if (tab.value === 'online') params.set('tab', 'online');
+        if (tab.value === 'online') {
+          params.set('tab', 'online');
+          if (filingTask.value !== 'tax') params.set('task', filingTask.value);
+        }
         try { history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '')); } catch (e) {}
       }
-      watch(tab, () => { if (sel.value) syncCaseUrl(sel.value.caseId); });
+      watch([tab, filingTask], () => { if (sel.value) syncCaseUrl(sel.value.caseId); });
       const rcpt = ref({ rows: [], loading: false, error: '', caseId: '' });
       const RSIDE = { buyer: '買方', seller: '賣方', other: '其他' }, RSTATUS = { draft: '草稿', final: '已定稿', void: '已作廢' }, RFIRM = { hongguo: '宏國', yicheng: '易丞' };
       const money = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString('en-US');
@@ -2864,7 +2900,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D28';
+      const APP_VER = 'desk-D30';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -3012,12 +3048,15 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         if (wantTab === 'receipts' && sel.value) openReceiptsTab();
         if (wantTab === 'reply' && sel.value) tab.value = 'reply';
         if (wantTab === 'files' && sel.value) openFilesTab();
-        if (wantTab === 'online') tab.value = 'online';
+        if (wantTab === 'online' && sel.value) {
+          filingTask.value = ['price','alerts'].includes(qs.get('task')) ? qs.get('task') : 'tax';
+          tab.value = 'online';
+        }
         if (wantTab === 'flow') tab.value = 'flow';
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
-        flowIndex, agentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
+        flowIndex, agentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, fromFiling, filingTask, openFilingField, returnToFiling, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
         formList, isInherit, inhShares, shareOfHeir, inhPrefill, inhAddHeir, inhAddAlloc, propLabel, inhPreview, inhDownload, gtResult, gtFill, gtPreview, gtDownload, newVer, whatsNew, dismissNew, reloadPage,

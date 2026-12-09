@@ -126,7 +126,7 @@
     const key = reason + '|' + opt.use, tpl = reason ? templateOf(key, env.templates) : null, chtTpl = reason ? (templateOf(reason + '|一般用地', env.templates) || tpl) : null;
     if (reason && !tpl) err(`「${reason}・${opt.use}」的申報代碼還沒有依據，不猜代碼。請用下方「用受理過的申報檔校準」選一份同類案件，或改在官網逐欄填報。`, 'template');
     if (tpl && builds.length && !(chtTpl && chtTpl.cht)) err(`「${reason}」的契稅代碼還沒有依據，請選一份有房屋的同類申報檔校準。`, 'template');
-    if (lands.length && opt.zone !== '都市土地') err(opt.zone ? '非都市土地的類別代碼還沒有依據（舊申報檔是都市土地），請在官網填報。' : '請選都市土地或非都市土地（看土地謄本的使用分區，空白通常是都市土地，仍請核對）。', opt.zone ? 'manual' : 'zone');
+    if (lands.length && opt.zone !== '都市土地') err(opt.zone ? '非都市土地的類別代碼還沒有依據（舊申報檔是都市土地），請在官網填報。' : '請選都市土地或非都市土地（請依使用分區資料核對；若空白，請另查使用分區後再選）。', opt.zone ? 'manual' : 'zone');
     if (!lands.length && !builds.length) err('標的明細沒有土地或建物。', 'props');
     if (builds.some(b => !S(b.number))) err('未辦保存登記的房屋請在官網填報（建號欄有特別規定）。', 'props');
     commons.forEach(c => { const m = builds.filter(b => S(c.commonOf) === S(b.number) && ['city', 'district', 'section', 'subSection'].every(k => nf(c[k]) === nf(b[k]))); if (m.length !== 1) err(`共有部分 ${S(c.number) || '（未填建號）'} 對不到唯一的主建物，請在標的明細填「所屬主建號」。`, 'props'); });
@@ -185,12 +185,16 @@
         return { who: who1[0], ym, unit: u, share: f };
       });
       const single = who.O.length === 1 && rows.length === 1;
-      if (rows.length && !single) { if (rows.some(r => !r.share)) err(label + '：有多位所有權人或多次取得，請填每一列的持分。', at + '-prior'); else if (rate && !same(rows.map(r => r.share).reduce(add), rate)) err(label + '：前次移轉各列持分加總與本筆移轉持分不同。', at + '-prior'); who.O.filter(x => x.name && !rows.some(r => r.who === x)).forEach(x => err(`${label}：${x.title}沒有前次移轉資料。`, at + '-prior')); }
+      if (rows.length && !single) { if (rows.some(r => !r.share)) {
+        rows.forEach((row, index) => {
+          if (!row.share) err(label + '：前次移轉第 ' + (index + 1) + ' 列缺有效持分，請依取得資料補填。', at + '-prior');
+        });
+      } else if (rate && !same(rows.map(r => r.share).reduce(add), rate)) err(label + '：前次移轉各列持分加總與本筆移轉持分不同。', at + '-prior'); who.O.filter(x => x.name && !rows.some(r => r.who === x)).forEach(x => err(`${label}：${x.title}沒有前次移轉資料。`, at + '-prior')); }
       if (!loc || !no || !area || !rate || !unit || !tpl || !agent.name || !contract) return;
       const exact = mul(area, rate), price = floor(mul(unit, exact)), tArea = round2(exact), u1 = fixed(unit, 1) || S(unitOf(p)).replace(/,/g, '');
       const given = dec(d.transferArea); if (given && given[0] * 100n / given[1] !== dec(tArea)[0] && Math.abs(Number(given[0]) / Number(given[1]) - Number(tArea)) > 0.011) err(`${label}：稅務資料填的移轉面積 ${S(d.transferArea)} 與面積×持分 ${tArea} 不同，請核對。`, at);
       const paid = dec(d.contractAmount); if (paid && paid[0] && Math.abs(Number(paid[0]) / Number(paid[1]) - Number(price)) > 1) warnings.push(`${label}：稅務資料的契約金額 ${S(d.contractAmount)} 與公告現值計算的 ${price} 不同；申報檔用 ${price}（公告現值×面積×持分，無條件捨去）。`);
-      if (!O || !N || rows.some(r => !r.who || !r.ym || !r.unit || fixed(r.unit, 1) === null)) return;
+      if (!O || !N || rows.some(r => !r.who || !r.ym || !r.unit || (!single && !r.share) || fixed(r.unit, 1) === null)) return;
       const REF = '詳見標示權利範圍欄', v = { ...tpl.avm, HSN: loc.cityCode, ORG: loc.org, TOWN: loc.townCode, TRAN_AREA: tArea, LUMP_LND_AREA: fixed(area, 2), FLG_DATE: contract, NTC_SURDOCU_DATE: contract, TRD_DATE: contract, LND_MARK: loc.townCode + loc.sec + no, LOC_NM: loc.town + loc.secName + no,
         TRAN_RATE_NMRT: String(rate[0]), TRAN_RATE_DNT: String(rate[1]), TRAN_PRC: String(price), ANNO_PR_VAL_PRC: u1, PRES: String(rows.length), O_HOLDERS: String(who.O.length), N_HOLDERS: String(who.N.length), AGT_IDN: agent.id, AGENT_NM: agent.name, AGENT_ADD: agent.address, AGENT_TEL: agent.phone };
       rows.forEach((r, j) => { v['PRE_' + (j + 1)] = [r.who.id, no, r.ym, fixed(r.unit, 1), single ? '' : String(r.share[0]), single ? REF : String(r.share[1])].join('_'); });
@@ -248,7 +252,19 @@
       more(!L1.length || !B1.length, '只有土地或只有建物：舊申報檔兩者都有。'); more(B1.some(f => f.values.PUB_FACs !== '1'), '共有部分不是 1 筆：欄位增減是推定。'); more(B1.some(f => f.values.HOU_ATT_YN_MK === 'N'), '契稅附聯不隨檔：舊申報檔有附聯，不隨檔的寫法是推定。');
       more(packages.length > 1, '跨行政區分檔：分法是推定。'); more(packages.some(p => p.town.org !== '74'), '受理機關不是新化分局：機關代碼取自申報軟體設定表，沒有實際申報檔可核對。'); more(all.filter(f => f.name.startsWith('SMI')).some(f => /等\d+[筆戶]$/.test(f.values.VOUCH_TARGET)), '印花稅多筆合併一張：憑證標的文字是推定。');
     }
-    const declares = !packages.length ? [] : [...(L1.length ? ['土地增值稅：一般稅率，不申請自用住宅、不課徵或減免', '土地：都市土地，按公告土地現值申報'] : []), ...(B1.length ? ['契稅：按評定標準價格核課，不申請減免', '房屋：沒有未辦保存登記部分（依欄名判讀，請核對）'] : []), opt.stamp === 'separate' ? '印花稅：隨檔申報，納稅義務人為新所有權人' : '印花稅：不隨檔', ...(B1.length ? [opt.annex === 'none' ? '契稅附聯：不隨檔' : '契稅附聯：' + opt.annex] : [])];
+    const declares = [];
+    if (L1.length) {
+      declares.push(calibrated ? '土地增值稅依「' + reason + '・' + opt.use + '」校準檔帶入代碼，請與本案核對。' : '土地增值稅採一般稅率，未申請自用住宅、不課徵或減免。');
+      declares.push('土地類別已選「' + opt.zone + '」，請核對申報移轉現值。');
+    }
+    if (B1.length) {
+      declares.push(/^校準/.test(chtTpl.from) ? '契稅核課方式與房屋註記依校準檔，請核對適用本案。' : '契稅採評定標準價格核課，未申請減免。請核對房屋有無未辦保存登記部分。');
+      declares.push(opt.annex === 'none' ? '契稅附聯不隨檔。' : '契稅附聯已選「' + opt.annex + '」。');
+    }
+    if (packages.length) {
+      const stamps = all.filter(f => f.kind === '印花稅');
+      declares.push(stamps.length ? '隨檔含 ' + stamps.length + ' 份印花稅資料，請核對憑證及納稅義務人。' : '本次申報檔未包含印花稅資料。');
+    }
     const seen = new Set(), dedupe = list => list.filter(x => { const t = x.text || x; if (seen.has(t)) return false; seen.add(t); return true; });
     return { reason, key, template: tpl ? tpl.from : '', options: opt, errors: dedupe(errors), warnings: dedupe(warnings), inferred, declares, packages, ok: !errors.length && packages.length > 0 };
   }
@@ -257,7 +273,12 @@
     const p = (a.profiles || {})[key] || {}; return { name: S(a[key]).replace(/\s+/g, ''), id: nf(p.id).toUpperCase(), address: S(p.address).replace(/\s+/g, ''), phone: firstPhone(p.phone), mobile: phones(p.phone).find(x => /^09\d{8}$/.test(x)) || '', email: S(p.email), verified: !!(a.verified && a.verified.tax) };
   }
   // 官方要求資料匣以英文命名；只用日期與時間，不含姓名、證號
-  function packageId(contract, now, i) { const d = now instanceof Date ? now : new Date(); return 'HG' + pad(d.getFullYear() - 1911, 3) + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) + pad(d.getHours(), 2) + pad(d.getMinutes(), 2) + (i ? String.fromCharCode(64 + i) : ''); }
+  function packageId(contract, now, i) {
+    const d = now instanceof Date ? now : new Date();
+    let suffix = '';
+    for (let n = i; n > 0; n = Math.floor((n - 1) / 26)) suffix = String.fromCharCode(65 + (n - 1) % 26) + suffix;
+    return 'HG' + pad(d.getFullYear() - 1911, 3) + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) + pad(d.getHours(), 2) + pad(d.getMinutes(), 2) + suffix;
+  }
   function badChar(v) { const s = String(v); if (/[\r\n\x00-\x1f\x7f]/.test(s)) return '換行'; for (const c of s) { let b; try { b = FMT.encodeBig5Strict(c); } catch (e) { return c; } if (!common(b)) return c; } return ''; }
   // 瀏覽器的 Big5 含香港增補字，機關系統（CP950）讀不到；只放行 CP950 共同範圍，罕用字一律擋下改在官網填
   const common = b => b.length === 1 || (b.length === 2 && b[0] >= 0xa1 && b[0] <= 0xf9 && !(b[0] === 0xc6 && b[1] >= 0xa1) && b[0] !== 0xc7 && b[0] !== 0xc8);
@@ -311,18 +332,40 @@
     if (!encoding) report.issues.push('檔案不是 Big5 編碼，格式可能已改版。'); if (report.header.fields !== 11) report.issues.push('標頭不是 11 欄，格式可能已改版。'); else if (!report.header.sameVersion) report.issues.push(`標頭版本是 ${report.header.version || '無法判讀'}，目前內建 ${FORMAT.version}，請先回報再使用。`);
     return report;
   }
-  /* 同一案用顧代書產一份、用作業台產一份，逐欄比對：不必送件就能驗證。只回傳欄名與數量，不回傳任何內容 */
+  const districtKey = p => p.town.cityCode + '/' + p.town.townCode;
+  /* 比對單一行政區。跨區各包的 AVM001 等編號會重複，每次只拿該區的欄位與標頭。 */
   async function diffCase(input, work, agency, env = {}) {
     const r = plan(work, agency, env); if (!r.ok) throw new Error('本案還有 ' + r.errors.length + ' 項待補，補齊後再比。');
+    const selected = env.districtKey === undefined && r.packages.length === 1
+      ? r.packages[0] : r.packages.find(p => districtKey(p) === env.districtKey);
+    if (!selected) throw new Error('請先指定本案要比對的行政區，再選該區的同案 ZIP。');
     let entries; try { entries = await FMT.readFilingArchive(input); } catch (e) { throw new Error('讀不到這個 ZIP，請確認是申報用的壓縮檔。'); }
-    const theirs = new Map(), rows = []; for (const e of entries) { const m = /(?:^|\/)((?:HEADER|AVM|CHT|SMI)\d*)_[^/]*\.csv$/i.exec(e.name); if (m) try { theirs.set(m[1].toUpperCase(), new TextDecoder('big5', { fatal: true }).decode(e.bytes)); } catch (x) { theirs.set(m[1].toUpperCase(), null); } }
+    const theirs = new Map(), rows = [], folders = new Set();
+    let unknownCsv = 0, workbenchNaming = false;
+    for (const entry of entries) {
+      const match = /(?:^|\/)((?:HEADER|AVM|CHT|SMI)\d*)_[^/]*\.csv$/i.exec(entry.name);
+      if (!match) {
+        if (/\.csv$/i.test(entry.name)) unknownCsv++;
+        continue;
+      }
+      const key = match[1].toUpperCase();
+      folders.add(entry.name.slice(0,entry.name.lastIndexOf('/') + 1));
+      if (key === 'HEADER') workbenchNaming = /(?:^|\/)(HG\d{11}[A-Z]*)\/HEADER_\1\.csv$/i.test(entry.name);
+      if (theirs.has(key)) throw new Error('這份 ZIP 有兩份 ' + key + '，無法確認屬於哪一案。請選顧代書匯出的單一案件 ZIP。');
+      try {
+        theirs.set(key, new TextDecoder('big5', { fatal: true }).decode(entry.bytes));
+      } catch {
+        theirs.set(key, null);
+      }
+    }
+    if (folders.size > 1) throw new Error('這份 ZIP 的報表分散在多個案件目錄。請選該區單一案件的 ZIP。');
     if (![...theirs.keys()].some(k => /^(AVM|CHT)/.test(k))) throw new Error('這個 ZIP 裡沒有土地增值稅（AVM）或契稅（CHT）的申報檔。');
-    const mine = r.packages.flatMap(p => p.files), head = theirs.get('HEADER'); let h = null; try { h = FMT.parseHeader(head || '', null).map(x => x.trim()); } catch (e) { h = []; }
-    rows.push({ name: 'HEADER', state: r.packages.length === 1 && h.length === 11 ? 'both' : 'missing', diff: r.packages.length === 1 && h.length === 11 ? h.map((v, i) => v === r.packages[0].header[i] ? '' : '第 ' + (i + 1) + ' 欄').filter(Boolean) : [], extra: 0, missing: 0, order: true });
+    const mine = selected.files, head = theirs.get('HEADER'); let h = null; try { h = FMT.parseHeader(head || '', null).map(x => x.trim()); } catch (e) { h = []; }
+    rows.push({ name: 'HEADER', state: h.length === 11 ? 'both' : 'missing', diff: h.length === 11 ? h.map((v, i) => v === selected.header[i] ? '' : '第 ' + (i + 1) + ' 欄').filter(Boolean) : [], extra: 0, missing: 0, order: true });
     mine.forEach(f => { const t = theirs.get(f.name); if (!t) { rows.push({ name: f.name, state: 'mine', diff: [], extra: 0, missing: 0, order: true }); return; } const kv = t.split(/\r\n|\n|\r/).filter(Boolean).map(l => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }), o = Object.fromEntries(kv), set = new Set(f.keys);
       rows.push({ name: f.name, state: 'both', diff: f.keys.filter(k => k in o && o[k] !== f.values[k]), extra: kv.filter(([k]) => !set.has(k)).length, missing: f.keys.filter(k => !(k in o)).length, order: kv.map(x => x[0]).join() === f.keys.join() }); });
-    const only = [...theirs.keys()].filter(k => k !== 'HEADER' && !mine.some(f => f.name === k)).length;
-    return { rows, only, same: !only && rows.every(x => x.state === 'both' && !x.diff.length && !x.extra && !x.missing && x.order) };
+    const only = unknownCsv + [...theirs.keys()].filter(k => k !== 'HEADER' && !mine.some(f => f.name === k)).length;
+    return { rows, only, workbenchNaming, same: !only && rows.every(x => x.state === 'both' && !x.diff.length && !x.extra && !x.missing && x.order) };
   }
   // 把校準結果存成樣板：reason、use 由同仁指定；只有格式完全相同才可用來產檔
   function toTemplate(report, reason, use, when) {
@@ -336,6 +379,6 @@
   function cleanTemplates(raw) { const out = {}; Object.entries(raw && typeof raw === 'object' ? raw : {}).forEach(([k, t]) => { const [reason, use] = k.split('|'); if (!REASONS.includes(reason) || !USES.includes(use) || !t || typeof t !== 'object') return; const only = (o, list) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([n, v]) => list.includes(n) && typeof v === 'string' && SHORT.test(v))); out[k] = { key: k, usable: t.usable === true, avm: only(t.avm, AVM_FLAGS), cht: only(t.cht, CHT_FLAGS), smi: only(t.smi, ['VOUCH_NM_CD']), header: { version: /^V\d{1,2}\.\d{1,3}$/.test(S(t.header && t.header.version)) ? t.header.version : FORMAT.version }, from: '校準 ' + (/^\d{4}-\d\d-\d\d$/.test(S(t.when)) ? t.when : ''), when: /^\d{4}-\d\d-\d\d$/.test(S(t.when)) ? t.when : '' }; if (!Object.keys(out[k].cht).length) out[k].cht = undefined; if (!Object.keys(out[k].smi).length) out[k].smi = undefined; }); const ax = (raw || {}).annex; out.annex = Object.fromEntries(ANNEX.map(a => [a, S(ax && ax[a])]).filter(([, v]) => /^[A-Z0-9]{1,2}$/.test(v))); return out; }
   const loadTemplates = () => { try { return cleanTemplates(JSON.parse(root.localStorage.getItem(KEY) || '{}')); } catch (e) { return {}; } };
   const saveTemplates = t => { try { root.localStorage.setItem(KEY, JSON.stringify(cleanTemplates(t))); return true; } catch (e) { return false; } };
-  const api = { FORMAT, REASONS, USES, ZONES, ANNEX, STRUCTURES, plan, build, verify, diffCase, learn, toTemplate, compare, loadTemplates, saveTemplates, cleanTemplates, priorRows, floorRows, structureOf, unitOf, seat, options, avmKeys, chtKeys, smiKeys, share, no8, ym5, roc7, AVM_FLAGS, CHT_FLAGS, BUILTIN };
+  const api = { FORMAT, REASONS, USES, ZONES, ANNEX, STRUCTURES, plan, build, verify, diffCase, districtKey, learn, toTemplate, compare, loadTemplates, saveTemplates, cleanTemplates, priorRows, floorRows, structureOf, unitOf, seat, options, avmKeys, chtKeys, smiKeys, share, no8, ym5, roc7, AVM_FLAGS, CHT_FLAGS, BUILTIN };
   if (node) module.exports = api; root.HGFilingTax = api;
 })(typeof window !== 'undefined' ? window : globalThis);
