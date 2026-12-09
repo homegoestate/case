@@ -286,8 +286,8 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-desk-tax.js?v=d21"></script>
 <script src="forms/hg-online-tax-format.js?v=20261208-1"></script>
 <script src="forms/hg-seccodes.js?v=d26"></script>
-<script src="forms/hg-filing-tax.js?v=filing-files-1208b"></script>
-<script src="forms/hg-online-tax.js?v=filing-files-1208b"></script>
+<script src="forms/hg-filing-tax.js?v=d31-1209"></script>
+<script src="forms/hg-online-tax.js?v=d31-1209"></script>
 <script src="forms/hg-online-price.js?v=filing-files-1208c"></script>
 <script src="forms/hg-online-alerts.js?v=filing-files-1208b"></script>
 <script src="forms/hg-online-desk.js?v=filing-files-1208b"></script>
@@ -438,7 +438,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="draftOld" class="d16-whatsnew" data-testid="d28-old">這台電腦還有 {{ draftOld }} 件<b>舊版留下的未存檔草稿</b>（含客戶資料），滿 3 天會自動清除。要留的請點開案件按「恢復」後存檔：<button v-for="c in draftRows" :key="c._caseId || c['編號']" type="button" class="btn sm" @click="openCase(c)">{{ c['編號'] }} {{ c['案名'] }}</button> <button type="button" class="btn sm" @click="draftDropAll" data-testid="d28-drop-all">全部清除</button></div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
-    <b>作業台更新（12/9）</b>　「線上申報」改成<b>一步一步帶著做</b>：選地方稅、實價登錄或臺南異動即時通，畫面會說下一步要補什麼，按一下就跳到缺的欄位。顧代書打過的資料，在同一頁按<b>「從顧代書帶入本案資料」</b>。
+    <b>作業台更新（12/9）</b>　「線上申報」改成<b>一步一步帶著做</b>：選地方稅、實價登錄或臺南異動即時通，畫面會說下一步要補什麼，按一下就跳到缺的欄位。顧代書打過的資料，在同一頁按<b>「從顧代書帶入本案資料」</b>。卡在登記原因、土地類別時，提示上<b>按一下就填好</b>（存檔才生效）。
     <div data-testid="d26-new"><b>新（試用）：「線上申報」可以產生申報檔。</b>地方稅依案況產生申報 ZIP。買賣實價 A2 另產含 JSON 的地政申報 ZIP。臺南異動即時通可列印聯合申請書供簽章。地方稅 ZIP 仍在試用。先比對顧代書同案檔；正式申報請依機關流程核對送件。檔案只在這台電腦產生，含個資，申報完請刪除。</div>
     <details><summary>看其他更新</summary><ul>
       <li><b>11/29</b>：在辦案件的登記原因、標的、受理機關、文件清單已經從背表帶好；之後的新案件，打開按「帶入並存檔」。</li>
@@ -2900,7 +2900,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D30';
+      const APP_VER = 'desk-D31';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}

@@ -99,6 +99,21 @@
         (control || target).focus({preventScroll:true});
         target.scrollIntoView({block:'center'});
       }
+      // D31：登記原因空白時，沿用背表帶入（HGInfer.typeOf）的推測；只建議申報檔支援的買賣、贈與
+      function inferType() {
+        try {
+          const I = typeof window !== 'undefined' ? window.HGInfer : null, w = props.work || {};
+          if (!I || text(w.v50Reg?.type) || text(w.ledgerService)) return null;
+          const t = I.typeOf(null, w);
+          return t && t.type && /^(買賣|贈與|夫妻贈與)$/.test(t.type) && t.why ? t : null;
+        } catch (e) { return null; }
+      }
+      // 提示上的一鍵選擇：只改畫面上的案件資料，存檔後才生效
+      function pick(c) {
+        if (!c) return;
+        if (c.key === 'zone' && FT.ZONES.includes(c.value)) setOpt('zone', c.value);
+        if (c.key === 'type' && /^(買賣|贈與|夫妻贈與)$/.test(c.value) && props.work.v50Reg && !text(props.work.v50Reg.type)) props.work.v50Reg.type = c.value;
+      }
       function actionFor(e) {
         if (!e) return ['d12-copy-panel','開啟逐筆填報資料'];
         if (JUMP[e.at]) return JUMP[e.at];
@@ -222,6 +237,8 @@
         if (hard) return {title:'本案請改在官網逐筆填報',info:hard.text,action:['d12-copy-panel','開啟本案逐筆填報資料']};
         if (!r.ok) {
           const issue = r.errors[0];
+          if (issue?.at === 'type') { const t = inferType(); if (t) return {title:'先確認登記原因',info:'背表看起來是「' + t.type + '」（依據：' + t.why + '）。是的話按「用「' + t.type + '」」；不是的話按「核對登記原因」自己選。改完請存檔。',action:JUMP.type,choices:[{key:'type',value:t.type,label:'用「' + t.type + '」'}]}; }
+          if (issue?.at === 'zone') return {title:'先選土地類別',info:'看謄本土地標示部的「使用分區」：空白多為都市土地；寫特定農業區、一般農業區、鄉村區、山坡地保育區等，是非都市土地。不確定可申請土地使用分區證明。選完請存檔。',action:['d27-zone','到申報選項修改'],choices:FT.ZONES.map(z => ({key:'zone',value:z,label:z}))};
           return {title:issue?.at === 'template' ? '先核對本案類別的申報代碼' : '先補齊本案資料',info:issue?.text || '目前沒有可產生的申報檔。',action:actionFor(issue)};
         }
         const mismatch = comparisons.value.find(c => c.report && !c.report.same);
@@ -231,7 +248,7 @@
         if (comparedCount.value < r.packages.length) return {title:'用顧代書的同案 ZIP 交叉核對',info:'已完成 ' + comparedCount.value + '／' + r.packages.length + ' 區。請在各行政區選顧代書另外匯出的同案 ZIP。',action:['d27-compare','選擇顧代書同案 ZIP']};
         return {title:'同案 ZIP 欄位相同，請承辦核對送件',info:'正式申報由承辦在官網操作。取得官方收件編號後，回來登記回執。',action:['d26-next','查看官網操作與回執']};
       });
-      return {panel,go,actionFor,next,contents,taxAgent,comparisons,comparedCount,compareCase,downloadDistrict,signed,stamp,acked,FT,OPEN,QUICK_START,templates,busy,msg,done,result,opt,setOpt,lands,builds,owners,at,priorView,priorSet,priorAdd,priorDel,floorView,floorSet,floorAdd,floorDel,deed,housePrice,rocYm,make,makeSheet,cal,calibrate,diff,usable,saveTemplate,forget,learned,seat:FT.seat,unitOf:FT.unitOf,structureOf:FT.structureOf,
+      return {panel,go,pick,actionFor,next,contents,taxAgent,comparisons,comparedCount,compareCase,downloadDistrict,signed,stamp,acked,FT,OPEN,QUICK_START,templates,busy,msg,done,result,opt,setOpt,lands,builds,owners,at,priorView,priorSet,priorAdd,priorDel,floorView,floorSet,floorAdd,floorDel,deed,housePrice,rocYm,make,makeSheet,cal,calibrate,diff,usable,saveTemplate,forget,learned,seat:FT.seat,unitOf:FT.unitOf,structureOf:FT.structureOf,
         sheet,categories,selected,choose,copyMessage,copyFallback,copyInput,copyField};
     },
     template: `
@@ -240,7 +257,7 @@
           <section class="d28-tax-guide" aria-label="本案下一步" data-testid="d28-tax-guide">
             <h3 data-testid="d28-tax-next-title">{{next.title}}</h3>
             <p>{{next.info}}</p>
-            <p class="d9-actions"><button type="button" class="btn primary" :disabled="next.action[0]==='make' && busy" @click="next.action[0]==='make' ? make() : go(next.action[0])" data-testid="d28-tax-next">{{next.action[0]==='make' && busy ? '產生中…' : next.action[1]}}</button>
+            <p class="d9-actions"><button v-for="c in (next.choices || [])" :key="c.key + c.value" type="button" class="btn primary" @click="pick(c)" :data-testid="'d31-choice-' + c.key + '-' + c.value">{{c.label}}</button><button type="button" :class="next.choices ? 'btn' : 'btn primary'" :disabled="next.action[0]==='make' && busy" @click="next.action[0]==='make' ? make() : go(next.action[0])" data-testid="d28-tax-next">{{next.action[0]==='make' && busy ? '產生中…' : next.action[1]}}</button>
               <button v-if="next.action[0]!=='d12-copy-panel'" type="button" class="btn" @click="go('d12-copy-panel')" data-testid="d28-tax-manual">沒有同案 ZIP？改逐筆填報</button>
               <button v-if="!result.ok && (result.errors.some(e=>e.at==='props'||e.at==='parties'))" type="button" class="mini" @click="go('desk-kcku')" data-testid="d28-tax-import">從顧代書匯入案件資料</button>
             </p>
