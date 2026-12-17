@@ -22117,8 +22117,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                '楊翊晟': '楊翊晟',
                '張淑玲': '淑玲',
                '李宜婷': '宜婷',
-               '呂蕙蓁': '蕙蓁',
                '周美汎': '美汎',
+               '彭毅凡': '毅凡',
                '楊雅婷': '楊雅婷'
            };
            const currentOperator = ref({
@@ -22248,8 +22248,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
            const DEFAULT_STAFF = [
                 { name: "宜婷", fullName: "李宜婷", phone: "0910-854-444", active: true },
                 { name: "淑玲", fullName: "張淑玲", phone: "0910-111-088", active: true },
-                { name: "蕙蓁", fullName: "呂蕙蓁", phone: "0911-905-270", active: true },
                 { name: "美汎", fullName: "周美汎", phone: "0927-055-226", active: true },
+                { name: "毅凡", fullName: "彭毅凡", phone: "", active: true },
                 { name: "楊雅婷", fullName: "楊雅婷", phone: "", active: true },
                 { name: "楊翊晟", fullName: "楊翊晟", phone: "0912-584-498", active: true }
            ];
@@ -22296,11 +22296,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                let active = 0, left = 0; people.forEach(p => { if (p.active) active++; else left++; });
                return { rows, active, left };
            };
+           // 2026-12-17 楊總：離職同仁不再出現在名單與選單（案件裡原本的承辦紀錄不改）。
+           const HG_FORMER_STAFF = new Set(['呂蕙蓁', '蕙蓁']);
+           const hgDropFormer = () => { for (let i = staffList.length - 1; i >= 0; i--) { const s = staffList[i]; if (s && (HG_FORMER_STAFF.has(s.fullName) || HG_FORMER_STAFF.has(s.name))) staffList.splice(i, 1); } };
            const v52ApplyRoster = () => {
-               if (!v52RosterRows) return null;
+               if (!v52RosterRows) { hgDropFormer(); return null; }
                const merged = v52MergeRoster(staffList.map(s => ({ ...s })), v52RosterRows);
-               if (!merged) return null;
+               if (!merged) { hgDropFormer(); return null; }
                staffList.splice(0, staffList.length, ...merged.rows);
+               hgDropFormer();
                return merged;
            };
            function v52ShortOfOperator(name) {
@@ -24307,7 +24311,7 @@ const v44ExportAnnual=()=>{
                    const savedRows = Array.isArray(savedStaff) ? savedStaff : (savedStaff && Array.isArray(savedStaff.staff) ? savedStaff.staff : null);
                    if (savedRows) {
                        const validStaff = savedRows.filter(s => s && normalizeStaffName(s.name)).map(s => ({ name: normalizeStaffName(s.name), fullName: String(s.fullName || s.name).trim(), phone: String(s.phone || '').trim(), active: s.active !== false }));
-                       if (validStaff.length) staffList.splice(0, staffList.length, ...validStaff);
+                       if (validStaff.length) staffList.splice(0, staffList.length, ...validStaff); hgDropFormer();
                        if (savedStaff && savedStaff.savedAt) staffSavedAt.value = savedStaff.savedAt;
                    }
                } catch(e) { console.warn('承辦名單載入失敗，改用內建名單', e); }
