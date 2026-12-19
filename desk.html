@@ -464,7 +464,323 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .d14-miss{color:#c2410c;font-size:12px}
 @media (max-width:560px){.d12-steps>div{min-width:0;font-size:11.5px}.d12-steps small{font-size:10px;letter-spacing:-.2px}.d12-dl{grid-template-columns:1fr 1fr}}
 </style>
-</head>
+<script>/* 案件總覽。只以 _caseId 串聯。沿用作業台的收件規則，僅提供待核建議，由原權限人員確認後建立清單。 */
+(function(root){
+'use strict';
+const s=v=>String(v??'').trim(),list=x=>Array.isArray(x)?x:[],obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const unique=a=>[...new Set(a.filter(Boolean))],own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
+const idOK=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x);
+const uuid=x=>typeof x==='string'&&/^[1-9]\d{0,9}$/.test(x)&&Number(x)<=4294967295;
+function today(now=new Date()){
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
+ const a=Object.fromEntries(date.formatToParts(now).map(x=>[x.type,x.value]));return a.year+'-'+a.month+'-'+a.day;
+}
+const day=v=>Math.floor(Date.parse(v+'T00:00:00Z')/86400000);
+const ymd=v=>typeof v==='string'&&/^(19|20|21)\d\d-\d\d-\d\d$/.test(v)&&Number.isFinite(day(v))&&new Date(day(v)*86400000).toISOString().slice(0,10)===v;
+const short=v=>ymd(v)?(Number(v.slice(0,4))-1911)+'/'+v.slice(5).replace('-','/'):'待排期';
+const dueText=(n)=>n===null?'待排期':n<0?'逾期 '+(-n)+' 天':n===0?'今天到期':n===1?'明天到期':'剩 '+n+' 天';
+function directory(staff){
+ const live=list(staff).filter(p=>obj(p)&&p.active!==false&&s(p.name)&&s(p.fullName||p.name));
+ const names=new Map();
+ for (const p of live)for(const n of unique([s(p.name),s(p.fullName)])){
+   if(!names.has(n))names.set(n,[]);names.get(n).push(s(p.fullName||p.name));
+ }
+ const resolve=v=>names.get(s(v))?.length===1?names.get(s(v))[0]:'';
+ const people=live.filter(p=>resolve(p.fullName||p.name)).map(p=>({name:s(p.fullName||p.name),label:s(p.name),full:s(p.fullName||p.name)}));
+ return {resolve,people};
+}
+const meta=(row)=>{try{const f=JSON.parse(row._form_json);return obj(f)?f:null}catch{return null}};
+function schedule(d,f,r,registry,work,plan){
+ if(own(plan,'date'))return {due:ymd(plan.date)?plan.date:'',dueSource:plan.date?'指定補件日':'手動待排期'};
+ if(ymd(work.due))return {due:work.due,dueSource:'本案收件目標'};
+ if(d.id==='@fix'||d.id==='@type'||d.id==='@data')return {due:'',dueSource:'請核對原件後排期'};
+ const seal=registry.parseDate(f.sealDate),tax=registry.parseDate(f.taxDate);
+ if(r.type==='買賣'&&!d.review&&['idS','idB','sealCert','sealS','sealB','saleDeed','landDeed','buildDeed'].includes(d.id)&&ymd(seal))return {due:seal,dueSource:'依約定用印日'};
+ if(['買賣','贈與','夫妻贈與'].includes(r.type)&&['deedTax','landTax'].includes(d.id)&&ymd(tax))return {due:tax,dueSource:'依約定完稅日'};
+ if(ymd(plan.followUp))return {due:plan.followUp,dueSource:plan.suggested?'建議追件日':'內部追件日',followUp:true};
+ return {due:'',dueSource:'尚無收件約定'};
+}
+const formalKey=(type,id)=>'doc:'+type+':'+id;
+// 僅在本案、未指定登記原因且尚無作業紀錄時提議。不從房地類別、歷史取得原因或他項權利判案。
+function hints(f){
+ const p=list(f?.v50Props).filter(o=>obj(o)&&['土地','建物'].includes(o.kind)&&!o.common&&(s(o.number||o.lotNo)||o.transcriptTax||o.transcriptBuilding));
+ const code=s(f?.landBuildNo).normalize('NFKC');
+ const land=p.some(o=>o.kind==='土地'), building=p.some(o=>o.kind==='建物');
+ const extra=[];
+ const numbered=/[0-9]/.test(code);
+ if(numbered&&!land&&/地號/.test(code)&&!/(?:無|未填|無需|待查)地號|地號\s*[:：]?\s*(?:無|待查)/.test(code))extra.push('土地');
+ if(numbered&&!building&&/建號/.test(code)&&!/(?:無|未填|無需|待查)建號|建號\s*[:：]?\s*(?:無|待查)|未辦保存|未登記建物/.test(code))extra.push('建物');
+ return {extra,land,building,transcript:p.some(o=>!!o.transcriptTax||!!o.transcriptBuilding)};
+}
+function marked(f,id){
+ const flag={idS:'docSellerID',idB:'docBuyerID',sealS:'docSellerSeal',sealB:'docBuyerSeal',landDeed:'docSellerDeed',buildDeed:'docSellerDeed'}[id];
+ return !!flag&&(f[flag]===true||f[flag]===1||f[flag]==='true');
+}
+function suggest(row,f,flow){
+ const scope=hints(f),why=[],warnings=[];
+ const money=(v,m=1)=>{const str=s(v).normalize('NFKC');if(!/^(?:\d{1,12}|\d{1,3}(?:,\d{3}){1,3})(?:\.\d{1,4})?$/.test(str))return NaN;const n=Number(str.replaceAll(',',''))*m;return Math.abs(n-Math.round(n))<0.001&&Number.isSafeInteger(Math.round(n))?Math.round(n):NaN};
+ const side=k=>list(f[k]).filter(x=>obj(x)&&x.role!=='代理人').map(x=>s(x.name).normalize('NFKC').replace(/\s+/g,'')).filter(x=>/[\p{L}]/u.test(x)&&x.length>=2&&!/^(買方|賣方|待定|待補|未填|未定|待確認|不詳|同上|無|姓名|代理人|[xXＯ○某]+)\d*$/.test(x));
+ const buyers=side('buyers'),sellers=side('sellers'),both=!!(buyers.length&&sellers.length),overlap=buyers.some(n=>sellers.includes(n));
+ const total=money(f.totalPrice,10000),paid=money(f.paymentContract,10000),priceOK=total>0&&paid>0&&paid<=total;
+ // 對照紀錄簿的實際選項。複合委託、有歧義或未核對的委任，交給同仁核對主件。
+ const alias=new Map([['買賣所有權移轉登記','買賣'],['贈與所有權移轉登記','贈與'],['夫妻贈與所有權移轉登記','夫妻贈與'],['信託塗銷登記','塗銷信託']]);
+ function toType(value){
+  const label=s(value).replace(/\s+/g,'');
+  if(alias.has(label))return alias.get(label);
+  return flow.TYPES.find(t=>label===t||label===t+'登記'||t.endsWith('登記')&&label===t.slice(0,-2))||'';
+ }
+ const mandate=list(f.v44Mandates),service=s(f.ledgerService),ledger=toType(service);
+ const declared=unique(mandate.map(x=>toType(x?.service)));
+ const trusted=unique(mandate.filter(x=>x?.confirmed==='已核對'&&s(x.scrivener)&&s(x.mandateDate)&&s(x.content)&&s(x.clientName)&&s(x.clientAddress)).map(x=>toType(x.service)));
+ const explicit=unique([ledger,...declared]),exact=explicit.length===1?explicit[0]:'';
+ if(mandate.some(x=>!obj(x)||!toType(x.service)||x.confirmed!=='已核對'||!s(x.scrivener)||!s(x.mandateDate)||!s(x.content)||!s(x.clientName)||!s(x.clientAddress))||explicit.length>1||service&&!ledger||f.v44Mandates!=null&&!Array.isArray(f.v44Mandates))warnings.push('委託有多個項目或尚待核對，請先釐清主件及連件。');
+ if([f.ledgerStatus,...mandate.map(o=>o?.status)].some(x=>s(x)&&s(x)!=='受託尚未申請')||[f.ledgerApplied,f.ledgerReceipt,f.ledgerCompleted].some(x=>s(x)))warnings.push('已有辦理狀態或申請紀錄，請先核對進度。');
+ const normalized=x=>s(x).replace(/信託塗銷/g,'塗銷信託');
+ const title=[f.propertyName,row['案名']].map(normalized).join(' '),notes=[f.notes,f.ledgerRoleNotes,f.ledgerStatus,row['備註'],f.ledgerContent,...mandate.map(x=>x?.content)].map(normalized).join(' ');
+ const mentions=unique((title+' '+(ledger||service)+' '+notes).match(new RegExp(flow.TYPES.slice().sort((a,b)=>b.length-a.length).join('|'),'g'))||[]);
+ const foreign=s(f.sopDraftRef)&&s(f.sopDraftRef)!=='id:'+row._caseId;
+ if(list(f.v50Props).some(p=>!obj(p)||!p.common&&(!['土地','建物'].includes(p.kind)||!s(p.number||p.lotNo)&&!p.transcriptTax&&!p.transcriptBuilding)))warnings.push('作業台標的資料不完整，請核對地建號。');
+ if(foreign)warnings.push('背表連結與本案不一致，請先核對案件。');
+ if(/解約|取消|暫緩|暫停|停辦|中止|撤案|解除|終止|不辦|撤回|作廢|退案|未成交|非買賣|不是買賣|待定|換約|僅辦|未簽約|不買|不賣/.test(title+' '+notes+' '+service))warnings.push('案名或備註有異動訊息，請確認委託仍有效。');
+ if(trusted.length===1)why.push('已核對的委任項目為'+trusted[0]);else if(ledger&&!row._quoteId)why.push('背表委託項目為'+ledger);
+ if(both&&!overlap)why.push('買賣雙方已填');if(priceOK)why.push('成交總價與簽約款已填');
+ if(overlap)warnings.push('雙方有同名，請核對身分。');
+ if(s(f.paymentContract)&&(!Number.isFinite(paid)||paid>total)||s(f.totalPrice)&&!Number.isFinite(total))warnings.push('請核對總價和簽約款。');
+ let match=0,conflict=false,reviewed=false;
+ if(row._contractCheck){
+  try{
+   const c=typeof row._contractCheck==='string'?JSON.parse(row._contractCheck):row._contractCheck;
+   if(!obj(c?.fields)||!s(c.fileId)||c.caseId&&c.caseId!==row._caseId)throw Error();
+   reviewed=!!(s(c.reviewedAt)&&s(c.reviewedBy)&&c.appliedBy&&c.reviewedBy!==c.appliedBy);
+   for(const k of ['totalPrice','paymentContract','paymentSeal','paymentTax','paymentBalance','contractDate','escrowIdPrefix','escrowIdSuffix','escrowBank','escrowName']){
+    if(!s(c.fields[k]))continue;
+    const val=(v,m)=>k==='contractDate'?flow.parseDate(v):k.startsWith('payment')||k==='totalPrice'?money(v,m):s(v);
+    const a=val(c.fields[k],1),b=val(f[k],10000);
+    if(a===null||a===''||a!==b)conflict=true;else match++;
+   }
+   if(!match&&!conflict)warnings.push('合約尚無可比對欄位。');
+   if(conflict)warnings.push('合約帶入紀錄與背表有差異，請核對原件。');
+  }catch{warnings.push('合約紀錄無法確認來源，請核對原件。')}
+ }
+ const contract=match?'合約帶入紀錄 '+match+' 欄與背表相符'+(reviewed?' · 有複核紀錄':' · 待複核'):'未比對合約原件';
+ const scopeText=[scope.land?'土地':'',scope.building?'建物':''].filter(Boolean).join('、');
+ const property=[scopeText?(scope.transcript?'謄本帶入欄位':'作業台標的')+'有'+scopeText:'',scope.extra.length?'背表有'+scope.extra.map(x=>x==='土地'?'地號':'建號').join('、')+'，待核標的':''].filter(Boolean).join(' · ')||'尚無標的資料';
+ const target=!!(scopeText||scope.extra.length);
+ let type=exact&&exact!=='買賣'&&(!row._quoteId||trusted.includes(exact))?exact:both&&priceOK&&target?'買賣':'';
+ if(mentions.length>1||mentions.some(x=>x!==type)||type&&type!=='買賣'&&both&&priceOK||service&&!exact)warnings.push('委託項目或文字有其他案型線索，請核對主件與連件。');
+ if(!type&&!warnings.length){
+   if(!both)warnings.push('買賣雙方資料不齊，請核對委託內容。');
+   if(!priceOK)warnings.push('缺少可核對的交易金額。');
+   if(!target)warnings.push('請核對標的地號或建號。');
+ }
+ if(warnings.length)type='';
+ return {type,why,warnings:unique(warnings),contract,property,scope};
+}
+
+function snapshot(rows,staff,now,flow){
+ const dir=directory(staff), ids=new Map(),out=[];
+ for (const r of rows){if(r?._caseId)ids.set(r._caseId,1+(ids.get(r._caseId)||0))}
+ for(let index=0;index<rows.length;index++){
+  const row=rows[index];if(!obj(row)||row._archived||s(row['結案時間']))continue;
+  const id=row._caseId, f=meta(row), reg=obj(f?.v50Reg)?f.v50Reg:{},type=s(reg.type), recognized=!!flow&&flow.TYPES.includes(type);
+  const who=unique(s(row['承辦']).split(/[、,，/／;；]/).map(s)),staffs=unique(who.map(x=>dir.resolve(x)));
+  let block=!id?'舊案缺少系統識別碼，請從案件總庫開啟並核對存檔。':!idOK(id)?'案件識別碼格式待核對。':ids.get(id)!==1?'案件識別碼重複，暫停帶案與修改。':!f?'背表快照不完整，請先核對舊案。':!flow?'收件規則未載入，請重新整理。':'';
+  const work=obj(row._hgWork)?row._hgWork:{};
+  if(!block&&((row._hgWork&&!obj(row._hgWork))||work.v&&work.v!==1||work.plan&&!obj(work.plan)||work.history&&!Array.isArray(work.history)))block='分派資料的版本或格式待核對。';
+  const filings=list(f?.v44Filings).filter(x=>x&&x.status&&!['草稿','已撤回'].includes(x.status));
+  const fixing=filings.some(x=>x.status==='補正中'), filed=filings.length>0;
+  const stage=fixing?'補正中':filed?filings.every(x=>x.status==='已辦結')?'待結案核對':'已送件':'收件中';
+  const existing=list(reg.docs), existingIds=new Set();
+  if(!block&&(reg.docs!=null&&!Array.isArray(reg.docs)||f.v50Reg!=null&&!obj(f.v50Reg)||existing.some(d=>!obj(d)||!idOK(d.id)||existingIds.has(d.id)||!existingIds.add(d.id))))block='文件清單有重複或無法辨識的項目，請到作業台核對。';
+  const props=list(f?.v50Props).filter(p=>p&&['土地','建物'].includes(p.kind));
+  const group={id,idx:index,key:idOK(id)&&ids.get(id)===1?id:'!'+index,number:s(row['編號']),title:s(row['案名'])||s(row['地址'])||'未命名案件',type:recognized?type:'待確認',rawType:type,reason:s(f?.ledgerService),stage,staffs,who,block,files:[],items:[],review:[],done:[],work,fixing,filed,props:props.length,quoteId:s(row._quoteId)};
+  const lead=who.length===1?dir.resolve(who[0]):'';
+  group.lead=lead;
+  group.canType=!recognized&&!block&&!type&&!existing.length&&!filed&&[reg.linked,reg.fixLog,f.v44Filings].every(x=>x==null||Array.isArray(x)&&!x.length)&&!Object.keys(reg.checks||{}).length&&(!s(f.sopDraftRef)||s(f.sopDraftRef)==='id:'+id)&&[f.v50Props,f.buyers,f.sellers].every(x=>x==null||Array.isArray(x));
+  group.suggestion=group.canType?suggest(row,f,flow):null;
+  group.joint=who.length>1;
+  group.assignable=!!(!block&&group.joint);
+  const add=(d,kind)=>{
+   const key=d.key||formalKey(type,d.id),plan=obj(work.plan?.[key])?work.plan[key]:{};
+   const owner=own(plan,'owner')?dir.resolve(plan.owner):lead;const ownerReview=!!(s(plan.owner)&&!owner);
+   const doc={...d,kind,key,owner,ownerReview,assigned:own(plan,'owner'),was:own(plan,'owner')?s(plan.owner):who.join('、'),note:s(plan.note),
+              ...schedule(d,f||{},reg,flow,work,plan)};
+   doc.delta=doc.due?day(doc.due)-day(now):null;doc.label=dueText(doc.delta);doc.isLate=doc.delta!==null&&doc.delta<0;
+   doc.priority=doc.isLate?0:doc.delta===0?1:doc.id==='@fix'?2:doc.delta!==null&&doc.delta<=3?3:!owner?4:doc.kind==='review'?6:5;
+   group.files.push(doc);
+   if(kind==='done')group.done.push(doc);else{group.items.push(doc);if(kind==='review')group.review.push(doc)}
+  };
+  if(block){ add({id:'@data',key:'data',name:'核對案件資料',side:'內部',status:'待核對',target:'docs'},'review') }
+  else {
+   if(fixing)add({id:'@fix',key:'fix:'+type+':'+filings.filter(x=>x.status==='補正中').map(x=>s(x.id||x.filedDate||x.kind)).join(':'),name:'核對補正通知與期限',side:'承辦',status:'補正中',target:'fixlog'},'review');
+   if(!recognized)add({id:'@type',key:'type',suggested:!!group.suggestion?.type,name:'確認登記原因',side:'作業台',status:'待確認',target:'type'},'review');
+   if(recognized){
+    if(!props.length)add({id:'@props',key:'props:'+type,name:'核對土地與建物標的',side:'作業台',status:'待確認',target:'docs'},'review');
+    const base=flow.defaultDocs(type,{...f,v50Props:props,sellers:list(f.sellers),buyers:list(f.buyers)}),expected=new Map(base.map(d=>[d.id,d]));
+    const entries=existing.concat(base.filter(d=>!existingIds.has(d.id)));
+    for(const d of entries){
+     const original=expected.get(d.id),custom=/^x[A-Za-z0-9_-]+$/.test(d.id);
+     const extra=(!original&&!custom)||!s(d.name)||(original&&s(d.name)!==s(original.name));
+     const fresh=!existingIds.has(d.id), valid=flow.DOC_STATUS.includes(d.status),check=extra||!valid||d.status==='視情形'||d.status==='已退還'||fresh&&filed;
+     const kind=check?'review':d.status==='未收'?'missing':'done';
+     const reason=extra?'核對原清單':!valid?'核對狀態':d.status==='已退還'?'已退還':d.status==='視情形'?'視情形':fresh&&filed?'送件後核對':fresh?'清單待建立':d.status;
+     add({id:d.id,priorTick:work.typeReview?.type===type&&marked(f,d.id),name:s(d.name)||'未命名文件',side:s(d.side)||'待核對',status:reason,raw:valid?d.status:'待核對',origin:fresh?'規則提醒':'作業台',review:check,copies:s(d.copies),target:'doc:'+d.id,allowStatus:!extra&&valid&&!(fresh&&filed)},kind);
+    }
+    if(work.typeReview?.type===type&&!filed){
+     const more=hints(f).extra;
+     if(more.length)for(const d of flow.defaultDocs(type,{...f,v50Props:[...props,...more.map(kind=>({kind}))]})){
+      if(expected.has(d.id)||existingIds.has(d.id))continue;
+      add({id:d.id,name:d.name,side:d.side,status:'先核對標的',priorTick:marked(f,d.id),target:'docs',allowStatus:false,review:true,provisional:true},'review');
+     }
+    }
+    if(!entries.length)add({id:'@docs',key:'docs:'+type,name:'核對本案收件清單',side:'作業台',status:'待核對',target:'docs'},'review');
+    // 連件沒有自己的收件狀態。逐筆比對作業台的附繳證件原文，絕不借用主件的勾選。
+    const links=list(reg.linked),allLinkIds=links.map(x=>s(x?.id));group.links=links.length;
+    for(let i=0;i<links.length;i++){
+     const l=links[i],linkType=s(l?.type),linkId=s(l?.id);
+     const j=flow.linkSequence(f,type).find(q=>q.link===l)?.index||i+1;
+     const title='第 '+j+' 件 · '+(linkType||'待確認');
+     const lines=typeof l?.attachments==='string'?l.attachments.split(/\r?\n/).map(s).filter(Boolean):[];
+     const safe=idOK(linkId)&&allLinkIds.filter(v=>v===linkId).length===1&&flow.TYPES.includes(linkType);
+     if(!safe||!lines.length||lines.length>60||lines.some(line=>line.length>240)){
+      add({id:'@link-'+i,key:'review-link:'+i+':'+linkId+':'+linkType,name:title+' · 核對連件附繳證件',side:'作業台',status:'待核對',target:'linked',linked:true,review:true,allowStatus:false},'review');
+      continue;
+     }
+     const instance=new Map();
+     for(const [n,line] of lines.entries()){
+      const times=(instance.get(line)||0)+1;instance.set(line,times);
+      const parsed=flow.attachParse(line),key='linked:'+JSON.stringify([type,linkId,linkType,line,times]);
+      const prior=work.plan?.[key],raw=prior?.status||'未收',valid=flow.DOC_STATUS.includes(raw),review=!valid||raw==='已退還'||raw==='視情形'||(!prior?.status&&filed);
+      const name=title+' · '+(parsed.name||line);
+      add({id:'@link-'+i+'-'+n,key,name,side:'連件附繳證件',status:!valid?'核對狀態':review&&raw==='未收'?'送件後核對':raw,raw,origin:'連件',linked:true,review,copies:s(parsed.copies),target:'linked',allowStatus:valid},review?'review':raw==='未收'?'missing':'done');
+     }
+    }
+    const manual=flow.manualChecks({...f,v50Props:props,sellers:list(f.sellers),buyers:list(f.buyers)},type);
+    group.manual={all:manual.length,n:manual.filter(x=>reg.checks?.[x.id]).length,next:manual.find(x=>!reg.checks?.[x.id])};
+   }
+  }
+  group.items.sort(compareTask);group.files=[...group.items,...group.done];
+  if(group.stage==='收件中'&&!group.items.length)group.stage='待送件核對';
+  group.missing=group.items.filter(x=>x.kind==='missing').length;
+  group.total=group.files.filter(x=>x.allowStatus&&!['免附','視情形','已退還'].includes(x.raw)).length;
+  group.received=group.done.filter(x=>x.raw==='已收').length;
+  group.people=unique([...staffs,...group.items.map(x=>x.owner)]);
+  out.push(group);
+ }
+ return {groups:out,people:dir.people};
+}
+function compareTask(a,b){return (a?.priority??20)-(b?.priority??20)||(a?.delta??999999)-(b?.delta??999999)}
+const lane=(x,filter)=>(filter==='suggested'&&x.id==='@type'&&x.suggested)||(filter==='unclear'&&x.id==='@type'&&!x.suggested)||(filter==='type'&&x.id==='@type')||filter==='all'||(filter==='late'&&x.isLate)||(filter==='today'&&x.delta===0)||(filter==='soon'&&x.delta>0&&x.delta<=3)||(filter==='assign'&&!x.owner)||(filter==='unscheduled'&&!x.due)||(filter==='review'&&x.kind==='review')||(filter==='missing'&&x.kind==='missing');
+function filter(all,person,kind,view,search,claimable=false){
+ const q=s(search).toLowerCase(),out=[];
+ for(const c of all){
+  if(kind&&c.type!==kind)continue;
+  let items=c.items.filter(t=>person==='*'||(person==='-'?!t.owner:t.owner===person||claimable&&!t.owner&&!t.ownerReview&&c.staffs.includes(person)));
+  const full=person==='*'||(person==='-'?!c.people.length:c.staffs.includes(person));
+  if(!full&&!items.length)continue;
+  items=items.filter(t=>lane(t,view));
+  if(view!=='all'&&!items.length)continue;
+  if(q&&![c.title,c.type,c.number,c.who.join('、')].join(' ').toLowerCase().includes(q)){
+   items=items.filter(t=>[t.name,t.owner,t.side].join(' ').toLowerCase().includes(q));if(!items.length)continue;
+  }
+  out.push({...c,match:items,first:items[0]});
+ }
+ return out.sort((a,b)=>compareTask(a.first,b.first)||a.title.localeCompare(b.title,'zh-Hant'));
+}
+function totals(cases){
+ const duplicate=cases.filter(c=>c.block?.includes('識別碼重複')).length;const tasks=cases.flatMap(c=>c.match||c.items),n=key=>tasks.filter(t=>lane(t,key)).length;
+ return {count:cases.length-duplicate,duplicate,open:tasks.length,suggested:n('suggested'),unclear:n('unclear'),type:n('type'),missing:n('missing'),review:n('review'),late:n('late'),today:n('today'),soon:n('soon'),assign:n('assign'),unscheduled:n('unscheduled')};
+}
+function put(row,entry,key,change,by,now,when,flow){
+ const task=entry.files.find(d=>d.key===key);
+ if(!task||entry.block||!idOK(entry.id)||entry.id!==row._caseId||row._archived||s(row['結案時間'])||!by)throw Error('案件資料已變動，請重新載入。');
+ if(change.date&&change.date!=='AUTO'&&!ymd(change.date))throw Error('請確認補件日期。');
+ const next=JSON.parse(JSON.stringify(row)),work=next._hgWork||{v:1,plan:{},history:[]},prior=work.plan?.[key]||{};
+ if(!obj(prior))throw Error('舊分派資料不完整，未寫入。');
+ const plan={...prior};
+ if(change.owner==='*')delete plan.owner;else plan.owner=change.owner;
+ if(change.date!==undefined&&(change.date!=='AUTO'||own(plan,'date')||change.clearFollowUp)){delete plan.followUp;delete plan.suggested}
+ if(change.date==='AUTO')delete plan.date;else plan.date=change.date;
+ if(s(change.note).length>160)throw Error('追件備註請限 160 字。');
+ plan.note=s(change.note);
+ const f=meta(next),reg=f.v50Reg;
+ if(change.type){
+  if(task.id!=='@type'||!entry.canType||!flow.TYPES.includes(change.type)||s(reg?.type)||list(reg?.docs).length)throw Error('這件案請到作業台確認登記原因。');
+  if(!flow.DOCS[change.type]||change.followUp&&!ymd(change.followUp))throw Error('請確認清單及追件日。');
+  f.v50Reg={...(reg||{}),type:change.type,docs:flow.defaultDocs(change.type,f)};next._form_json=JSON.stringify(f);
+  work.typeReview={type:change.type,method:entry.suggestion?.type===change.type?'核對建議':'人工指定',by,at:when};
+  if(plan.owner&&!change.bulk&&entry.joint)throw Error('確認案型後原待辦會結束。請勾選一併分派，或改選沿用承辦。');
+ }
+ if(change.bulk&&(!change.owner||change.owner==='*'||!entry.assignable))throw Error('請選一位本案追件人。');
+ if(task.linked&&change.status!==task.raw){
+  if(!task.allowStatus||!['未收','已收','視情形','免附','已退還'].includes(change.status))throw Error('請到作業台核對本筆連件。');
+  if(['免附','已退還'].includes(change.status)&&!plan.note)throw Error('請記錄免附依據或退還說明。');
+  plan.status=change.status;plan.checkedAt=when;plan.checkedBy=by;
+ }else if(change.status!==task.raw){
+  if(!task.allowStatus||!['已收','未收','視情形','免附','已退還'].includes(change.status)||!obj(reg)||reg.type!==entry.type)throw Error('請到作業台核對原清單，未更改收件狀態。');
+  if(['免附','已退還'].includes(change.status)&&!plan.note)throw Error('請記錄免附依據或退還說明。');
+  const docs=list(reg.docs).slice();
+  let d=docs.find(x=>x.id===task.id);
+  if(!d){d=flow.defaultDocs(entry.type,f).find(x=>x.id===task.id);if(!d)throw Error('案件清單已變動。');docs.push(d)}
+  if(d.status!==task.raw||d.name!==task.name)throw Error('收件狀態已變動，請重新核對。');
+  d.status=change.status;
+  if(d.status==='已收')d.date=now;else if(d.status==='未收')d.date='';
+  reg.docs=docs;next._form_json=JSON.stringify(f);
+ }
+ work.plan={...(work.plan||{}),[key]:plan};work.v=1;
+ let assigned=0;
+ if(change.bulk||change.type){
+  // 只為此刻已列出的待辦分派。不套用到未來新增的文件、已收件、先前已指定或已停職的負責人。
+  next._hgWork=work;
+  const after=snapshot([next],[],now,flow).groups[0];
+  if(!after||after.block)throw Error('無法核對本案清單，請重新整理。');
+  for(const item of after.items){
+    const old=work.plan[item.key];
+    if(old!=null&&!obj(old))throw Error('本案分工資料待核對。');
+    if(item.key===key)continue;
+    const fresh={...(old||{})};
+    if(!own(fresh,'owner')&&(change.bulk||change.type&&change.owner&&change.owner!=='*'&&!entry.joint)){
+     fresh.owner=change.owner;assigned++;
+    }
+    if(change.type&&change.followUp&&!item.due&&!own(fresh,'date')&&!own(fresh,'followUp')&&!s(work.due)&&!item.linked){
+     fresh.followUp=change.followUp;fresh.suggested=change.followUp===new Date((day(now)+3)*86400000).toISOString().slice(0,10);
+    }
+    if(Object.keys(fresh).length)work.plan[item.key]=fresh;
+  }
+ }
+ const history=[...list(work.history),{key,doc:task.name,assigned,by,at:when,from:task.raw||task.status,to:change.type||change.status||task.status,owner:plan.owner??'依承辦',date:plan.date??'依時程',note:plan.note}];
+ work.history=history;next._hgWork=work;
+ let trail=next._auditTrail||[];
+ if(typeof trail==='string'){try{trail=JSON.parse(trail)}catch{throw Error('歷程格式異常，請先核對原紀錄。')}}
+ if(!Array.isArray(trail))throw Error('歷程格式異常，請先核對原紀錄。');
+ const action='總覽更新補件',fields=['_hgWork'];if(change.type||!task.linked&&change.status!==task.raw)fields.push('_form_json');
+ trail.push({time:when,operator:by,role:'案件管理',action,changedFields:fields,note:task.name,caseName:entry.title});
+ Object.assign(next,{_updatedAt:when,_updatedBy:by,_updatedRole:'案件管理',_lastAction:action,_updateCount:(parseInt(next._updateCount,10)||0)+1,_auditTrail:JSON.stringify(trail)});
+ return next;
+}
+const autoDue=(t,f,flow,work)=>schedule(t,f,f.v50Reg||{},flow,work,{});
+const api={suggest,hints,autoDue,s,uuid,idOK,today,ymd,short,day,snapshot,filter,totals,put,directory,meta,formalKey};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGProgress=api;
+})(typeof window!=='undefined'?window:globalThis);
+</script>
+
+<style id="doc-review-v1">
+
+#dr-panel{box-sizing:border-box;border:0;border-radius:18px;padding:0;width:min(1100px,96vw);max-width:100vw;max-height:94dvh;color:#18354b;background:white;box-shadow:0 14px 60px #0d233245;font:15px/1.55 system-ui,"Microsoft JhengHei",sans-serif;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+#dr-panel::backdrop{background:#092438ad}#dr-panel *{box-sizing:border-box;min-width:0}#dr-panel h2,#dr-panel h3,#dr-panel p{margin:4px 0 9px;line-height:1.45}#dr-panel h3{font-size:18px;color:#163c54}
+#dr-panel button,#dr-panel select,.dr-links a{border:1px solid #bfd0d9;border-radius:9px;background:white;color:#134b5b;min-height:40px;padding:6px 12px;cursor:pointer;font:inherit;font-weight:600;max-width:100%;text-decoration:none}
+#dr-panel button:disabled{opacity:.46;cursor:default}#dr-panel input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:#097769;margin:0 6px 0 0}
+.dr-head,.dr-tools,.dr-filebar,.dr-links,.dr-tags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dr-head{background:#15344a;padding:15px 22px;color:white;justify-content:space-between;flex-wrap:nowrap;position:sticky;top:0;z-index:3}.dr-head small{color:#aadcd7}.dr-head button{flex-shrink:0}#dr-panel h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:19px;color:white;margin:0;border:0}
+.dr-body{padding:20px}.dr-start{text-align:center;padding:24px 0}.dr-inputs{display:flex;gap:15px;max-width:630px;margin:22px auto}.dr-inputs label{position:relative;flex:1;background:#ecf8f5;border:1px dashed #328b83;border-radius:12px;padding:35px 12px;color:#095c57}.dr-inputs label:focus-within{outline:3px solid #147f9e}.dr-inputs b{display:block;font-size:18px}.dr-inputs input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#dr-error,.dr-missing,.dr-info,.dr-checks,.dr-choose,.dr-saved{display:block;border-radius:10px;padding:14px;margin:12px 0;background:#f0f6fb}.dr-choose select{display:block;width:100%;margin-top:8px}#dr-error,.dr-alert,.dr-checks p[role=alert]{background:#fff2e2;color:#8b3e06}.dr-filebar{margin-bottom:12px}.dr-filebar span{flex:1}
+.dr-pair{display:grid;grid-template-columns:44% 1fr;gap:20px;align-items:start}.dr-pair section:first-child{position:sticky;top:95px}.dr-tools{margin-bottom:7px}.dr-tools b{margin-right:auto}.dr-paper{background:#dce6eb;max-height:60dvh;overflow:auto;border:1px solid #cedce1}.dr-paper canvas{display:block;width:100%}.dr-paper.large canvas{width:230%}
+.dr-tags span,.dr-saved{color:#125c52;background:#e4f6ef;padding:5px 8px;border-radius:7px}.dr-saved{padding:20px}.dr-tags{margin-bottom:10px}.dr-line{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:7px;align-items:center;border-bottom:1px solid #d8e3e9;padding:11px 5px}.dr-caption{background:#edf3f7;font-size:13px}.dr-edit{cursor:pointer}.dr-sel{background:#eaf9f2}.dr-line small{display:inline-block;padding:2px}.dr-line span:last-of-type small{display:block;width:fit-content}
+.dr-checks label{display:block;cursor:pointer;padding:10px 0}#dr-panel .dr-primary,.dr-launch{background:#086d65;color:white;border-color:#086d65}#dr-save{width:100%;min-height:48px!important}.dr-launch{margin:5px 0 12px;padding:11px;border-radius:8px;font-weight:bold;cursor:pointer}
+@media(max-width:760px){#dr-panel{width:100vw;max-height:100dvh;border-radius:10px}#dr-panel h2{font-size:16px}.dr-head,.dr-body{padding:12px}.dr-inputs{gap:8px}.dr-inputs label{padding:22px 4px}.dr-pair{display:block}.dr-pair section:first-child{position:static}.dr-paper{max-height:37dvh;margin-bottom:14px}.dr-line{font-size:14px;padding:12px 2px;gap:4px}.dr-filebar span{flex-basis:100%;order:3}.dr-filebar{justify-content:space-between}.dr-checks{padding:9px}.dr-tools button{min-width:39px}}
+
+.dr-missing details{margin:10px 0}.dr-missing summary{cursor:pointer;font-weight:bold}.dr-task{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid #d5e1e5}.dr-task span{font-size:14px}.dr-missing a{color:#075c65;font-weight:bold}#dr-panel .dr-alert{padding:5px 7px;border-radius:4px}#dr-panel[open] .dr-line small.dr-alert{padding:1px 4px}@media print{#dr-panel[open]{display:none!important}}
+</style></head>
 <body>
 <div id="desk" v-cloak>
   <div class="top">
@@ -516,10 +832,69 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
     </ul></details>
     <button type="button" class="btn sm" @click="dismissNew" data-testid="d16-dismiss">知道了</button>
   </div>
+
+<dialog id="dr-panel" aria-labelledby="dr-title" @cancel.prevent="dr.close()">
+ <div class="dr-head">
+   <div><small>地政士作業台　/　文件核對</small><h2 id="dr-title">{{dr.done?'核對完成':dr.result?.caption||dr.caption}}</h2></div>
+   <button type="button" @click="dr.close()" :disabled="dr.saving" aria-label="離開文件核對">關閉 ✕</button>
+ </div>
+ <div class="dr-body">
+  <div v-if="dr.done" class="dr-saved" role="status">
+   <strong>✓ {{dr.result.caption}}</strong><p>{{dr.done}}</p>
+   <p>已開立的報價與收據保持原樣。其他分頁請重新載入本案。</p>
+   <div class="dr-links"><a :href="progressHref" target="_blank" rel="noopener">案件總覽與補件 ↗</a><button @click="dr.jump('flow')">收件檢核</button><button @click="dr.jump('quote')">同案報價 ↗</button><button @click="dr.jump('receipts')">同案收據</button><button @click="dr.jump('online')">線上申報</button><button @click="dr.open(true)" class="dr-primary">再核對本案文件</button></div>
+  </div>
+  <template v-else>
+   <div v-if="dr.ready&&!dr.doc&&!dr.busy" class="dr-start">
+    <h3>拍一張，或選一份文件</h3>
+    <p>一次一份合約、謄本或一人證件。先在這台裝置辨識，確認前不傳原檔、不改背表。</p>
+    <label>文件種類　<select id="dr-kind" v-model="dr.kind"><option value="">自動判斷</option><option v-for="(v,k) in dr.labels" :value="k">{{v}}</option></select></label>
+    <div class="dr-inputs">
+     <label><input id="dr-file" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp" @change="dr.read"><b>選 PDF 或照片</b><small>可從相簿或檔案選取</small></label>
+     <label><input id="dr-camera" type="file" accept="image/*" capture="environment" @change="dr.read"><b>手機拍照</b><small>對準四角，避開反光</small></label>
+    </div>
+    <small>每份上限 25 MB，可用 PDF、JPG、PNG、WebP。首次辨識照片需下載模型，建議連上 Wi-Fi。</small>
+   </div>
+   <div v-if="dr.info" role="status" class="dr-info">{{dr.info}}</div>
+   <div v-if="dr.error" id="dr-error" role="alert">{{dr.error}}</div>
+   <div v-if="dr.doc" class="dr-filebar"><b>{{dr.labels[dr.doc.kind]}} · {{dr.doc.ocr?'含影像辨識':'文字 PDF'}} · {{dr.count}} 頁</b><span>{{dr.filename}}</span><button v-if="!dr.saving" @click="dr.clear()">換一份</button></div>
+   <label v-if="dr.doc&&!dr.locked&&dr.choices.length&&(!dr.target||dr.needsChoice)" class="dr-choose">請依原件指定案件，未自動選案
+     <select id="dr-choice" v-model="dr.target" @change="dr.select()" :disabled="dr.saving"><option value="">選擇要核對的案件</option><option v-for="c in dr.choices" :value="c.id">{{c.label}}</option></select>
+   </label>
+   <div v-if="dr.doc" class="dr-pair">
+    <section>
+     <div class="dr-tools"><b>原件</b><button :disabled="dr.page<=1||dr.saving" @click="dr.paint(dr.page-1)">‹</button><span>{{dr.page}} / {{dr.count}}</span><button :disabled="dr.page>=dr.count||dr.saving" @click="dr.paint(dr.page+1)">›</button><button @click="dr.zoom=!dr.zoom">{{dr.zoom?'縮小':'放大'}}</button></div>
+     <div class="dr-paper" :class="{large:dr.zoom}"><canvas id="dr-original" aria-label="文件原頁"></canvas></div>
+    </section>
+    <section v-if="dr.result" id="dr-result">
+     <h3>{{dr.result.caption}}</h3>
+     <p>承辦　{{dr.result.owner}}</p>
+     <div class="dr-tags"><span v-for="t in dr.result.reasons">{{t}}</span></div>
+     <p v-for="t in dr.result.notes" class="dr-alert">{{t}}</p>
+     <button v-if="dr.doc.kind==='id'" @click="dr.reveal()">{{dr.mask?'顯示完整證件欄位':'遮蔽證件欄位'}}</button>
+     <div v-if="dr.doc.kind==='contract'" class="dr-alert">核對各期款與總價。若只更新部分欄位，請留意未勾選的差異。</div><div class="dr-line dr-caption"><span>勾選更新</span><span>原背表</span><span>文件讀值</span></div>
+     <label class="dr-line" v-for="(c,i) in dr.result.changes" :key="dr.target+i" :class="{'dr-edit':c.editable,'dr-sel':c.checked}">
+       <span><input type="checkbox" v-if="c.editable&&!dr.result.risks.length" :data-dr-key="c.key" v-model="c.checked" @change="dr.verified=false" :disabled="dr.saving||!!dr.error">{{c.label}}<small v-if="c.page"> · 第 {{c.page}} 頁</small></span>
+       <span>{{dr.display(c.key,c.old)}}</span><span>{{dr.display(c.key,c.value)}} <small :class="{'dr-alert':c.state!=='一致'}">{{c.state}}</small></span>
+       <small v-if="c.extra" style="grid-column:1/-1">{{c.extra}}</small>
+     </label>
+     <div class="dr-missing"><b>{{dr.missing.length?'待補或核對 '+dr.missing.length+' 項':'收件狀態'}}</b><p>{{dr.docMsg}}</p><p v-if="dr.missing.length">{{dr.missing.slice(0,3).map(m=>m.name).join('、')}}{{dr.missing.length>3?'…':''}}</p><details v-if="dr.missing.length"><summary>看負責人與補件期限</summary><div v-for="m in dr.missing" class="dr-task"><b>{{m.name}} · {{m.state}}</b><span :class="{'dr-alert':m.late}">{{m.owner}} · {{m.due}}</span></div></details><a :href="'./index.html?progress=1&case='+encodeURIComponent(dr.target)" target="_blank" rel="noopener">開啟本案總覽處理 ↗</a></div>
+    </section>
+   </div>
+   <div v-if="dr.result&&!dr.result.risks.length" class="dr-checks">
+    <b class="dr-again">本次處理　{{dr.result.caption}}</b><p v-if="dr.n">更新　{{dr.result.changes.filter(x=>x.checked).map(x=>x.label).join('、')}}</p><label v-if="!dr.attachment"><input id="dr-archive" type="checkbox" v-model="dr.archive" @change="dr.verified=false" :disabled="dr.saving||!!dr.error"> 同時存入本案文件{{dr.doc.kind==='id'?'（加註用途浮水印）':''}}。附件先歸檔，背表另存。</label>
+    <p v-if="dr.doc.kind==='contract'&&dr.n&&!dr.archive&&!dr.attachment">未歸檔時，請保留原合約供另一位同仁覆核。</p><p v-if="dr.pending.length">還有 {{dr.pending.length}} 頁原件未預覽。<button @click="dr.paint(dr.pending[0]);$event.target.closest('dialog').scrollTo(0,0)" :disabled="dr.saving">查看第 {{dr.pending[0]}} 頁</button></p><p v-if="dr.needId">請先 <button @click="dr.reveal();$event.target.closest('dialog').querySelector('#dr-result').scrollIntoView({block:'center'})">展開完整欄位</button> 核對證件。</p><label><input id="dr-verified" type="checkbox" v-model="dr.verified" :disabled="dr.saving||!!dr.error||dr.needId||dr.pending.length>0||!dr.preview"> 我已核對每頁原件、當事人與案號，確認勾選的內容正確。</label>
+    <button class="dr-primary" id="dr-save" :disabled="!dr.allowed()" @click="dr.save()">{{dr.saving?'處理中…':dr.n?'確認更新 '+dr.n+' 欄'+(dr.archive?' · 歸檔 1 份':''):dr.archive?'只歸檔 1 份，保留背表':'請勾選要更新的欄位或歸檔'}}</button>
+    <p v-if="dr.error" role="alert">{{dr.error}}</p>
+   </div>
+  </template>
+ </div>
+</dialog>
+
   <div class="wrap">
     <!-- 案件選擇 -->
     <div class="card picker" data-testid="desk-picker">
-      <h2>選擇案件</h2>
+      <h2>選擇案件</h2><button class="dr-launch" @click="dr.open(false)" :disabled="saving||loading">拍照／PDF 自動找案</button>
       <input v-model="q" type="search" placeholder="搜尋編號、案名、地址、地建號、客戶、承辦" aria-label="搜尋案件">
       <div class="chips">
         <button type="button" :class="{on: scope === 'active'}" @click="scope = 'active'">進行中 {{ counts.active }}</button>
@@ -1129,7 +1504,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
         <div class="card files" v-show="tab === 'files'" data-testid="desk-files">
           <div class="head">
-            <h3 style="margin:0">本案文件</h3>
+            <h3 style="margin:0">本案文件</h3><button class="dr-launch" @click="dr.open(true)" :disabled="saving||!sel.caseId||!!fileTargetError" data-testid="dr-locked">先核對 PDF／拍照，再更新背表</button>
             <div class="actions">
               <button type="button" class="btn" @click="loadFiles" :disabled="fl.loading || !sel.caseId || !!fileTargetError">{{ fl.loading ? '讀取中…' : '重新整理' }}</button>
             </div>
@@ -1146,7 +1521,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             <div class="up" :key="sel.caseId" data-testid="desk-files-upload">
               <p class="file-target" data-testid="desk-files-target" aria-live="polite">
                 <strong>{{ sel.row['編號'] }}　{{ sel.row['案名'] || sel.row['地址'] || '（未填案名）' }}　／　這次上傳「{{ KIND_NAME[fl.kind] }}」</strong>
-                先核對案名與分類。選檔後會上傳至本案，照片或掃描檔可能壓縮，請另存原件。
+                僅歸檔，不比對。選檔後會上傳至本案，照片或掃描檔可能壓縮，請另存原件。
               </p>
               <div class="row">
                 <b style="color:var(--navy)">上傳</b>
@@ -1182,7 +1557,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
                     <td class="file-by">{{ r.created_by || '' }} {{ shortTime(r.created_at) }}</td>
                     <td class="file-note">{{ r.note }}</td>
                     <td class="file-actions">
-                      <button type="button" class="btn sm" @click="viewFile(r)" data-testid="desk-files-view">開啟</button>
+                      <button type="button" class="btn sm" @click="viewFile(r)" data-testid="desk-files-view">開啟</button><button type="button" class="btn sm" v-if="!r.void" @click="dr.open(true,r)">核對背表</button>
                       <button v-if="canOcr(r)" type="button" class="btn sm" @click="openContractOcr(r)" :disabled="ck.busy" data-testid="desk-files-ocr">辨識合約</button>
                       <button v-if="canTranscript(r)" type="button" class="btn sm" @click="importFromCaseFile(r)" :disabled="imp.busy" data-testid="desk-files-transcript">帶入謄本</button>
                       <button v-if="!r.void" type="button" class="btn sm" @click="voidFile(r)" data-testid="desk-files-void">作廢</button>
@@ -1366,6 +1741,231 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
 <script>
 (function () {
+  // Document intake is a proposal. No customer data is sent for OCR or kept in a local log.
+const HGReview=(()=>{
+ const s=x=>String(x??'').normalize('NFKC').replace(/\s/g,'').trim(), place=x=>s(x).replace(/^台/,'臺');
+ const uniq=a=>[...new Set(a.filter(Boolean))], validName=n=>/^[\p{Script=Han}]{2,12}$/u.test(n)&&!/[○〇某]|以下簡稱|所有權人|委託人|代理人|身分證|住址|統一編號|聯絡電話/.test(n);
+ const labels={contract:'合約書',transcript:'登記謄本',id:'身分證'};
+ const moneyDefs=[
+ ['totalPrice','成交總價',/買賣總價(?:金|款)?|成交總價|總價款|總價金|價金總額|總價/],
+ ['paymentContract','簽約款',/簽約款|第[一1]期款/],['paymentSeal','用印款',/用印款|第[二2]期款/],
+ ['paymentTax','完稅款',/完稅款|第[三3]期款/],['paymentBalance','尾款',/交屋尾款|尾款|第[四4]期款/]];
+ const date=v=>HGFlow.parseDate(v)||'';
+ const money=v=>{
+   const m=v.match(/^(?:[：:為計共合新臺台幣NT$元整]*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?)(萬(?:元)?|元)(?:整|正)?(?:$|[，,。;()])/i);
+   if(m){const n=Number(m[1].replaceAll(',',''))*(m[2][0]==='萬'?10000:1);if(n>0&&n<1e13&&Math.abs(n-Math.round(n))<0.00001)return String(Math.round(n)/10000);}
+   const cn=v.match(/^[：:為計共合新臺台幣]*([壹貳參肆伍陸柒捌玖零拾佰仟萬億]+)[元圓](?:整|正)?$/);
+   if(cn&&window.HGContract){const n=HGContract.parseChinese(cn[1]);if(n>0&&n<1e13&&s(HGContract.toUpper(n)).replace(/[整元圓正]/g,'')===cn[1])return String(n/10000);}
+   return '';
+ };
+ const equal=(a,b)=>place(a)===place(b);
+ const normalNo=x=>HGFlow.normNo(s(x).replace(/之/g,'-').replace(/[地建]?號$/,''));
+ const lot=p=>[p.kind,place(p.section).replace(/段$/,''),s(p.subSection).replace(/小段$/,''),normalNo(p.number)].join('|');
+ const lotText=p=>[p.city,p.district,p.section&&p.section.replace(/段$/,'')+'段',p.subSection&&p.subSection.replace(/小段$/,'')+'小段',normalNo(p.number),p.kind==='土地'?'地號':'建號'].join('');
+ const sameLot=(p,q)=>!!s(p.number)&&!!s(p.section)&&lot(p)===lot(q)&&['city','district'].every(k=>!p[k]||!q[k]||equal(p[k],q[k]));
+ function extract(result,forced){
+   const glyph=t=>String(t||'').normalize('NFKC').replaceAll('⺠','民');result={...result,text:glyph(result.text),pageSources:result.pageSources?.map(p=>({...p,text:glyph(p.text),rawText:glyph(p.rawText||p.text)}))};
+   const pages=result.pageSources?.length?result.pageSources:[{rawText:result.text,source:'text'}];
+   const lines=pages.flatMap(p=>String(p.rawText||p.text||'').split(/\r?\n/).map((v,i)=>({v:s(v),page:p.page||1,low:p.reviewLines?.includes(i+1)}))).filter(l=>l.v);
+   const raw=lines.map(x=>x.v).join('\n'), risks=[], notes=[], fields={}, sources={}, people=[], props=[];
+   const signals=[/所有權部|標示部|登記第?.{0,4}謄本/.test(raw)&&'transcript',/買賣契約|買賣合約|賣方[:(]|出賣人[:(]|買賣總價|總價款|簽約款/.test(raw)&&'contract',/國民身[分份]證|^姓名:?.{2,9}$/m.test(raw)&&/出生日期|出生年月日|統一編號/.test(raw)&&'id'].filter(Boolean);
+   const kind=forced||signals[0];
+   if(!kind)throw Error('無法辨識文件種類。請選擇種類後再讀一次，或換清晰的正面照片。');
+   if(signals.some(k=>k!==kind))risks.push('檔案有不同文件類別或與所選種類不符，請分檔並核對類別。');
+   if(!raw||pages.some(p=>!s(p.rawText||p.text)))risks.push('有頁面未讀到文字，請重新拍攝或拆成單一文件。');
+   const add=(key,v,line)=>{if(!v)return;if(fields[key]&&fields[key]!==v)risks.push('同一欄出現不同值，請分檔或回原件查核。');
+     else if(!fields[key]){fields[key]=v;sources[key]=line.page;if(line.low)notes.push('第 '+line.page+' 頁有低辨識度欄位，請放大原件確認。');}};
+   if(kind==='contract'){
+    for(const line of lines){
+     const v=line.v;
+     for(const g of v.matchAll(/(?:^|立契約書人|立契約人|立合約書人|[，,;])(?:\(?[甲乙]方\)?)?(出賣人|賣方|買方|買受人)(?:\([甲乙]方\))?(?:姓名)?[:為]?([\p{Script=Han}]{2,12})(?=[(,，;。]|$|身[分份]證)/gu)){
+       const side=/賣方|出賣人/.test(g[1])?'sellers':'buyers';if(validName(g[2]))add(side,g[2],line);
+     }
+     for(const [key,label,pattern] of moneyDefs){
+       const mentions=[...v.replace(/第[一二三四1234]期款?\((簽約款|用印款|完稅款|尾款)\)/g,'$1').matchAll(new RegExp(pattern.source,'g'))];
+       if(mentions.length>1&&/\d/.test(v)){risks.push('同一行有重複金額欄位，請核對原件。');continue;}
+       const m=v.match(pattern);if(!m)continue;
+       const tail=v.slice(m.index+m[0].length).replace(/^\([^)]+\)/,'').replace(/^\)/,'');
+       if((tail.match(/\d+(?:萬)?元/g)||[]).length>1){risks.push('同一欄有多個金額，請核對原件。');continue;}
+       const val=money(tail);if(val)add(key,val,line);else if(/\d/.test(tail))notes.push(label+'金額或單位不明，請查閱原件。');
+     }
+     if((v.match(/(?:簽約日期?|立契約日期?|立約日期?|契約日期?)/g)||[]).length>1)risks.push('同一行有多個契約日期，請核對原件。');
+     const day=v.match(/(?:簽約日期?|立契約日期?|立約日期?|契約日期?)[:為]?((?:中華)?(?:民國)?\d{2,4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?)/);
+     if(day){if(!date(day[1])||/\d/.test(v.slice(day.index+day[0].length,day.index+day[0].length+1)))risks.push('簽約日期有疑義，請核對原件。');else add('contractDate',date(day[1]),line);}
+     const targets=[...v.matchAll(/(?:^|[:，,;、及與])([\u4e00-\u9fff]{1,20}段\d+(?:[-之]\d+)?[地建]號)/g)];
+     if(/\d[地建]號/.test(v)&&targets.length!==(v.match(/\d[地建]號/g)||[]).length||/^(?:標的|地號|建號|土地標示|建物標示):/.test(v)&&/\d/.test(v)&&!targets.length)risks.push('有無法逐筆解析的地建號，請核對完整地址、段別及號碼。');
+     for(const [,address] of targets){
+       const region=HGInfer.place(address);
+       const located=address.match(/^([\u4e00-\u9fff]{2,3}[市縣])([\u4e00-\u9fff]{1,4}?[區市鄉鎮])(.+段\d+(?:[-之]\d+)?[地建]號)$/);
+       if(!located||!region.district||!equal(region.district,located[2])){risks.push('合約地建號缺少可核對的縣市或行政區，請改用載明完整標的的文件。');continue;}
+       const seats=HGInfer.parseSeats(located[3],located[2]).seats;
+       if(seats.length!==1||!seats[0].section||!equal(seats[0].district,located[2])){risks.push('合約地建號不完整，請核對標的。');continue;}
+       for(const p of seats)props.push({...p,city:located[1],page:line.page});
+     }
+    }
+    if(pages.length>1&&pages.some(p=>/^(?:買方|賣方|買受人|出賣人)[:：]/m.test(s(p.rawText||p.text))&&!/[甲乙]方/.test(s(p.rawText||p.text))&&/\*|○/.test(s(p.rawText||p.text))))risks.push('合約有遮蔽的當事人，請核對所有頁次。');
+    if(fields.buyers&&fields.buyers===fields.sellers)risks.push('買賣雙方同名，請核對身分。');
+    if(fields.totalPrice&&moneyDefs.slice(1).some(([k])=>Number(fields[k])>Number(fields.totalPrice)))risks.push('單筆款項大於總價，請核對金額或單位。');
+    if(moneyDefs.every(([k])=>fields[k])&&+fields.totalPrice*10000!==moneyDefs.slice(1).reduce((n,[k])=>n+Math.round(fields[k]*10000),0)&&Math.abs(+fields.totalPrice-moneyDefs.slice(1).reduce((n,[k])=>n+Number(fields[k]),0))>0.00001)risks.push('四期款合計與總價不符，請核對付款條件。');
+   }else if(kind==='id'){
+    for(const line of lines){
+     const v=line.v;if((v.match(/姓名:/g)||[]).length>1)risks.push('同一行有多位姓名，請分檔核身。');const name=v.match(/^姓名:?([\p{Script=Han}]{2,10}?)(?=性別|出生|$)/u);
+     if(name&&validName(name[1]))add('name',name[1],line);
+     for(const m of v.toUpperCase().matchAll(/(?:^|[^A-Z0-9])([A-Z]\d{9})(?![A-Z0-9])/g))add('ledgerId',m[1],line);
+     const birth=v.match(/出生(?:年?月?日|日期|年月日)?:?((?:中華)?(?:民國)?\d{2,4}[年./-]\d{1,2}[月./-]\d{1,2}日?)/);
+     if(birth)add('ledgerBirth',date(birth[1]),line);
+     const home=v.match(/^(?:住址|戶籍地址|地址):?(.{5,70}(?:號|樓|室|樓之\d+|號之\d+))$/);
+     if(home)add('ledgerHome',home[1],line);
+    }
+    if(!fields.name||!HGIdCard.idOk(fields.ledgerId||''))risks.push('需要完整姓名與檢查碼正確的證號，請重拍正面。');
+    if(pages.length>2||pages.some(p=>!/姓名|統一編號|[身分份]證|住址|戶籍地址|出生年月日/.test(s(p.rawText||p.text))))risks.push('每次只核對一人的證件，請拆分或重拍。');
+   }else if(kind==='transcript'){
+    const parsed=HGTranscript.toDesk(result.text,{file:'原件',sourceId:'review',pageSources:result.pageSources});
+    const docs=parsed.docs.filter(d=>!d.common);
+    for(const d of docs){const p=d.row;if(p.number&&p.section)props.push({...p});}
+    if(!props.length||props.length!==docs.length)risks.push('標示部資料不完整，請用清晰的謄本重新辨識。');
+    if(new Set(props.map(lot)).size!==props.length)risks.push('同標的有多份謄本，請分別核對。');
+    for(const o of HGTranscript.ownersOf(docs)){
+      if(o.id&&!HGIdCard.idOk(s(o.id))&&!/[○Ｏ＊*●X]/.test(o.id))risks.push('所有權人證號不完整或檢查碼有誤。');
+      if(o.identityConflict)risks.push('所有權人身分記載互相矛盾，請核對原件。');
+      if(validName(s(o.name)))people.push({name:s(o.name),id:s(o.id),birth:date(o.birth),address:s(o.address)});
+      else notes.push('所有權人有遮蔽，無法直接核身。');
+    }
+    if(parsed.warnings?.length||docs.some(d=>d.reviewReasons?.length))notes.push('謄本另有待查記載，權利範圍、共同部分及他項權利請在作業台核對。');
+   }
+   return {kind,fields,props,people,sources,notes:uniq(notes),risks:uniq(risks),ocr:pages.some(p=>p.source!=='text'),pages:pages.length};
+ }
+
+ const HGReviewRowOK=row=>typeof row._caseId==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(row._caseId)&&!row._archived&&!s(row['結案時間']);
+ function compare(doc,row){
+   const f=JSON.parse(row._form_json),fields=doc.fields, reasons=[], risks=[...doc.risks],notes=[...doc.notes],changes=[];
+   const persons=['sellers','buyers'].flatMap(side=>(f[side]||[]).map((o,i)=>({o,i,side}))).filter(p=>p.o&&p.o.role!=='代理人');
+   const pathLabel=p=>(p.side==='buyers'?'買方':'賣方')+' '+p.o.name;
+   const line=(key,label,old,value,target='',same=equal,extra='')=>{
+     const before=s(old),after=s(value),isEqual=!!after&&!!before&&same(before,after);
+     changes.push({key,label,old:before,value:after,target,extra,page:doc.sources[key],state:!after?'未讀到':!before?'背表缺漏':isEqual?'一致':'不同',editable:!!target&&!!after&&!isEqual,checked:false});
+   };
+   let hits=0,exactId=false,lotHit=0,person=null;
+   const locate=(name,id,side)=>{
+     const byName=persons.filter(p=>s(p.o.name)===name&&name);
+     const byId=id?persons.filter(p=>s(p.o.ledgerId).toUpperCase()===id):[];
+     if(byId.length>1||byName.length>1){risks.push('背表有同名或重複證號，請先確認當事人。');return null;}
+     const found=byId[0]||byName[0];if(!found)return null;
+     if(side&&found.side!==side||s(found.o.name)!==name||id&&s(found.o.ledgerId)&&s(found.o.ledgerId).toUpperCase()!==id){
+       risks.push('姓名、買賣身分或證號與本案不符。');return null;
+     }
+     if(byId.length)exactId=true;
+     hits++;reasons.push(pathLabel(found)+(byId.length?'・證號相符':'・姓名相符'));return found;
+   };
+   if(!HGReviewRowOK(row))risks.push('案件已封存、結案或識別碼異常。');
+   const addr=HGInfer.place(f.address||row['地址']);
+   const seats=HGInfer.parseSeats(f.landBuildNo||row['地建號'],addr.district).seats.map(p=>({...p,city:addr.city}));
+   const props=(f.v50Props||[]).filter(p=>p&&p.section&&p.number&&!p.common);
+   if(doc.props.length&&s(row['地建號'])&&s(f.landBuildNo)&&!equal(f.landBuildNo,row['地建號']))risks.push('背表地建號與摘要有差異，請先回背表核對。');
+   if(doc.kind==='id'){
+     person=locate(fields.name,fields.ledgerId);
+     if(!person)risks.push('無法在背表唯一找到證件本人。');
+     const o=person?.o||{},target=person?person.side+':'+person.i:'';
+     if(person&&(!validName(fields.name)||!HGIdCard.idOk(fields.ledgerId||'')))risks.push('證件資料不足，無法更新。');
+     line('name','姓名',o.name,fields.name);
+     line('ledgerId','統一編號',o.ledgerId,fields.ledgerId,o.ledgerId?'':target,(a,b)=>a.toUpperCase()===b);
+     const birth=date(o.ledgerBirth);
+     if(s(o.ledgerBirth)&&fields.ledgerBirth&&birth!==fields.ledgerBirth)risks.push('生日不符，請先確認是否同一人。');
+     line('ledgerBirth','出生日期',birth||o.ledgerBirth,fields.ledgerBirth,target);
+     line('ledgerHome','戶籍地址',o.ledgerHome,fields.ledgerHome,target);
+   }else if(doc.kind==='contract'){
+     for(const side of ['sellers','buyers']){
+       const list=persons.filter(p=>p.side===side),name=fields[side],match=name&&locate(name,'',side);
+       if(name&&!match)risks.push((side==='buyers'?'買方':'賣方')+'姓名未能與背表核對。');
+       line(side,side==='buyers'?'買方':'賣方',match?.o.name||list.map(p=>p.o.name).join('、'),name);
+     }
+     for(const [key,name] of moneyDefs)line(key,name+'（萬）',f[key],fields[key],'contract',(a,b)=>Number(a.replaceAll(',',''))===Number(b));
+     line('contractDate','簽約日',date(f.contractDate)||f.contractDate,fields.contractDate,'contract');
+     if(f.v50Reg?.type&&f.v50Reg.type!=='買賣')risks.push('案型不是買賣，請先核對案型。');
+   }else{
+     for(const o of doc.people){
+       const p=locate(o.name,HGIdCard.idOk(o.id)?o.id:'');
+       line('owner','所有權人',p?.o.name||persons.map(x=>x.o.name).join('、'),o.name);
+       if(!p)notes.push('另有未匹配的所有權人，請核對共有人。');
+       if(p&&o.birth&&p.o.ledgerBirth&&o.birth!==date(p.o.ledgerBirth))risks.push('所有權人生日不同，請核對身分。');
+     }
+     if(!doc.people.length)risks.push('缺少可核對的所有權人姓名。');
+   }
+   for(const [i,p] of doc.props.entries()){
+     const match=props.filter(q=>sameLot(p,q)),flat=seats.filter(q=>sameLot(p,q)),q=match[0]||flat[0];
+     if(q&&match.length<=1&&flat.length<=1&&(!match.length||!seats.length||flat.length)&&(!match.length||!flat.length||sameLot(match[0],flat[0]))){
+       if(doc.kind==='contract'&&(!p.city||!p.district||!q.district&&!flat[0]?.district))risks.push('合約與背表的行政區資料不足。');
+       lotHit++;reasons.push(lotText(q)+' 相符');
+       line('lot','標的',lotText(q),lotText(p),'',()=>true);
+       if(doc.kind==='transcript'){
+         const k=p.kind==='土地'?'area':'mainArea',a=s(p[k]),area=/^\d+(?:\.\d+)?$/.test(a)&&+a>0?a:'';
+         if(!p.city&&!p.district||!q.city&&!q.district)risks.push('標的無縣市及行政區，請回原件核對。');
+         else if(!p.district||!q.district||!p.city||!q.city)notes.push('標的行政區資料不完整，請依原件指定案號並確認段別。');
+         const target=match.length?'area:'+f.v50Props.indexOf(q):'prop:'+i;
+         line(k,(p.kind==='土地'?'土地面積':'主建物面積')+'（㎡）',q[k],area,target,(a,b)=>Number(a)===Number(b),match.length?'':'一併建立此標的的基本資料，不帶入權利範圍');
+       }
+     }else{
+       risks.push('文件標的與本案地建號無法唯一對應。');
+       line('lot','標的',f.landBuildNo||row['地建號']||props.map(lotText).join('、'),lotText(p));
+     }
+   }
+   if(doc.kind==='id'&&person&&s(person.o.ledgerId)&&!exactId)risks.push('證號無法確認，請回原件核對。');
+   if(!hits)risks.push('未找到相符的當事人。');
+   if(doc.kind==='transcript'&&doc.people.length>hits)risks.push('所有權人尚未全部對應，請透過作業台逐筆核對。');
+   if(doc.kind==='contract'&&(!fields.sellers||!fields.buyers))notes.push('買賣雙方未全部讀到，請逐頁核對。');
+   if(doc.kind==='contract'&&!lotHit)risks.push('沒有可核對的地號或建號，請改用含標的的合約。');
+   if(doc.kind==='contract'&&hits<2&&!lotHit)risks.push('請提供買賣雙方，或當事人及完整標的。');
+   if(doc.kind==='transcript'&&!lotHit)risks.push('請核對標示部及背表地建號。');
+   if(doc.kind==='id'&&!exactId&&person)notes.push('目前僅姓名相符，請核對證件與案號後指定本案。');
+   return {id:row._caseId,changes,reasons:uniq(reasons),risks:uniq(risks),notes:uniq(notes),strong:!risks.length&&(doc.kind==='id'?exactId:!!(hits&&lotHit)&&(doc.kind!=='contract'||hits===2)&&!notes.some(x=>x.includes('行政區資料不完整'))),related:hits||lotHit};
+ }
+ function commit(row,doc,comparison,indices,who,time,defs,dot,archive){
+   if(!indices.length||comparison.risks.length||!HGReviewRowOK(row)||row._caseId!==comparison.id)throw Error('核對未通過');
+   const next=JSON.parse(JSON.stringify(row)),f=JSON.parse(row._form_json),parts=new Set(),ck={},changed=[];
+   for(const index of indices){
+     const c=comparison.changes[index];if(!c?.editable||comparison.risks.length)throw Error('資料不符');
+     const [kind,at]=c.target.split(':'),key=c.key;
+     if(kind==='contract'){
+       const def=defs.find(d=>d.key===key);f[key]=c.value;
+       next[def.col]=def.kind==='date'?dot(c.value):c.value;
+       ck[key]=def.kind==='date'?c.value:String(Math.round(Number(c.value)*10000));
+     }else if(['buyers','sellers'].includes(kind)&&['ledgerId','ledgerHome','ledgerBirth'].includes(key)){
+       f[kind][at][key]=c.value;parts.add(kind);
+     }else if(kind==='area')f.v50Props[at][key]=c.value;
+     else if(kind==='prop'){
+       const p=doc.props[at],loc=HGInfer.place(f.address||row['地址']);
+       const q=HGInfer.parseSeats(f.landBuildNo||row['地建號'],loc.district).seats.find(x=>sameLot(x,p));
+       if(!q)throw Error('地建號異動');
+       (f.v50Props||=[]).push({kind:q.kind,city:p.city||loc.city,district:p.district||q.district,section:q.section,subSection:q.subSection||'',number:q.number,[key]:c.value});
+     }else throw Error('欄位不符');
+     changed.push(c.label);
+   }
+   for(const side of parts){
+     const k='_'+side+'_json',mirror=row[k]?JSON.parse(row[k]):null;
+     if(mirror){
+       if(!Array.isArray(mirror)||mirror.length!==f[side].length)throw Error('摘要不同');
+       for(const idx of indices){
+         const c=comparison.changes[idx],[group,i]=c.target.split(':');if(group!==side)continue;
+         const before=JSON.parse(row._form_json)[side][i];
+         if(!mirror[i]||!equal(mirror[i].name,before.name)||['ledgerId','ledgerBirth','ledgerHome'].some(k=>s(mirror[i][k])&&!equal(mirror[i][k],before[k])))throw Error('摘要不同');
+         mirror[i][c.key]=c.value;
+       }
+     }
+     next[k]=JSON.stringify(mirror||f[side]);
+   }
+   if(Object.keys(ck).length){
+     const old=row._contractCheck?(typeof row._contractCheck==='string'?JSON.parse(row._contractCheck):row._contractCheck):null;
+     if(old)next._contractCheckHistory=[...(row._contractCheckHistory||[]),old].slice(-12);
+     next._contractCheck=JSON.stringify({caseId:row._caseId,fileId:archive?.file_id||'',fileName:archive?.name||'文件核對（未歸檔）',appliedBy:who,appliedAt:time,fields:ck,reviewedBy:'',reviewedAt:''});
+   }
+   next._form_json=JSON.stringify(f);
+   const trail=Array.isArray(next._auditTrail)?next._auditTrail:JSON.parse(next._auditTrail||'[]');
+   trail.push({time,operator:who,role:'地政士作業台',action:'文件核對',changedFields:changed,note:labels[doc.kind]+'・原件已核對'+(archive?'・已歸檔':''),caseName:row['案名']||row['地址']||''});
+   Object.assign(next,{_updatedBy:who,_updatedRole:'地政士作業台',_updatedAt:time,_lastAction:'文件核對',_updateCount:(parseInt(row._updateCount)||0)+1,_auditTrail:JSON.stringify(trail.slice(-120))});
+   return next;
+ }
+ return {compare,extract,commit,labels};
+})();
   const { createApp, ref, reactive, computed, watch, onMounted } = Vue;
   const SUPABASE = 'https://stsbxxredsudldyxwqpw.supabase.co';
   const KEY = 'sb_publishable_Ii9luYqjDErotcRxiBVEtw_StDtZc5w';
@@ -2790,19 +3390,19 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
         if (!res.ok) throw new Error((data && (data.message || data.error)) || text || ('HTTP ' + res.status));
       };
-      const onCaseFiles = async ev => {
+      const onCaseFiles = async (ev,reviewGuard=null,reviewBase=null) => {
         const files = [...(ev.target.files || [])]; ev.target.value = '';
         if (!files.length || fl.value.busy || !sel.value || !sel.value.caseId) return;
         if (fileTargetError.value) { fl.value.msg = fileTargetError.value; return; }
         const id = sel.value.caseId, row = sel.value.row, kind = fl.value.kind, note = trim(fl.value.note).slice(0, 200), who = staffName(), wm = kind === 'id' ? wmText() : '';
         const fileState = fl.value;
-        const ensureTarget = () => { if (fileTargetError.value || fl.value!==fileState || sel.value?.caseId !== id || sel.value.row!==row) throw new Error('案件已變動，請重新核對後選檔。'); };
+        const ensureTarget = () => { if (typeof reviewGuard==="function"&&!reviewGuard())throw Error("案件身分已變"); if (fileTargetError.value || fl.value!==fileState || sel.value?.caseId !== id || sel.value.row!==row) throw new Error('案件已變動，請重新核對後選檔。'); };
         const done = [], failed = [], setMsg = t => { if (fl.value === fileState) fileState.msg = t; };
         fl.value.busy = true; fl.value.msg = '';
         try {
           const current = (await fetchPayload()).filter(c=>c._caseId===id);
           ensureTarget();
-          if(current.length!==1 || current[0]._archived || ['案名','地址','地建號'].some(k=>trim(current[0][k])!==trim(row[k]))) throw new Error('雲端案名或標的有異動、案件編號重複或已封存，請重新載入後核對。');
+          if(current.length!==1 || reviewBase&&stable(current[0])!==reviewBase || current[0]._archived || ['案名','地址','地建號'].some(k=>trim(current[0][k])!==trim(row[k]))) throw new Error('雲端案名或標的有異動、案件編號重複或已封存，請重新載入後核對。');
           const dir = await caseDir(id);
           for (const [n, file] of files.entries()) {
             const tag = `（${n + 1}/${files.length}）${file.name}`;
@@ -2838,6 +3438,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
               await api(`${SUPABASE}/rest/v1/case_files`, { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
                 case_id: id, case_no: trim(row['編號']), case_name: trim(row['案名'] || row['地址']).slice(0, 200), kind, path: objPath,
                 name: file.name.slice(0, 200), mime, size: blob.size, watermark: wm, note, created_by: who, updated_by: who }) });
+              if(reviewBase)fileState.lastStored=objPath;
               done.push(file.name + (blob.size < file.size * 0.9 ? `（${fsz(file.size)}→${fsz(blob.size)}）` : ''));
             } catch (e) { failed.push(`${file.name}：${e && e.message ? e.message : e}`); }
           }
@@ -3301,6 +3902,236 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       }
       watch([() => progressTarget.value?.anchor, () => progressTarget.value?.reveal, () => sel.value?.key, progressTask], focusProgressTarget, { flush: 'post' });
 
+      
+      const dr=reactive({busy:false,saving:false,kind:'',locked:'',archive:false,verified:false,mask:true,choices:[],target:'',result:null,doc:null,error:'',info:'',done:'',page:1,zoom:false,count:0,missing:[],attachment:false});
+      const panel=()=>document.getElementById('dr-panel');
+      let drSeq=0,session=null,rawFile=null,sourceFile=null,preview=null,sourcePdf=null,drPageSeq=0,freeze='',originId='',originRow='',posted=false,observing=[];
+      const drIssue=msg=>Object.assign(Error(msg),{safeReview:true});
+      function drClear(){
+        ++drSeq;++drPageSeq;
+        if(preview)URL.revokeObjectURL(preview);
+        sourcePdf?.destroy?.();sourcePdf=null;preview=null;rawFile=null;sourceFile=null;freeze='';posted=false;dr.allIds=[];dr.filename='';dr.needsChoice=false;dr.docMsg='';dr.viewed=[];dr.revealed=false;
+        Object.assign(dr,{busy:false,archive:false,verified:false,mask:true,choices:[],target:'',result:null,doc:null,error:'',info:'',done:'',page:1,zoom:false,count:0,missing:[],attachment:false,preview:false,partial:false});
+      }
+      window.addEventListener('beforeunload',e=>{if(dr.saving){e.preventDefault();e.returnValue='';}});
+      function drClose(){
+        if(dr.saving)return;
+        panel()?.close();drClear();session=null;dr.locked='';dr.kind='';for(const fn of observing.splice(0))fn();
+      }
+      const sessionState=app=>new Promise((ok,bad)=>{const off=app.auth().onAuthStateChanged(u=>{ok(u);queueMicrotask(()=>off())},bad)});
+      async function drAuth(){
+        const config={"apiKey":"AIzaSyCSOS-36oQ6hTyhtD2vrez3QGvPdvwMOIw","authDomain":"mainmanagement-1f3d2.firebaseapp.com","databaseURL":"https://mainmanagement-1f3d2-default-rtdb.firebaseio.com","projectId":"mainmanagement-1f3d2","appId":"1:916729301354:web:11d81d965c2127b0a17d13"};
+        const shared=firebase.apps.find(a=>a.name==='hg-shared');
+        const portal=firebase.apps.find(a=>a.name==='[DEFAULT]')||firebase.initializeApp(config);
+        const denied=drIssue('請先用同一帳號登入 ERP 與案件管理，再重新開啟文件核對。');
+        if(!shared||portal.options?.projectId!==config.projectId)throw denied;
+        const [u,v]=await Promise.all([sessionState(portal),sessionState(shared)]);
+        if(!u?.email||u.email.toLowerCase()!==v?.email?.toLowerCase())throw denied;
+        const get=async (app,path)=>(await app.database().ref(path).get()).val();
+        const [a,h]=await Promise.all([get(portal,'access/'+u.uid),get(shared,'access/'+v.uid)]);
+        const name=trim(a?.employee);
+        if(!name||/[.#$\[\]\/]/.test(name)||a?.active!==true||!a.account||h?.active!==true||h.employee&&h.employee!==name)throw denied;
+        const person=await get(portal,'employees/'+name);
+        if(person?.isActive!==true||person.name&&person.name!==name||!['CEO','MANAGER','OPS','SENIOR','ACCOUNTING'].includes(person.roleCode))throw denied;
+        const manager=['CEO','MANAGER'].includes(person.roleCode),aliases=[name];let staff=[];
+        {
+          const all=Object.values(await get(shared,'roster').catch(e=>{if(!manager)throw e;return []})||{}).filter(x=>trim(x?.name));
+          const short=n=>/^[\u4e00-\u9fff]{3}$/.test(n)?n.slice(1):n;
+          staff=all.filter(p=>p.employmentStatus!=='archived'&&p.loginDisabled!==true).map(p=>({name:all.some(x=>x.name!==p.name&&short(x.name)===short(p.name))?p.name:short(p.name),fullName:p.name}));
+          if(!manager&&!all.some(p=>p.name===name&&p.employmentStatus!=='archived'&&p.loginDisabled!==true))throw denied;
+          if(new Set(all.filter(x=>short(trim(x.name))===short(name)).map(x=>x.name)).size===1)aliases.push(short(name));
+        }
+        const active=()=>portal.auth().currentUser?.uid===u.uid&&shared.auth().currentUser?.uid===v.uid;
+        if(!active())throw denied;
+        return {name,active,staff,apps:[portal,shared],key:[u.uid,v.uid,name,person.roleCode].join('|'),allowed:r=>manager||String(r['承辦']||'').split(/[、,，/／;；]/).some(n=>aliases.includes(trim(n)))};
+      }
+      const drCaption=r=>[r['編號']||r._caseId,r['案名']||'未填案名',r['地建號']].filter(Boolean).join(' · ');
+      const drUnchanged=()=>!dirty.value&&!draft.value&&!loading.value&&originId===(sel.value?.caseId||'')&&originRow===(sel.value?.base||'')&&session?.active();
+      function drCandidates(rows,doc,auth){
+        const seen=new Map(),found=[];
+        for(const r of rows)seen.set(r._caseId,(seen.get(r._caseId)||0)+1);
+        for(const r of rows){
+          if(!HGProgress.idOK(r._caseId)||seen.get(r._caseId)!==1||duplicateCaseIds.value.has(r._caseId)||r._archived||trim(r['結案時間'])||!r._form_json)continue;
+          try{
+            const comp=HGReview.compare(doc,r);
+            if(!comp.risks.length||dr.locked===r._caseId)found.push({id:r._caseId,r,comp,allowed:auth.allowed(r)});
+          }catch{}
+        }
+        return found;
+      }
+      function drSelect(){
+        dr.verified=false;dr.archive=false;dr.mask=true;dr.revealed=false;dr.result=null;dr.error='';dr.missing=[];freeze='';
+        if(!dr.target)return;
+        const row=cases.value.find(r=>r._caseId===dr.target);
+        if(!row||!session?.allowed(row)||!drUnchanged()||!dr.choices.some(x=>x.id===dr.target)){dr.error='無法核對本案身分或異動狀態。請重新選案。';return;}
+        const {f,blocked}=buildForm(row);
+        if(blocked){dr.error=blocked;return;}
+        if(draftKeys().includes(DRAFT_KEY+caseKey(row))){dr.error='此案還有未處理的草稿，請先回到作業台。';return;}
+        const comp=HGReview.compare(dr.doc,row);
+        dr.result={...comp,caption:drCaption(row),owner:row['承辦']||'待分派'};
+        freeze=stable(row);
+        const group=HGProgress.snapshot([row],session.staff,HGProgress.today(),HGFlow).groups[0];
+        if(!group||group.block){dr.error=group?.block||'無法唯一確認本案，請回總覽核對。';dr.result=null;return;}
+        dr.missing=group.items.map(d=>({name:d.name,owner:d.owner||'待分派',due:d.due?HGProgress.short(d.due):'待排期',state:d.status,late:d.isLate}));
+        dr.docMsg=group.type==='待確認'?'先回總覽確認案型，才會建立應收文件。':'依案件總覽顯示，文件核對不會自動勾收。';
+        if(comp.risks.length)dr.error=comp.risks.join(' ');
+      }
+      async function drPaint(n){
+        const token=++drPageSeq;
+        dr.preview=false;dr.verified=false;dr.page=n;await Vue.nextTick();
+        const el=document.getElementById('dr-original');if(el)el.width=el.width;
+        if(!el||!rawFile||token!==drPageSeq)return;
+        try{
+          const cv=document.createElement('canvas');let img=null;
+          if(isPdfFile(rawFile)){
+            if(!sourcePdf){
+              const pdf=await loadPdfjs(),bytes=new Uint8Array(await rawFile.arrayBuffer());
+              const doc=await pdf.getDocument({data:bytes,...intakeTools.pdfOpts(),cMapPacked:true,isEvalSupported:false}).promise;
+              if(token!==drPageSeq){doc.destroy();return;}sourcePdf=doc;
+            }
+            const p=await sourcePdf.getPage(n),v=p.getViewport({scale:1}),viewport=p.getViewport({scale:Math.min(3,1950/Math.max(v.width,v.height))});
+            cv.width=viewport.width;cv.height=viewport.height;
+            await p.render({canvasContext:cv.getContext('2d'),viewport}).promise;
+          }else{
+            if(!preview)preview=URL.createObjectURL(rawFile);img=new Image();img.src=preview;await img.decode();
+            const scale=Math.min(1,2000/Math.max(img.width,img.height));cv.width=img.width*scale;cv.height=img.height*scale;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+          }
+          if(token!==drPageSeq)return;
+          el.width=cv.width;el.height=cv.height;el.getContext('2d').drawImage(cv,0,0);dr.preview=true;if(!dr.viewed.includes(n))dr.viewed.push(n);
+        }catch{if(token===drPageSeq){dr.error='無法顯示原件，請換用清晰且未加密的檔案。';dr.preview=false;}}
+      }
+      async function drOpen(lock=false,stored=null){
+        if(dr.saving||saving.value||fl.value.busy)return;
+        drClose();const seq=drSeq;
+        dr.locked=lock?sel.value?.caseId||'':'';
+        originId=sel.value?.caseId||'';originRow=sel.value?.base||'';
+        dr.caption=lock?'核對指定案件':'自動尋找承辦案件';
+        dr.ready=false;dr.info='核對 ERP 身分…';panel().showModal();
+        try{
+          if(loading.value||loadError.value||dirty.value||draft.value)throw drIssue('請先載入案件、處理草稿並儲存目前修改。');
+          if(lock&&(!dr.locked||sel.value?.blocked||fileTargetError.value))throw drIssue('無法唯一辨識本案，請先核對案號。');
+          const auth=await drAuth();if(seq!==drSeq)return;
+          session=auth;
+          for(const app of auth.apps)observing.push(app.auth().onAuthStateChanged(()=>{if(!auth.active()&&session===auth){if(!dr.saving)drClose();else dr.error='登入已變更，請核對結果。'}}));
+          if(lock&&(!auth.allowed(sel.value.row)||trim(sel.value.row['結案時間'])))throw drIssue('限本人承辦的進行中案件或主管使用。');
+          if(lock)dr.caption=drCaption(sel.value.row);dr.info='';dr.ready=true;
+          if(stored){
+            dr.busy=true;dr.info='核對已歸檔的原件…';
+            const meta=await drMeta(dr.locked,stored.path,stored.file_id);
+            const res=await fetch(SUPABASE+'/storage/v1/object/authenticated/case-files/'+meta.path,{headers:{apikey:KEY,Authorization:'Bearer '+await window.hgCaseToken()},cache:'no-store'});
+            if(!res.ok)throw drIssue('無法讀取原檔。');
+            if(Number(res.headers.get('content-length'))>25*1024*1024)throw drIssue('原件過大，請分檔處理。');
+            const file=new File([await res.blob()],meta.name,{type:meta.mime});
+            if(seq!==drSeq)return;
+            dr.kind=HGReview.labels[meta.kind]?meta.kind:'';dr.busy=false;await drRead(file,meta);
+          }
+        }catch(e){if(seq!==drSeq)return;dr.ready=false;dr.busy=false;dr.info='';dr.error=e.safeReview?e.message:'無法驗證登入或讀取文件，請從 ERP 重新開啟。';}
+      }
+      async function drMeta(id,path,fileId){
+        const prefix='case/'+await caseDir(id)+'/';
+        if(!path?.startsWith(prefix)||!/^[\w-]+\.(pdf|jpe?g|png|webp)$/i.test(path.slice(prefix.length)))throw drIssue('檔案路徑與本案不符。');
+        const rows=await api(SUPABASE+'/rest/v1/case_files?case_id=eq.'+encodeURIComponent(id)+'&select=file_id,case_id,path,name,kind,mime,size,void');
+        const r=rows.filter(r=>r.case_id===id&&r.path===path&&!r.void&&r.file_id&&(!fileId||r.file_id===fileId));
+        if(r.length!==1)throw drIssue('無法讀回唯一的本案文件，請先檢查歸檔清單。');
+        return r[0];
+      }
+
+      async function drRead(file,stored=null){
+        if(!file||!dr.ready||dr.saving||dr.busy)return;
+        drClear();const seq=drSeq;
+        rawFile=file;sourceFile=stored;dr.attachment=!!stored;dr.busy=true;dr.info='正在本機讀取…';dr.filename=file.name;
+        try{
+          if(!drUnchanged())throw drIssue('案件或身分已變，請重新開啟。');
+          if(!file.size||file.size>25*1024*1024||!isPdfFile(file)&&!['image/jpeg','image/png','image/webp'].includes(file.type))throw drIssue('請使用 25 MB 以內的 PDF、JPG、PNG 或 WebP。HEIC 請先轉為 JPG。');
+          await loadScript('forms/hg-transcript-ocr.js?v=d18');
+          if(!window.HGContract)await loadScript('forms/hg-contract.js');
+          const say=msg=>{if(seq===drSeq)dr.info=msg;};
+          const output=await HGTranscriptOcr.readFile(file,{pdfjs:isPdfFile(file)?await loadPdfjs():null,pdfOpts:intakeTools.pdfOpts(),ensureOcr:()=>intakeTools.prepare(say,p=>say('載入辨識模型 '+p+'%')),onStatus:say,onProgress:(i,t)=>say('本機辨識 '+i+' / '+t),cancelled:()=>seq!==drSeq});
+          if(seq!==drSeq)return;if(!drUnchanged())throw drIssue('案件資料或登入身分已變更，請重新開啟。');
+          const auth=await drAuth();if(seq!==drSeq)return;
+          if(auth.key!==session.key)throw drIssue('登入身分已變，請重新開啟。');
+          session.staff=auth.staff;session.allowed=auth.allowed;
+          const doc=HGReview.extract(output,dr.kind);
+          dr.doc=doc;dr.count=doc.pages;
+          const options=drCandidates(cases.value,doc,auth);
+          const available=options.filter(c=>c.allowed&&(!dr.locked||dr.locked===c.id));
+          dr.allIds=options.map(o=>o.id).sort();dr.needsChoice=options.length>1||!available[0]?.comp.strong;dr.choices=available.map(c=>({id:c.id,label:drCaption(c.r)}));
+          if(!available.length)dr.error=doc.risks.join(' ')||'沒有可唯一核對的進行中案件。請從案件總覽開啟本案，核對姓名、完整地建號或換清晰原件。';
+          else if(dr.locked||options.length===1&&available[0].comp.strong){
+            dr.target=available[0].id;drSelect();
+          }
+          dr.info='';await drPaint(1);
+        }catch(e){if(seq===drSeq){dr.error=e.safeReview||/^無法辨識文件種類/.test(e.message)?e.message:'讀取失敗。請確認檔案未加密、頁數不超過 40 頁，並檢查網路或換張清晰照片。';dr.info='';}}
+        finally{if(seq===drSeq)dr.busy=false;}
+      }
+      const drPick=ev=>{const file=ev.target.files?.[0];ev.target.value='';drRead(file)};
+      const drChosen=computed(()=>dr.result?.changes.reduce((a,c,i)=>{if(c.checked&&c.editable)a.push(i);return a;},[])||[]);
+      const drPending=computed(()=>dr.doc?Array.from({length:dr.count},(_,i)=>i+1).filter(n=>!dr.viewed.includes(n)):[]);
+      const drNeedId=computed(()=>dr.doc?.kind==='id'&&drChosen.value.length>0&&!dr.revealed);
+      function drAllowed(){
+        return !!(dr.result&&dr.preview&&!drPending.value.length&&!drNeedId.value&&dr.verified&&!dr.error&&!dr.result.risks.length&&!dr.busy&&!dr.saving&&!dr.done&&!posted&&drUnchanged()&&(drChosen.value.length||dr.archive&&!sourceFile));
+      }
+      async function drSave(){
+        if(!drAllowed())return;
+        const id=dr.target,indices=drChosen.value.slice(),archive=dr.archive&&!sourceFile,file=rawFile,doc=dr.doc;
+        dr.saving=true;saving.value=true;dr.info='重新核對案件版本與權限…';
+        let uploaded=false,uploadStarted=false,attempted=false;
+        try{
+          const run=async()=>{
+            const check=async()=>{
+              if(!drUnchanged()||dr.target!==id||!session||draftKeys().includes(DRAFT_KEY+caseKey({_caseId:id})))throw drIssue('身分、案件或草稿有變更，請重新核對。');
+              const auth=await drAuth();
+              if(auth.key!==session.key||!drUnchanged())throw drIssue('登入資料異動，請重新開啟。');
+              const {payload,revision}=await fetchCaseSnapshot(),options=drCandidates(payload,doc,auth),opt=options.find(c=>c.id===id&&c.allowed);
+              if(!drUnchanged()||!opt||stable(opt.r)!==freeze||opt.comp.risks.length||!dr.locked&&stable(options.map(o=>o.id).sort())!==stable(dr.allIds))throw drIssue('本案或候選清單已更新。請重新載入後再核對，本次未修改背表。');
+              if(stable(opt.comp.changes)!==stable(dr.result.changes.map(c=>({...c,checked:false}))))throw drIssue('資料已變更，請重新核對。');
+              return {payload,revision,remote:opt.r,match:opt.comp};
+            };
+            let snapshot=await check();
+            const update=()=>HGReview.commit(snapshot.remote,doc,snapshot.match,indices,session.name,nowText(),CK_FIELDS,rocDot,sourceFile);
+            if(indices.length)try{update();}catch{throw drIssue('背表明細、當事人摘要或紀錄格式有差異，請先回背表核對。');}
+            if(sourceFile)await drMeta(id,sourceFile.path,sourceFile.file_id);
+            if(archive){
+              if(!drUnchanged()||fl.value.busy||fl.value.note)throw drIssue('請先處理本案文件頁尚未完成的上傳或備註。');
+              dr.info='依本案案號歸檔中…';const row=cases.value.find(r=>r._caseId===id);
+              if(sel.value?.caseId!==id){openRow(row);originId=id;originRow=sel.value.base;}
+              await loadFiles();if(!drUnchanged()||fl.value.error)throw drIssue('無法核對本案檔案清單，暫停歸檔。');
+              if(fl.value.rows.some(r=>!r.void&&r.name===file.name&&r.kind===doc.kind))throw drIssue('已有同名同類文件，請開啟原檔重新核對，或改名後再歸檔。');
+              fl.value.kind=doc.kind;fl.value.compress=false;fl.value.lastStored='';
+              uploadStarted=true;posted=true;
+              await onCaseFiles({target:{files:[file],value:''}},()=>drUnchanged()&&sel.value?.caseId===id,freeze);
+              if(!fl.value.lastStored)throw drIssue('無法確認檔案是否已上傳，請先查看本案文件，不要重送。');
+              sourceFile=await drMeta(id,fl.value.lastStored);if(sourceFile.kind!==doc.kind||!sourceFile.size)throw drIssue('歸檔分類或大小不符，請核對。');uploaded=true;
+              if(indices.length)snapshot=await check();
+            }
+            if(indices.length){
+              const {payload,revision,remote}=snapshot;
+              const next=update(),out=payload.slice();out[payload.indexOf(remote)]=next;
+              if(!drUnchanged())throw drIssue('登入或案件已變，請重新確認。');
+              attempted=true;posted=true;dr.info='儲存勾選欄位並讀回…';
+              const written=await api(ENDPOINT+'&xmin=eq.'+encodeURIComponent(revision)+'&select=id',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({payload:out})});
+              if(Array.isArray(written)&&!written.length)throw drIssue('同仁已更新或權限有變，這次沒有寫入背表。請重新載入後核對。');
+              if(written?.length!==1||written[0]?.id!==1)throw Error('PATCH');
+              const confirmed=await fetchCaseSnapshot(),got=confirmed.payload.filter(r=>r._caseId===id);
+              if(confirmed.revision===revision||got.length!==1||stable(got[0])!==stable(next)||!drUnchanged())throw Error('readback');
+              const i=cases.value.findIndex(r=>r._caseId===id);if(i===-1)throw Error('reload');
+              cases.value.splice(i,1,next);openRow(next);
+            }
+            view.value='case';openFilesTab();
+            dr.done=(uploaded?'已歸檔並讀回文件紀錄。':'')+(indices.length?'已更新並讀回 '+indices.length+' 欄。':'背表未變更。')+(indices.length&&doc.kind==='contract'?' 請交另一位同仁覆核合約。':'');
+          };
+          if(navigator.locks?.request)await navigator.locks.request('homego-case-nexus-1',{mode:'exclusive'},run);else await run();
+        }catch(e){
+          dr.partial=uploadStarted;dr.error=(uploaded?'附件已歸檔。':uploadStarted?'請先檢查本案的歸檔狀態。':'')+(e.safeReview?e.message:attempted?'存檔結果未確認。請重讀案件，勿重複送出。':'無法完成核對，未更新背表。請重新載入。');
+        }finally{dr.saving=false;saving.value=false;dr.info='';if(!session?.active())drClose();}
+      }
+      const drJump=where=>{
+        if(!dr.done||dr.target!==sel.value?.caseId)return;
+        drClose();if(where==='quote')openCaseQuote();else if(where==='receipts')openReceiptsTab();else if(where==='flow'){progressTask.value='docs';tab.value='flow';syncCaseUrl(sel.value.caseId);}else if(where==='online')tab.value='online';
+      };
+      Object.assign(dr,{pending:drPending,needId:drNeedId,reveal(){dr.mask=!dr.mask;if(!dr.mask)dr.revealed=true},open:drOpen,close:drClose,read:drPick,select:drSelect,save:drSave,allowed:drAllowed,clear:drClear,jump:drJump,paint:drPaint,labels:HGReview.labels,
+        n:computed(()=>drChosen.value.length),display:(k,x)=>!x?'—':!dr.mask?x:k==='ledgerId'?x.slice(0,2)+'••••••'+x.slice(-2):k==='ledgerBirth'?x.slice(0,4)+'-••-••':k==='ledgerHome'?x.slice(0,5)+'…':x});
+
       const signOut = () => { if (confirmLeave()) window.hgCaseSignOut(); };
       window.addEventListener('beforeunload', e => {
         const confirmed = leavingProgress; leavingProgress = false;
@@ -3334,9 +4165,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           tab.value = progressTask.value==='linked'?'forms':'flow';
           syncCaseUrl(sel.value.caseId);
         }
+        if(qs.get('review')==='1'||wantTab==='files'&&qs.get('task')==='review'){if(!qs.has('case')||sel.value&&!caseChoiceError.value)await drOpen(qs.has('case'));}
       });
 
-      return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
+      return { dr, cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
         duplicateCaseIds, caseChoiceError, fileTargetError, flowPanel, fromProgress, progressTarget, progressHref, focusProgressTarget, guardProgressExit,
         flowIndex, agentPerson, onlineAgentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, fromFiling, filingTask, openFilingField, returnToFiling, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,

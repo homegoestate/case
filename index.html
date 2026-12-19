@@ -20561,7 +20561,7 @@ const api={suggest,hints,autoDue,s,uuid,idOK,today,ymd,short,day,snapshot,filter
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGProgress=api;
 })(typeof window!=='undefined'?window:globalThis);
 </script>
-<style id="progress-skin">@media print{dialog.hp,dialog.hp[open],.hp-launch{display:none!important}dialog.hp::backdrop{display:none!important}}
+<style id="progress-skin">@media(max-width:660px){#app .ce-tools{flex-wrap:wrap}#app .ce-tools>[data-testid=hp-review-open]{flex-basis:100%!important;min-height:38px}#app .ce-tools>[data-testid=hp-review-open] i{display:inline}}@media print{dialog.hp,dialog.hp[open],.hp-launch{display:none!important}dialog.hp::backdrop{display:none!important}}
 @media screen{
 html.hp-open{overflow:hidden}
 .hp-launch{color:#08695f!important;background:#e8f6f2!important;border-color:#c5e2dd!important}
@@ -20631,7 +20631,7 @@ dialog.hp::backdrop{background:#132e49a3}
 dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-shadow:-8px 0 30px #102d490f;background:white}
 .hp .hp-panelhead{background:#16374e;color:white;position:sticky;top:0;padding:19px 22px;z-index:5}.hp-panelhead>div{flex:1;min-width:0}.hp .hp-panelhead h2{font-size:23px;margin-top:3px;overflow-wrap:anywhere}.hp .hp-panelhead small{color:#cee0ea}
 .hp .hp-square{background:#274b61;color:white;border-color:#547082;padding:8px}.hp .hp-inner{padding:0 22px 32px}.hp .hp-by{padding:15px 0;color:#50697b;font-size:14px;flex-wrap:wrap}.hp .hp-by strong{color:var(--ink);margin-right:auto}
-.hp .hp-routes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.hp .hp-routes button{font-size:14px;font-weight:660;border:1px solid #d5e3eb;border-radius:10px;padding:14px 4px;background:#f8fbfd;display:grid;gap:8px;text-align:center;color:#21445f}
+.hp .hp-routes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.hp .hp-routes button{font-size:14px;font-weight:660;border:1px solid #d5e3eb;border-radius:10px;padding:14px 4px;background:#f8fbfd;display:grid;gap:8px;text-align:center;color:#21445f}
 .hp .hp-routes i{color:#126c65;font-size:18px}.hp .hp-routes button:hover{border-color:#6ea9a3;background:var(--aqua)}
 .hp .hp-tabs{padding:18px 0 0;gap:9px}.hp .hp-tabs button{border-radius:0;padding:12px 13px;border-bottom:3px solid transparent;font-size:15px}.hp .hp-tabs button[aria-pressed=true]{background:none;border-bottom-color:#067365}
 .hp .hp-toggle{padding:13px 0}.hp .hp-toggle .hp-row{gap:1px;border-radius:9px;background:#f2f5f7;padding:2px}
@@ -20685,7 +20685,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
 }
 @media screen and (max-width:510px){
 .hp .hp-main,.hp .hp-top>.hp-row{width:calc(100% - 20px)}.hp .hp-summary{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.hp .hp-stat{min-height:69px;padding:9px 1px;border-radius:8px}.hp .hp-stat>span{font-size:12px;letter-spacing:-.02em}.hp .hp-stat strong{font-size:23px}.hp .hp-stat.active{box-shadow:inset 0 0 0 .5px var(--tone)}.hp .hp-line i{display:none}
-.hp .hp-routes{grid-template-columns:1fr 1fr}.hp .hp-routes button{display:flex;align-items:center;justify-content:center;font-size:14px;gap:8px;min-height:45px}
+.hp .hp-routes{grid-template-columns:1fr 1fr}.hp .hp-routes [data-testid=hp-check-doc]{grid-row:1;grid-column:1/-1;background:#e8f6f2}.hp .hp-routes button{display:flex;align-items:center;justify-content:center;font-size:14px;gap:8px;min-height:45px}
 #app .ce-tools>.ce-btn,#app .ce-tools .ce-more>.ce-btn{padding:5px 3px;font-size:13px;gap:2px;min-width:0;white-space:nowrap}#app .ce-tools button i:not(.fa-chevron-down){display:none}
 }
 @media screen and (max-width:360px){
@@ -20981,6 +20981,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
    <div class="hp-routes" v-if="!prog.draft" aria-label="同一案件的系統">
     <button @click="prog.goToEditor" data-testid="hp-back"><i class="fas fa-file-pen"></i>案件背表</button>
     <button @click="prog.sideLink('flow','docs')" data-testid="hp-desk"><i class="fas fa-folder-open"></i>地政士作業台</button>
+    <button v-if="!prog.demo" @click="prog.sideLink('files','review')" data-testid="hp-check-doc"><i class="fas fa-camera"></i>文件核對</button>
     <button @click="prog.sideLink('quotation')" data-testid="hp-quote"><i class="fas fa-file-invoice"></i>報價系統</button>
     <button @click="prog.sideLink('receipts')" data-testid="hp-receipt"><i class="fas fa-receipt"></i>收據系統</button>
    </div>
@@ -21045,6 +21046,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
     <p v-if="prog.confirming&&!prog.eligible.length&&prog.preview&&!prog.canProceed" class="hp-warn">請先選擇追件人。多人共同承辦時，請一併分派未指派的工作。</p><div class="hp-actions" :class="{'hp-sticky-save':prog.dirty&&!prog.confirming,'hp-type-actions':prog.confirming}">
      <button class="hp-button main" v-for="(n,i) in prog.eligible" :key="n" :data-testid="'hp-confirm-for-'+i" @click="prog.confirmFor(n)" :disabled="prog.running||prog.pending||!prog.preview">確認{{prog.draft.type}}，交給{{n}}</button>
      <button class="hp-button" v-if="!prog.dirty" @click="prog.sideLink('flow',prog.selectedTask.target)" data-testid="hp-gototask">作業台核對 <i class="fas fa-arrow-up-right-from-square"></i></button>
+     <button class="hp-button" v-if="!prog.dirty&&!prog.demo" @click="prog.sideLink('files','review')" data-testid="hp-review">拍照／PDF 核對背表</button>
      <button class="hp-button" v-if="!prog.dirty" @click="prog.sideLink('files')" data-testid="hp-upload">PDF／照片</button>
      <button class="hp-button" @click="prog.stopEdit" v-if="prog.dirty&&!prog.pending">取消</button><button class="hp-button" @click="prog.reload" v-if="prog.pending">重新整理核對</button>
      <button type="button" class="hp-button main" v-if="!prog.eligible.length" data-testid="hp-save" :disabled="prog.running||(!prog.dirty&&!prog.confirming)||prog.pending||!prog.canEdit(prog.selectedTask)||prog.confirming&&!prog.canProceed" @click="prog.save"><i class="fas fa-floppy-disk"></i>{{prog.busy?'核對中…':prog.draft.type?'確認'+prog.draft.type+'並建立清單':'儲存補件'}}</button>
@@ -21108,6 +21110,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
       <i class="fas" :class="ceState.icon" aria-hidden="true"></i>{{ceState.text}}
     </div>
     <div class="ce-tools">
+<a class="ce-btn hp-launch" style="text-decoration:none" href="./desk.html?review=1" target="_blank" rel="noopener" data-testid="hp-review-open"><i class="fas fa-camera"></i> 文件找案</a>
 <button type="button" class="ce-btn hp-launch" @click="prog.opening()" data-testid="hp-open"><i class="fas fa-list-check"></i>案件總覽</button>
       <button type="button" class="ce-btn ce-find" @click="ceFindCase" data-testid="ce-manager"><i class="fas fa-search"></i>案件總庫</button>
       <button type="button" class="ce-btn" @click="addNewCase" data-testid="ce-new"><i class="fas fa-plus"></i>新建</button>
@@ -21168,6 +21171,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
     <section class="ce-links ce-panel" aria-label="同案作業">
       <h2><i class="fas fa-folder-open"></i>同案作業</h2>
       <div class="ce-links-grid">
+        <button type="button" data-testid="ce-review" @click="ceOpen('review')"><i class="fas fa-camera"></i><span>本案文件核對</span><i class="fas fa-arrow-up-right-from-square"></i></button>
         <button type="button" data-testid="ce-files" @click="ceOpen('files')"><i class="fas fa-file-upload"></i><span>PDF／照片歸檔</span><i class="fas fa-arrow-up-right-from-square"></i></button>
         <button type="button" data-testid="desk-link" @click="ceOpen('desk')" title="從地政士作業台開啟本案"><i class="fas fa-file-signature"></i><span>地政士作業台</span><i class="fas fa-arrow-up-right-from-square"></i></button>
         <button type="button" data-testid="online-desk-link" @click="ceOpen('online')"><i class="fas fa-globe"></i><span>線上申報</span><i class="fas fa-arrow-up-right-from-square"></i></button>
@@ -24278,6 +24282,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                const query = new URLSearchParams();
                if (c && c._caseId) query.set('case',c._caseId);
                if (['online','files','receipts'].includes(tab)) query.set('tab',tab);
+               if(tab==='review'){if(!c?._caseId)return alert('請先確認本案編號。');query.set('tab','files');query.set('task','review');}
                const url = 'desk.html' + (query.toString() ? '?' + query.toString() : '');
                const w = window.open(url, '_blank');
                if (w) { try { w.opener = null; } catch (e) {} } else alert('瀏覽器擋住了新分頁，請允許此網站開啟新分頁後再按一次。');
