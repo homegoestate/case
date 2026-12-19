@@ -92,22 +92,55 @@
 
   /* ---------- 前次移轉：每位原所有權人、每次取得一列 ---------- */
   const people = list => arr(list).filter(p => p.role !== '代理人' && ['name', 'ledgerId'].some(k => S(p[k])));
+  // 金額以整數元運算。公契分項只取逐筆確認的契約價，不反推、不按成交總價分攤。
+  const mark = v => nf(v).replace(/^台/,'臺');
+  const originMatches = (p,t) => !!t?.sourceProperty &&
+    ['kind','city','district','section','subSection','number'].every(k=>(k==='subSection'||mark(p[k]))&&mark(p[k])===mark(t.sourceProperty[k]));
+  const cash = v => {
+    const a=S(v).normalize('NFKC');
+    if(!/^(?:\d{1,14}|\d{1,3}(?:,\d{3}){1,4})(?:\.0{1,4})?$/.test(a))return '';
+    const n=BigInt(a.split('.')[0].replaceAll(',',''));
+    return n>0n&&n<100000000000000n?String(n):'';
+  };
+  function landBasis(p){
+    const a=S(p.area),v=S(unitOf(p)),r=share(p.transferShare);
+    if(!r||/\d\s+\d/.test(S(p.transferShare))||![a,v].every(x=>/^(?:\d{1,12}|\d{1,3}(?:,\d{3}){1,3})(?:\.\d{1,6})?$/.test(x)))return '';
+    const [x,y]=mul(mul(dec(a),r),dec(v));return x&&!(x%y)?cash(x/y):'';
+  }
+  function sameMark(p,q){
+    const isLand=p.kind==='土地',n=no8(p.number,isLand);
+    return !!n&&n===no8(q.number,isLand)&&p.kind===q.kind&&['city','district','section','subSection'].every(k=>mark(p[k]).replace(/段$/,'')===mark(q[k]).replace(/段$/,''));
+  }
+  function known(p,props){
+    return !p.common&&['土地','建物'].includes(p.kind)&&['city','district','section','number'].every(k=>nf(p[k]))&&props.filter(q=>sameMark(q,p)).length===1;
+  }
+  function breakdown(w){
+    const props=arr(w.v50Props),main=props.filter(p=>!p.common),reg=w.v50Reg||{};
+    const items=main.map(p=>({p,amount:cash(p.kind==='土地'?p.landDraft?.contractAmount:p.deedDraft?.transferPrice),valid:known(p,props)}));
+    const commonOK=props.filter(p=>p.common).every(p=>p.kind==='建物'&&main.filter(q=>sameMark(q,{...p,number:p.commonOf})).length===1);
+    const consistent=items.every(({p})=>{const t=S(p.kind==='土地'?p.landDraft?.reason:p.deedDraft?.caseType);return !t||['買賣','二親等間買賣'].includes(t)});
+    const complete=!!main.length&&commonOK&&consistent&&items.every(x=>x.valid&&x.amount);
+    const sum=complete?cash(items.reduce((n,x)=>n+BigInt(x.amount),0n)):'';
+    const stated=cash(reg.priceTotal);
+    return {items,sum,stated,mismatch:!!(sum&&S(reg.priceTotal)&&sum!==stated),commonOK};
+  }
+
   function priorRows(work, land) {
     const d = land.landDraft || {}, sellers = people(work.sellers), own = arr(d.prior).filter(r => ['owner', 'ym', 'unit', 'share'].some(k => S(r[k])));
     if (own.length) return own.map(r => ({ owner: S(r.owner) || (sellers.length === 1 ? S(sellers[0].name) : ''), ym: S(r.ym), unit: S(r.unit), share: S(r.share) }));
     if (sellers.length === 1 && (S(d.previousDate) || S(d.previousUnitValue))) return [{ owner: S(sellers[0].name), ym: S(d.previousDate).slice(0, 7), unit: S(d.previousUnitValue), share: '' }];
     const t = land.transcriptTax, sp = t && t.sourceProperty, ok = sp && ['kind', 'city', 'district', 'section', 'subSection', 'number'].every(k => nf(sp[k]).replace(/^台/, '臺') === nf(land[k]).replace(/^台/, '臺'));
-    if (ok && arr(t.previousTransfers).length && !t.previousTransfersIncomplete) return arr(t.previousTransfers).map(r => ({ owner: sellers.length === 1 ? S(sellers[0].name) : '', ym: S(r.period), unit: S(r.unitValue), share: t.previousTransfers.length === 1 && sellers.length === 1 ? '' : S(r.share), seq: S(r.ownerSequence) }));
+    if (ok && originMatches(land,t) && known(land,arr(work.v50Props)) && arr(t.previousTransfers).length && !t.previousTransfersIncomplete) return arr(t.previousTransfers).map(r => ({ owner: sellers.length === 1 ? S(sellers[0].name) : '', ym: S(r.period), unit: S(r.unitValue), share: t.previousTransfers.length === 1 && sellers.length === 1 ? '' : S(r.share), seq: S(r.ownerSequence) }));
     return [];
   }
   // 建物各層與附屬：優先用人工修正，其次謄本或顧代書帶入
   function floorRows(b) {
     const own = arr((b.deedDraft || {}).floorRows).filter(r => S(r.label) || S(r.area)); if (own.length) return own.map(r => ({ label: S(r.label), area: S(r.area) }));
-    const t = b.transcriptBuilding, sp = t && t.sourceProperty; if (!sp || !['kind', 'district', 'section', 'number'].every(k => nf(sp[k]) === nf(b[k]))) return [];
+    const t = b.transcriptBuilding, sp = t && t.sourceProperty; if (!originMatches(b,t)) return [];
     return [...arr(t.floorAreas), ...arr(t.accessories)].map(r => ({ label: S(r.label), area: S(r.area) }));
   }
-  const structureOf = b => S((b.deedDraft || {}).structure) || S(b.transcriptBuilding && b.transcriptBuilding.structure);
-  const unitOf = p => S(p.announcedUnit) || S(p.transcriptTax && p.transcriptTax.announcedLandValue && p.transcriptTax.announcedLandValue.unitValue);
+  const structureOf = b => S((b.deedDraft || {}).structure) || (originMatches(b,b.transcriptBuilding) ? S(b.transcriptBuilding.structure) : "");
+  const unitOf = p => S(p.announcedUnit) || (originMatches(p,p.transcriptTax) ? S(p.transcriptTax.announcedLandValue?.unitValue) : "");
   const seat = p => [p.district, p.section, p.subSection].map(S).join('') + S(p.number) + (p.kind === '土地' ? '地號' : '建號');
   const ANNEX = ['供住家自住', '供住家非自住', '供營業使用', '非住家非營業'], NO_ANNEX = '契稅附聯不隨檔：這種檔案的寫法依官方說明推定，第一次上傳請看官網檢核結果；房屋使用情形另於官網或臨櫃申報。';
   const STRUCTURES = ['鋼筋混凝土造', '鋼骨鋼筋混凝土造', '鋼骨造', '鋼構造', '加強磚造', '磚造', '木造', '混合構造'];
@@ -131,6 +164,10 @@
     if (builds.some(b => !S(b.number))) err('未辦保存登記的房屋請在官網填報（建號欄有特別規定）。', 'props');
     commons.forEach(c => { const m = builds.filter(b => S(c.commonOf) === S(b.number) && ['city', 'district', 'section', 'subSection'].every(k => nf(c[k]) === nf(b[k]))); if (m.length !== 1) err(`共有部分 ${S(c.number) || '（未填建號）'} 對不到唯一的主建物，請在標的明細填「所屬主建號」。`, 'props'); });
 
+    const checkPrice = breakdown(work);
+    if (checkPrice.items.some(x=>!x.valid)) err('地號或建號重複或坐落不完整，請先在本案標的明細核對。','props');
+    if (sale && reason && !/買賣/.test(reason) || gift && reason && !/贈與/.test(reason)) err('本案登記原因與稅務移轉原因不一致，請逐筆核對。','reason');
+    if (sale && S(reg.priceTotal) && !checkPrice.stated) err('公契價款格式待確認，請依整數元輸入。','reason');
     const contract = roc7(reg.contractDate); if (!contract) err('公契立約日期未填（申報檔的訂約日）。', 'contract');
     const agent = agentOf(agency); if (!agent.name) err('請在「承辦與委任」確認報稅的地政士，並勾選已核對委任。', 'agent');
     else { if (!isPerson(agent.id) || !idOk(agent.id)) err('地政士的統一編號未填或檢查碼不符。', 'agent'); if (!agent.address) err('地政士的住所（事務所地址）未填。', 'agent'); if (!agent.phone) err('地政士的電話未填。', 'agent'); if (!agent.verified) err('請勾選地方稅申報的委任核對：「已依本項委任文件核對申報人、範圍及代理人」。', 'agent'); }
@@ -193,7 +230,7 @@
       if (!loc || !no || !area || !rate || !unit || !tpl || !agent.name || !contract) return;
       const exact = mul(area, rate), price = floor(mul(unit, exact)), tArea = round2(exact), u1 = fixed(unit, 1) || S(unitOf(p)).replace(/,/g, '');
       const given = dec(d.transferArea); if (given && given[0] * 100n / given[1] !== dec(tArea)[0] && Math.abs(Number(given[0]) / Number(given[1]) - Number(tArea)) > 0.011) err(`${label}：稅務資料填的移轉面積 ${S(d.transferArea)} 與面積×持分 ${tArea} 不同，請核對。`, at);
-      const paid = dec(d.contractAmount); if (paid && paid[0] && Math.abs(Number(paid[0]) / Number(paid[1]) - Number(price)) > 1) warnings.push(`${label}：稅務資料的契約金額 ${S(d.contractAmount)} 與公告現值計算的 ${price} 不同；申報檔用 ${price}（公告現值×面積×持分，無條件捨去）。`);
+      if (S(d.contractAmount) && cash(d.contractAmount)!==String(price)) err(label+'：本筆契約金額與公告現值計算的 '+price+' 元不同，請核對是否需到官網另行填報。',at);
       if (!O || !N || rows.some(r => !r.who || !r.ym || !r.unit || (!single && !r.share) || fixed(r.unit, 1) === null)) return;
       const REF = '詳見標示權利範圍欄', v = { ...tpl.avm, HSN: loc.cityCode, ORG: loc.org, TOWN: loc.townCode, TRAN_AREA: tArea, LUMP_LND_AREA: fixed(area, 2), FLG_DATE: contract, NTC_SURDOCU_DATE: contract, TRD_DATE: contract, LND_MARK: loc.townCode + loc.sec + no, LOC_NM: loc.town + loc.secName + no,
         TRAN_RATE_NMRT: String(rate[0]), TRAN_RATE_DNT: String(rate[1]), TRAN_PRC: String(price), ANNO_PR_VAL_PRC: u1, PRES: String(rows.length), O_HOLDERS: String(who.O.length), N_HOLDERS: String(who.N.length), AGT_IDN: agent.id, AGENT_NM: agent.name, AGENT_ADD: agent.address, AGENT_TEL: agent.phone };
@@ -245,6 +282,9 @@
     if (packages.length > 1) warnings.push(`標的分屬 ${packages.length} 個行政區，會產生 ${packages.length} 個申報檔，請逐一上傳。`);
     // 樣本沒有、靠排列規則推定的部分：逐項列給承辦看，確認後才給檔
     const inferred = [], more = (cond, text) => { if (cond && !inferred.includes(text)) inferred.push(text); }, calibrated = !!(tpl && /^校準/.test(tpl.from)), all = packages.flatMap(p => p.files), L1 = all.filter(f => f.name.startsWith('AVM')), B1 = all.filter(f => f.name.startsWith('CHT'));
+    if (sale && checkPrice.stated && L1.length===lands.length && B1.length===builds.length && L1.length+B1.length && [...L1,...B1].every(f=>cash(f.values.TRAN_PRC)) &&
+      [...L1,...B1].reduce((n,f)=>n+BigInt(f.values.TRAN_PRC),0n)!==BigInt(checkPrice.stated))
+      err('地方稅申報檔各筆價款合計與公契總額不同，請核對分件與契約內容，勿直接送出。','reason');
     if (packages.length) {
       more(!calibrated, '整體格式只對照過 1 份公司舊申報檔，沒有機關受理紀錄。');
       more(true, '「申報日」欄填公契立約日（舊申報檔兩者相同，官方未公開欄位定義）。');
@@ -379,6 +419,6 @@
   function cleanTemplates(raw) { const out = {}; Object.entries(raw && typeof raw === 'object' ? raw : {}).forEach(([k, t]) => { const [reason, use] = k.split('|'); if (!REASONS.includes(reason) || !USES.includes(use) || !t || typeof t !== 'object') return; const only = (o, list) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([n, v]) => list.includes(n) && typeof v === 'string' && SHORT.test(v))); out[k] = { key: k, usable: t.usable === true, avm: only(t.avm, AVM_FLAGS), cht: only(t.cht, CHT_FLAGS), smi: only(t.smi, ['VOUCH_NM_CD']), header: { version: /^V\d{1,2}\.\d{1,3}$/.test(S(t.header && t.header.version)) ? t.header.version : FORMAT.version }, from: '校準 ' + (/^\d{4}-\d\d-\d\d$/.test(S(t.when)) ? t.when : ''), when: /^\d{4}-\d\d-\d\d$/.test(S(t.when)) ? t.when : '' }; if (!Object.keys(out[k].cht).length) out[k].cht = undefined; if (!Object.keys(out[k].smi).length) out[k].smi = undefined; }); const ax = (raw || {}).annex; out.annex = Object.fromEntries(ANNEX.map(a => [a, S(ax && ax[a])]).filter(([, v]) => /^[A-Z0-9]{1,2}$/.test(v))); return out; }
   const loadTemplates = () => { try { return cleanTemplates(JSON.parse(root.localStorage.getItem(KEY) || '{}')); } catch (e) { return {}; } };
   const saveTemplates = t => { try { root.localStorage.setItem(KEY, JSON.stringify(cleanTemplates(t))); return true; } catch (e) { return false; } };
-  const api = { FORMAT, REASONS, USES, ZONES, ANNEX, STRUCTURES, plan, build, verify, diffCase, districtKey, learn, toTemplate, compare, loadTemplates, saveTemplates, cleanTemplates, priorRows, floorRows, structureOf, unitOf, seat, options, avmKeys, chtKeys, smiKeys, share, no8, ym5, roc7, AVM_FLAGS, CHT_FLAGS, BUILTIN };
+  const api = { breakdown, cash, known, landBasis, originMatches, FORMAT, REASONS, USES, ZONES, ANNEX, STRUCTURES, plan, build, verify, diffCase, districtKey, learn, toTemplate, compare, loadTemplates, saveTemplates, cleanTemplates, priorRows, floorRows, structureOf, unitOf, seat, options, avmKeys, chtKeys, smiKeys, share, no8, ym5, roc7, AVM_FLAGS, CHT_FLAGS, BUILTIN };
   if (node) module.exports = api; root.HGFilingTax = api;
 })(typeof window !== 'undefined' ? window : globalThis);

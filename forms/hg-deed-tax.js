@@ -24,6 +24,46 @@
     return { reg, deed, owners: people(w?.sellers), newOwners: people(w?.buyers),
       mains: buildings.filter(p => !p.common), common: buildings.filter(p => p.common) };
   }
+  // 第 12 欄共有六格，與公設建號、持分分開。以百分之一平方公尺比對，不四捨五入湊數。
+  function areaUnits(value) {
+    const m = /^(\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.(\d{1,2})0*)?$/.exec(clean(value).normalize('NFKC'));
+    return m ? Number(m[1].replace(/,/g, '') + (m[2] || '').padEnd(2, '0')) : NaN;
+  }
+  function floorDetails(b) {
+    const draft = b.deedDraft || {}, facts = b.transcriptBuilding || {}, src = facts.sourceProperty;
+    const pending = why => ({ rows: [], note: '第 12 欄層次、構造與面積待核，已留空。' + why });
+    const manualRows = draft.floorRows != null, manualStructure = clean(draft.structure);
+    // 人工修改以本戶為準。只要有一欄需取自謄本，就必須先核對完整坐落及建號。
+    if (!manualRows || !manualStructure) {
+      const norm = v => clean(v).normalize('NFKC').replace(/^台/, '臺');
+      if (!src || !['kind', 'city', 'district', 'section', 'number'].every(k => norm(b[k]) && norm(b[k]) === norm(src[k]))
+          || !/^\d{1,5}(?:[-之]\d{1,3})?(?:建號)?$/.test(norm(b.number))
+          || b.subSection == null || src.subSection == null || norm(b.subSection) !== norm(src.subSection)) {
+        return pending('請核對來源與本戶的縣市、行政區、段、小段及建號。');
+      }
+    }
+    const floors = manualRows ? draft.floorRows : facts.floorAreas;
+    const extras = manualRows ? [] : facts.accessories ?? [];
+    if (!Array.isArray(floors) || !floors.length || !Array.isArray(extras)) return pending('請補齊各層與附屬建物明細。');
+    if (floors.length + extras.length > 6) return pending('超過原表 6 格，請另附完整明細。');
+    const rows = [...floors, ...extras], structure = manualStructure || clean(facts.structure);
+    const structures = scope.HGFilingTax?.STRUCTURES || ['鋼筋混凝土造', '鋼骨鋼筋混凝土造', '鋼骨造', '鋼構造', '加強磚造', '磚造', '木造', '混合構造'];
+    if (!structures.includes(structure)) {
+      return pending('請依主要建材確認本戶構造，構造不一時請分別填寫。');
+    }
+    if (rows.some(r => !r || typeof r.label !== 'string' || !clean(r.label) || [...clean(r.label)].length > 5
+        || /待核|不明|未知|[?？]/.test(r.label) || !(areaUnits(r.area) > 0) || areaUnits(r.area) > 999999999
+        || (clean(r.structure) && clean(r.structure) !== structure))) {
+      return pending('請核對逐層標示、構造及正數面積（最多 2 位小數），放不下時請另附。');
+    }
+    const main = areaUnits(b.mainArea), attached = clean(b.attachedArea) ? areaUnits(b.attachedArea) : 0;
+    const sum = items => items.reduce((n, r) => n + areaUnits(r.area), 0);
+    // 人工編輯器只有一張合併列表。來源明細仍分兩組，避免主、附面積互抵。
+    if (!(main > 0) || sum(rows) !== main + attached || (!manualRows && (sum(floors) !== main || sum(extras) !== attached))) {
+      return pending('各層與附屬面積未能對上本戶標的明細，請核對主建物及附屬面積。');
+    }
+    return { rows, structure, note: '第 12 欄各列使用本戶主要構造，請依原件核對各層及附屬建物的構造與面積。' };
+  }
   function inspect(w) {
     const { reg, deed, owners, newOwners, mains, common } = values(w);
     const warnings = [], blocking = [];
@@ -66,7 +106,8 @@
         if (clean(p.ledgerBirth) && !dateParts(p.ledgerBirth)) blocking.push(label + (i + 1) + ' 的出生日期無效，請核對或清空待補。');
       });
     });
-    warnings.push('請依原件核對逐層面積、構造及未保存登記部分，並確認第 4 欄申報情形。');
+    if (mains.length === 1) warnings.push(floorDetails(b).note);
+    warnings.push('請依原件核對未保存登記部分，並確認第 4 欄申報情形。');
     if (newOwners.length > 1 || newOwners.some(p => clean(p.v50Share) && !['全部','1/1','1分之1'].includes(clean(p.v50Share)))) {
       warnings.push('房屋涉及持分，請核對第 15 欄繳款書填發方式。');
     }
@@ -78,6 +119,7 @@
     const check = inspect(w);
     if (check.blocking.length) throw new Error(check.blocking.join('\n'));
     const { reg, deed, owners, newOwners, mains: [b], common } = values(w);
+    const details = floorDetails(b);
     const { pdf, page, formPages, cell, write, tick, markDraft, continuation } = await scope.HGTaxPdf.open([
       ['deed-main.pdf', mainHash], ['deed-use.pdf', annexHash]
     ]);
@@ -115,6 +157,13 @@
     const newOwnerRows = [[269.1,294.6,281.7], [295.4,320.1,307.7]];
     owners.slice(0, 2).forEach((p, i) => party(p, ...ownerRows[i]));
     newOwners.slice(0, 2).forEach((p, i) => party(p, ...newOwnerRows[i]));
+    if (!details.rows.length) cell(details.note, 105, 8, 450, 16, '第 12 欄待核提示', 8);
+    details.rows.forEach((r, i) => {
+      const left = 153.6 + 30.27 * i;
+      cell(r.label, left, 381.2, 28.1, 11.8, '層次或附屬用途', 8.5);
+      cell(details.structure, left + 1.1, 394.2, 25.9, 13.3, '構造', 7, 2);
+      cell((areaUnits(r.area) / 100).toFixed(2), left, 408.8, 28.1, 19, '各層面積', 8.5);
+    });
     common.forEach((p, i) => {
       const left = 382.4 + 33.9 * i;
       cell(numberKey(p.number), left, 381.2, 31, 11.8, '公設建號', 8.5);

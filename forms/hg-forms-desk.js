@@ -253,7 +253,7 @@
         f(p, `${base}_sellerShare`, [384, y, 52, 56], isSeller(party) ? party.share : '', { size: 8 });
         f(p, `${base}_birth`, [438, y, 64, 56], roc(party.birthDate), { size: 8 });
         f(p, `${base}_id`, [504, y, 98, 56], party.identityNo, { size: 9 });
-        address(p, `${base}_address`, party.address, [604, 679, 733, 788, 821, 897, 941, 1007, 1051, 1094, 1131], y, 56);
+        address(p, `${base}_address`, party.address, [604, 679, 733, 788, 821, 897, 941, 1007, 1051, 1094, 1131], y, 56, { merge79: true });
       });
       const d = dateParts(r.contractDate);
       f(p, `year_${batch}`, [489, 773, 125, 36], d[0]); f(p, `month_${batch}`, [667, 773, 170, 36], d[1]); f(p, `day_${batch}`, [906, 773, 172, 36], d[2]);

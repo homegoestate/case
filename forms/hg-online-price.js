@@ -477,8 +477,17 @@
   }
   const component={
     props:{work:{type:Object,required:true},agency:Object,locked:Boolean,confirmable:Boolean},emits:['prepared','confirm'],
-    data(){return {touched:{},layoutText:'',approved:'',message:'',fileCheck:'',readRequest:0,showMissing:false,group:'交易與受理機關',d1Group:'申報案件基本資訊',d1Manual,copyFallback:''};},
+    data(){return {acceptedDifferences:'',touched:{},layoutText:'',approved:'',message:'',fileCheck:'',readRequest:0,showMissing:false,group:'交易與受理機關',d1Group:'申報案件基本資訊',d1Manual,copyFallback:''};},
     computed:{
+      deviations(){
+        return this.result.groups.flatMap(g=>g.fields).filter(f=>{
+          if(!/^(?:total|date|city|town|office|(?:buy|sell)\|.*\|(?:name|id|tel|addr|mail))$/.test(f.key)||!clean(f.fallback)||this.draft.values?.[f.key]===undefined)return false;
+          const eq=x=>f.key==='total'?clean(x).replace(/,/g,''):clean(x);
+          return eq(f.value)!==eq(f.fallback);
+        });
+      },
+      deviationKey(){return JSON.stringify(this.deviations.map(f=>[f.key,f.fallback,f.value]));},
+      differencesOk(){return !this.deviations.length||this.acceptedDifferences===this.deviationKey;},
       result(){return projection(this.work,this.agency);},
       draft(){return sourceDraft(this.work);},
       channel(){return ['D1','A2'].includes(this.draft.channel)?this.draft.channel:'';},
@@ -488,18 +497,19 @@
       todo(){return this.result.groups.flatMap(g=>g.fields.filter(f=>!f.value&&!f.optional||this.touched[f.key]).map(f=>({...f,groupTitle:g.title})));},
       filled(){return this.result.groups.reduce((n,g)=>n+g.fields.filter(f=>f.value).length,0);},
       fingerprint(){return JSON.stringify([this.result.document,this.result.groups.map(g=>g.fields.map(f=>f.value)),this.result.props,this.result.issues,this.agency?.verified?.price,this.draft.splitNote]);},
-      ready(){return this.channel==='A2' && !this.locked && !this.result.issues.length && this.approved===this.fingerprint;}
+      ready(){return this.differencesOk && this.channel==='A2' && !this.locked && !this.result.issues.length && this.approved===this.fingerprint;}
     },
     watch:{
-      work(){this.touched={};this.resetReview();this.group='交易與受理機關';this.d1Group='申報案件基本資訊';this.copyFallback='';this.showMissing=false;},
-      fingerprint(){this.resetReview();}
+      work(){this.acceptedDifferences='';this.touched={};this.resetReview();this.group='交易與受理機關';this.d1Group='申報案件基本資訊';this.copyFallback='';this.showMissing=false;},
+      fingerprint(){this.acceptedDifferences='';this.resetReview();},deviationKey(){this.acceptedDifferences='';this.resetReview();}
     },
     methods:{
+      describeDifference(f,v){const text=clean(v);if(!text)return '空白';if(f.key==='total'&&/^\d{1,14}$/.test(text))return Number(text).toLocaleString('zh-TW')+' 元';if(/\|id$/.test(f.key))return '••••••'+text.slice(-3);return f.options?.find(o=>o.value===v)?.label||text;},
       resetReview(){this.approved='';this.message='';this.fileCheck='';this.readRequest++;},
       selectChannel(channel){this.write(null,'channel',channel);this.copyFallback='';this.showMissing=false;},
       showField:fieldText,
       async copyField(f){
-        if(this.locked||this.channel!=='D1')return;
+        if(this.locked||!this.differencesOk||this.channel!=='D1')return;
         const value=fieldText(f);
         if(!value)return;
         this.copyFallback='';
@@ -516,7 +526,7 @@
         }
       },
       digitalDownload(){
-        if(this.locked||this.channel!=='D1')return;
+        if(this.locked||!this.differencesOk||this.channel!=='D1')return;
         download(digitalFile(this.work,this.agency));this.$emit('prepared','D1 數位櫃臺五區逐欄清單（TXT）');
         this.message='已下載五區文字清單，可對照數位櫃臺輸入。';
       },
@@ -554,15 +564,26 @@
           if(current())this.fileCheck='本機逐欄核對相符。'+summary;
         }catch(error){if(current())this.fileCheck=error.message;}
       },
-      manual(){if(!this.locked){download(handoff(this.work,this.agency));this.message='已下載逐欄核對清單，請依各張申報書內容至官網填寫。';}}
+      manual(){if(!this.locked&&this.differencesOk){download(handoff(this.work,this.agency));this.message='已下載逐欄核對清單，請依各張申報書內容至官網填寫。';}}
     },
     template:`<section class="online-price" data-testid="online-price">
+      <div v-if="deviations.length" class="carry-diff" data-testid="carry-diff">
+        <b>實價草稿有 {{deviations.length}} 欄與本案不同</b>
+        <p>保留了原草稿。請逐欄比對，選擇「改用本案」便會跟著本案更新。更改後請存檔。</p>
+        <div v-for="f in deviations" :key="f.key">
+          <strong>{{f.label}}</strong>
+          <span>原草稿　{{describeDifference(f,f.value)}}</span>
+          <span>本案　{{describeDifference(f,f.fallback)}}</span>
+          <button type="button" :disabled="locked" @click="restore(f.key)">改用本案</button>
+        </div>
+        <label class="online-check"><input type="checkbox" data-testid="carry-keep" :checked="differencesOk" :disabled="locked" @change="acceptedDifferences=$event.target.checked?deviationKey:''"> 已核對以上差異，這次保留其餘草稿值</label>
+      </div>
       <label>實價申報管道 <select data-testid="price-channel" :value="channel" :disabled="locked" @change="selectChannel($event.target.value)">
         <option value="">請選擇管道</option><option value="D1">D1 數位櫃臺，電子簽章隨案送出</option><option value="A2">A2 申報網登錄，列印簽章後送件</option>
       </select></label>
       <p v-if="!channel" class="note">全線上買賣移轉選 D1，需受買賣雙方委託辦理移轉及實價申報。A2 可線上登錄後列印送件。A1 另依機關開放情形及全體當事人身分驗證辦理。</p>
       <template v-if="channel==='D1'">
-        <fieldset :disabled="locked" data-testid="price-d1">
+        <fieldset :disabled="locked" data-testid="price-d1" :inert="!differencesOk">
           <p><b>1. 核對雙方委任</b>　{{ digital.who ? '實價承辦　'+digital.who : '請先在地政士分工區確認實價承辦及申報委任。' }}</p>
           <label><input type="checkbox" data-testid="price-d1-mandate" :disabled="!digital.mandateKey" :checked="digital.mandate" @change="write(null,'d1Mandate',$event.target.checked?digital.mandateKey:'')"> 已核對同一地政士受買賣雙方委任，同時辦理買賣移轉登記及實價申報</label>
           <p><b>2. 開啟買賣登記案件</b>　在數位櫃臺選「登記案件 → 所有權移轉－買賣」，於「其他申請資訊」選「憑證申報（D1）」。</p>
@@ -601,7 +622,7 @@
             <select v-if="f.options" :value="f.value" :data-price-todo="f.key" @change="put(f.key,$event.target.value)"><option value="">請選擇</option><option v-for="o in f.options" :key="o.value" :value="o.value">{{o.label}}</option></select>
             <input v-else :type="f.type||'text'" :value="f.value" :inputmode="f.inputmode" :data-price-todo="f.key" @change="put(f.key,$event.target.value)"></label></div>
           <ul v-if="result.issues.length" class="flow-auto" data-testid="d26-price-issues"><li v-for="x in result.issues" :key="x" class="err">{{x}}</li></ul>
-          <label class="online-check"><input type="checkbox" data-testid="price-reviewed" :disabled="!!result.issues.length" :checked="approved===fingerprint" @change="approved=$event.target.checked?fingerprint:''"> 我已核對實際價款、全體當事人、申報身分、車位與特殊交易。</label>
+          <label class="online-check"><input type="checkbox" data-testid="price-reviewed" :disabled="!!result.issues.length||!differencesOk" :checked="approved===fingerprint" @change="approved=$event.target.checked?fingerprint:''"> 我已核對實際價款、全體當事人、申報身分、車位與特殊交易。</label>
           <p class="d9-actions"><button type="button" :disabled="!ready" data-testid="price-zip" @click="prepare('zip')">下載 A2 匯入 ZIP</button> <button type="button" class="mini" :disabled="!ready" data-testid="price-json" @click="prepare('json')">另存內層 JSON</button></p>
           <div><label>在本機核對下載的 ZIP 或 JSON <input type="file" accept=".zip,.json,application/zip,application/json" data-testid="price-json-readback" :disabled="!!result.issues.length" @change="inspectDownload"></label>
             <p v-if="fileCheck" role="status" data-testid="price-json-readback-result">{{fileCheck}}</p></div>
@@ -621,7 +642,7 @@
           <button v-if="f.fallback!==undefined && draft.values?.[f.key]!==undefined && String(f.fallback??'')!==f.value" type="button" class="mini" @click="restore(f.key)">帶回本案資料</button>
         </label></div>
         <label v-if="result.scope==='split'">個別價款、地建號及基地持分（供分張核對）<textarea :value="draft.splitNote||''" rows="3" @input="write(null,'splitNote',$event.target.value)"></textarea></label>
-        <p><button type="button" class="mini" data-testid="price-check" @click="check">檢查實價欄位</button> <button type="button" class="mini" @click="manual">下載逐欄核對清單</button></p>
+        <p><button type="button" class="mini" data-testid="price-check" @click="check">檢查實價欄位</button> <button type="button" :disabled="!differencesOk" class="mini" @click="manual">下載逐欄核對清單</button></p>
         <ul v-if="showMissing && result.issues.length" role="alert" data-testid="price-missing"><li v-for="item in result.issues" :key="item">{{ item }}</li></ul>
         </details>
       </fieldset>

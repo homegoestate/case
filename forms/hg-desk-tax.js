@@ -279,16 +279,23 @@
       function put(obj, key, value) { (obj.deedDraft ||= {})[key] = value; }
       function setParcel(key, value) { (props.tax.parcel.landDraft ||= {})[key] = value; }
       const parties = Vue.computed(()=>taxParties(props.work)), fillMsg = Vue.ref('');
-      // D21：只填空白。分局沿用本案已填的那一筆；契約金額以公告現值計，公契另有約定時請改
+      // 僅在逐筆核對後沿用同地號的資料。
       function fillAllLand() {
-        let n = 0, miss = 0; const first = props.tax.parcels.map(p => clean(p.landDraft?.branch)).find(Boolean) || '';
-        props.tax.parcels.forEach(p => {
-          const d = (p.landDraft ||= {}), put = (k, v) => { if (!clean(d[k]) && clean(v)) { d[k] = String(v); n++; } };
-          const area = transferAreaReference(p), unit = window.HGFlow ? window.HGFlow.announced(p) : 0;
-          put('transferArea', area && area.offer); put('declaredMode', '公告土地現值'); put('branch', first);
-          if (unit && area && area.offer) put('contractAmount', Math.round(unit * Number(area.offer))); else if (!clean(d.contractAmount)) miss++;
+        const ft=window.HGFilingTax,w=props.work;
+        if(!ft?.landBasis||!['買賣','贈與','夫妻贈與'].includes(clean(w.v50Reg.type))) {fillMsg.value='請先選擇登記原因或逐筆填寫。';return;}
+        const steps=[];
+        props.tax.parcels.forEach(p=>{
+          if(!ft.known(p,w.v50Props))return;
+          const d=p.landDraft||{},a=transferAreaReference(p)?.offer,v=ft.landBasis(p);
+          if(a&&!clean(d.transferArea))steps.push([p,'transferArea',a,'移轉面積（㎡）']);
+          if(!v||clean(d.declaredMode)&&clean(d.declaredMode)!=='公告土地現值'||clean(d.declaredUnitValue)||clean(d.contractAmount)&&ft.cash(d.contractAmount)!==v||clean(d.transferArea)&&Number(d.transferArea)!==Number(a)||!a)return;
+          if(!clean(d.declaredMode))steps.push([p,'declaredMode','公告土地現值','申報方式']);
+          if(!clean(d.contractAmount))steps.push([p,'contractAmount',v,'契約金額（元）']);
         });
-        fillMsg.value = (n ? '已帶入 ' + n + ' 格，請核對後存檔。' : '沒有可帶入的空白。') + (miss ? miss + ' 筆缺公告現值、面積或權利範圍，契約金額未帶（可先從謄本帶入）。' : '');
+        if(!steps.length){fillMsg.value='沒有可直接帶入的空白值，請核對持分、公告現值及個別契約。';return;}
+        if(!confirm('請確認下列地號適用公告現值，且試算與各筆公契相符。\n'+steps.map(([p,k,v,l])=>label(p)+' '+l+' '+v).join('\n')))return;
+        for(const [p,k,v] of steps)(p.landDraft||={})[k]=v;
+        fillMsg.value='已帶入 '+steps.length+' 格，請逐筆核對後存檔。未自動填入分局及無法精確計算的金額。';
       }
       const receipts = type => [props.work.v50Reg.taxDraft[type.key], ...props.work.v50Reg.taxDraft[type.rest]];
       function removeReceipt(type, i) {
@@ -305,7 +312,7 @@
           <div v-if="!parties.length">當事人與各人持分待填。</div>
           <small>多筆標的請逐筆核對當事人及其移轉持分。土地與房屋契價請按各筆契約填寫。</small>
         </div>
-        <fieldset class="d9-work"><legend>土地增值稅（土地現值）</legend>
+        <fieldset class="d9-work" id="carry-land"><legend>土地增值稅（土地現值）</legend>
           <p v-if="!tax.parcels.length" class="muted">請先在「標的明細」新增土地，或從謄本帶入。</p>
           <label v-if="tax.parcels.length>1">選擇本次申報地號<select data-testid="d12-pick-land" :value="tax.parcels.indexOf(tax.parcel)" @change="tax.chooseLand(tax.parcels[Number($event.target.value)])"><option value="-1">請選擇土地</option><option v-for="(p,i) in tax.parcels" :value="i">{{label(p) || '土地 '+(i+1)}}</option></select></label>
           <div v-if="tax.parcel" class="d9-parcel">
@@ -329,7 +336,7 @@
           <p v-if="tax.parcels.length>1 && (work.v50Reg.taxDraft.land.branch || work.v50Reg.taxDraft.land.reason)" class="muted">舊案共用資料　{{work.v50Reg.taxDraft.land.branch}}　{{work.v50Reg.taxDraft.land.reason}}。請按地號核對、填入適用值。</p>
           <a href="https://www.tntb.gov.tw/download_list2.php?lmenuid=7&amp;qcategory=6&amp;qtype=1&amp;smenuid=22&amp;tmenuid=56" target="_blank" rel="noopener noreferrer">臺南財稅局原表及填寫說明</a>
         </fieldset>
-        <fieldset class="d9-work"><legend>契稅（按房屋申報）</legend>
+        <fieldset class="d9-work" id="carry-build"><legend>契稅（按房屋申報）</legend>
           <p v-if="!tax.buildings.length" class="muted">請先在「標的明細」新增主建物，或從謄本帶入。</p>
           <label v-if="tax.buildings.length>1">選擇本次申報主建物
             <select data-testid="d12-pick-building" :value="tax.buildings.indexOf(tax.selected)" @change="tax.choose(tax.buildings[Number($event.target.value)])"><option value="-1">請選擇房屋</option><option v-for="(p,i) in tax.buildings" :value="i">{{label(p) || '建物 '+(i+1)}}</option></select>

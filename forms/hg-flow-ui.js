@@ -185,7 +185,13 @@
     setup(p) {
       const reg = computed(() => p.work.v50Reg), msg = ref(''), tmsg = ref(''), busy = ref(false);
       const fee = computed(() => F.fees(p.work, p.type)), L = computed(() => F.lands(p.work)), B = computed(() => F.builds(p.work));
-      const usePrice = () => { reg.value.priceTotal = fee.value.deedPrice.toLocaleString('en-US'); msg.value = '已把公告現值＋評定現值寫入公契價款。'; };
+      const usePrice = () => {
+        const ft=window.HGFilingTax,b=ft?.breakdown(p.work);
+        if(p.locked||String(reg.value.priceTotal??'').trim()){msg.value='原公契價款已保留。';return;}
+        if(!b?.sum||p.work.v50Reg.type!=='買賣'){msg.value='請逐筆核對土地及房屋契約價與案型。試算金額未寫入公契。';return;}
+        if(!confirm('已核對逐筆契約價合計 '+b.sum+' 元與公契相符？此處使用各筆契約價，並非規費試算值。'))return;
+        reg.value.priceTotal=Number(b.sum).toLocaleString('en-US');msg.value='已帶入逐筆契約價合計，請核對後存檔。';
+      };
       const h = computed(() => reg.value.handover), hc = computed(() => F.handoverCalc(h.value));
       const resetDates = () => { const x = F.handoverInit({ handoverDate: h.value.date }); ['房屋稅', '地價稅'].forEach(n => { const a = h.value.rows.find(r => r.name === n), b = x.rows.find(r => r.name === n); if (a && b) { a.from = b.from; a.to = b.to; } }); };
       watch(() => h.value && h.value.date, (v, o) => { if (v !== o && F.toDate(v) && h.value.rows.every(r => !S(r.amount))) resetDates(); });
@@ -215,7 +221,7 @@
         <tr v-if="!L.length && !B.length"><td colspan="5" class="muted">請先填標的明細。</td></tr></tbody></table></div>
       <div class="tw" style="margin-top:8px"><table class="d13-table"><thead><tr><th>登記</th><th>權利價值</th><th>登記費</th><th>書狀費</th><th>說明</th></tr></thead><tbody><tr v-for="(r, i) in fee.rows" :key="i"><td>{{ r.type || '未選' }}</td><td>{{ money(r.base) }}</td><td>{{ money(r.reg) }}</td><td>{{ money(r.cert) }}（{{ r.certs }} 張）</td><td style="white-space:normal;text-align:left">{{ r.note }}</td></tr>
         <tr><td><b>規費合計</b></td><td></td><td colspan="2"><b data-testid="flow-fee-total">{{ money(fee.total) }} 元</b></td><td></td></tr><tr v-if="fee.stampBase !== undefined"><td><b>印花稅</b></td><td>{{ money(fee.stampBase) }}</td><td colspan="2"><b data-testid="flow-stamp">{{ money(fee.stamp) }} 元</b></td><td style="white-space:normal;text-align:left">契據金額千分之一</td></tr></tbody></table></div>
-      <div v-if="fee.deedPrice" class="flow-bar"><span>公告現值 {{ money(fee.landAnnounced) }} ＋ 評定現值 {{ money(fee.house) }} ＝ <b>{{ money(fee.deedPrice) }}</b> 元</span><button type="button" class="mini" :disabled="locked" @click="usePrice">寫入公契價款</button><span class="muted">{{ msg }}</span></div>
+      <div v-if="fee.deedPrice" class="flow-bar"><span>公告現值 {{ money(fee.landAnnounced) }} ＋ 評定現值 {{ money(fee.house) }} ＝ <b>{{ money(fee.deedPrice) }}</b> 元</span><button type="button" class="mini" :disabled="locked" @click="usePrice">核對逐筆契約價後帶入公契</button><span class="muted">{{ msg }}</span></div>
       <ul class="note"><li v-for="n in fee.notes" :key="n">{{ n }}</li></ul></section>
       <section class="flow-box" data-testid="flow-handover"><h3>2. 交屋稅費分算</h3><p class="note" style="margin-top:0">過戶時稅捐機關通常已「即予開徵」房屋稅到某個月底、由賣方繳清：請照那張稅單填金額與迄日，再另加一列算剩餘期間。</p>
         <div class="grid"><label>交屋日<span class="inline"><roc-date v-model="h.date" :disabled="locked" data-testid="flow-ho-date"></roc-date><button type="button" class="mini" :disabled="locked || !work.handoverDate" @click="h.date = work.handoverDate">同背表</button></span></label><label>交屋當天的費用由誰負擔<select v-model="h.dayOwner" :disabled="locked"><option>買方</option><option>賣方</option></select></label></div>

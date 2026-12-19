@@ -298,7 +298,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 })();
 </script>
 <script src="forms/vue.global.js"></script>
-<script src="forms/hg-forms-desk.js?v=d21"></script>
+<script src="forms/hg-forms-desk.js?v=carry-1219a"></script>
 <script src="forms/hg-reg-notes.js?v=d15"></script>
 <style>
 .reg-notes{margin:12px 0;padding:9px 12px;border:1px solid var(--line,#ced9dd);border-radius:6px}
@@ -314,20 +314,20 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-feedback.js?v=d8"></script>
 <script src="forms/hg-tax-pdf.js?v=d22"></script>
 <script src="forms/hg-land-tax.js?v=d22"></script>
-<script src="forms/hg-deed-tax.js?v=d22"></script>
-<script src="forms/hg-desk-tax.js?v=d21"></script>
+<script src="forms/hg-deed-tax.js?v=carry-1219a"></script>
+<script src="forms/hg-desk-tax.js?v=carry-1219a"></script>
 <script src="forms/hg-online-tax-format.js?v=20261208-1"></script>
 <script src="forms/hg-seccodes.js?v=d26"></script>
-<script src="forms/hg-filing-tax.js?v=d31-1209"></script>
-<script src="forms/hg-online-tax.js?v=d32-1209"></script>
-<script src="forms/hg-online-price.js?v=filing-files-1208c"></script>
+<script src="forms/hg-filing-tax.js?v=carry-1219a"></script>
+<script src="forms/hg-online-tax.js?v=carry-1219a"></script>
+<script src="forms/hg-online-price.js?v=carry-1219a"></script>
 <script src="forms/hg-online-alerts.js?v=filing-files-1208b"></script>
 <script src="forms/hg-online-desk.js?v=filing-files-1208b"></script>
 <script src="forms/hg-desk-docs.js?v=d21"></script>
 <script src="forms/hg-flow.js?v=d25"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
 <script src="forms/hg-infer.js?v=d21"></script>
-<script src="forms/hg-flow-ui.js?v=d23"></script>
+<script src="forms/hg-flow-ui.js?v=carry-1219a"></script>
 <script src="forms/hg-villages.js?v=d24"></script>
 <script src="forms/hg-idcard.js?v=d24"></script>
 <script src="forms/hg-kcku.js?v=d26"></script>
@@ -780,6 +780,24 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
 @media(max-width:760px){#dr-panel{width:100vw;max-height:100dvh;border-radius:10px}#dr-panel h2{font-size:16px}.dr-head,.dr-body{padding:12px}.dr-inputs{gap:8px}.dr-inputs label{padding:22px 4px}.dr-pair{display:block}.dr-pair section:first-child{position:static}.dr-paper{max-height:37dvh;margin-bottom:14px}.dr-line{font-size:14px;padding:12px 2px;gap:4px}.dr-filebar span{flex-basis:100%;order:3}.dr-filebar{justify-content:space-between}.dr-checks{padding:9px}.dr-tools button{min-width:39px}}
 
 .dr-missing details{margin:10px 0}.dr-missing summary{cursor:pointer;font-weight:bold}.dr-task{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid #d5e1e5}.dr-task span{font-size:14px}.dr-missing a{color:#075c65;font-weight:bold}#dr-panel .dr-alert{padding:5px 7px;border-radius:4px}#dr-panel[open] .dr-line small.dr-alert{padding:1px 4px}@media print{#dr-panel[open]{display:none!important}}
+</style><style id="carry-v1">
+#carry-case{font-size:14px;padding:15px 18px;border:1px solid #bfd7d7;border-radius:13px;color:#18384b;line-height:1.55;min-width:0}
+#carry-case,#carry-land,#carry-build,#d9-registration,#d9-outputs,[data-testid=desk-ck-record],.online-price,[data-testid=d26-tax]{scroll-margin-top:75px}
+#carry-case button{font:inherit;cursor:pointer;font-weight:650;text-align:left;white-space:normal;line-height:1.45;min-height:38px;background:#edf6f5;color:#056658;padding:7px 12px;border:1px solid transparent;border-radius:8px}
+#carry-case button:hover{border-color:#25837b}#carry-case button:disabled{opacity:.53;cursor:default}
+#carry-case p{margin:10px 0}#carry-case .carry-alert,.carry-diff{background:#fff4e2;color:#854410;padding:7px 10px;border-radius:7px}
+.carry-top,.carry-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.carry-top{justify-content:space-between}.carry-top strong{font-size:17px;margin-right:8px}.carry-top span,.carry-grid span,#carry-case small{font-size:13px;color:#486175;font-weight:400;display:inline-block}
+.carry-grid,.carry-meta{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0 2px}
+#carry-case .carry-grid button{background:#f6f9fc;border-color:#d9e5ed;color:#163a52;min-width:0;overflow-wrap:anywhere;padding:10px}
+#carry-case .carry-grid button:nth-child(n+5){background:#eff8f4;color:#146452;border-color:#d3e7df}
+.carry-meta{grid-template-columns:1fr 1fr}.carry-meta div{background:#eff5f9;padding:12px;border-radius:8px}.carry-meta span,.carry-grid span,.carry-picks b{display:block}
+.carry-review{border-top:1px solid #dbe5eb;margin-top:10px}.carry-row{margin:10px 0 4px}.carry-picks{border:0;margin:8px 0;padding:0;min-width:0}.carry-picks legend{color:#4a6476;font-size:13px}
+.carry-picks label{display:grid;grid-template-columns:21px 1fr minmax(15%,35%);gap:10px;align-items:center;cursor:pointer;border-bottom:1px solid #dae5ea;padding:11px 4px;overflow-wrap:anywhere}.carry-picks strong{text-align:right;color:#075f54}
+#carry-case .carry-picks input{width:19px;height:19px;margin:0;accent-color:#086f63}
+#carry-case #carry-apply,#carry-case #carry-save{background:#086e63;color:white;padding:10px 15px;text-align:center}.carry-diff>div{display:flex;gap:10px;align-items:center;margin:9px 0;flex-wrap:wrap;overflow-wrap:anywhere}.carry-diff{margin-bottom:14px;padding:14px}
+@media(max-width:1260px){.carry-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:680px){#carry-case{padding:12px}.carry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.carry-top strong,.carry-top span{display:block}.carry-meta{grid-template-columns:1fr}#carry-case #carry-toggle,#carry-case #carry-apply{width:100%;text-align:center}.carry-picks label{gap:7px}.carry-picks small{line-height:1.4}.carry-diff>div{display:grid;grid-template-columns:1fr}}
+
 </style></head>
 <body>
 <div id="desk" v-cloak>
@@ -841,7 +859,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
  <div class="dr-body">
   <div v-if="dr.done" class="dr-saved" role="status">
    <strong>✓ {{dr.result.caption}}</strong><p>{{dr.done}}</p>
-   <p>已開立的報價與收據保持原樣。其他分頁請重新載入本案。</p>
+   <p>共用欄位已從本案帶入，請選下一步。原有單據會保留，其他分頁請重新載入本案。</p>
+   <div class="dr-links"><button class="dr-primary" @click="dr.jump('carry')">核對可補欄位</button><button @click="dr.jump('deed')">公契</button><button @click="dr.jump('land')">土地增值稅</button><button @click="dr.jump('build')">契稅</button><button @click="dr.jump('price')">實價登錄</button></div>
    <div class="dr-links"><a :href="progressHref" target="_blank" rel="noopener">案件總覽與補件 ↗</a><button @click="dr.jump('flow')">收件檢核</button><button @click="dr.jump('quote')">同案報價 ↗</button><button @click="dr.jump('receipts')">同案收據</button><button @click="dr.jump('online')">線上申報</button><button @click="dr.open(true)" class="dr-primary">再核對本案文件</button></div>
   </div>
   <template v-else>
@@ -872,7 +891,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
      <div class="dr-tags"><span v-for="t in dr.result.reasons">{{t}}</span></div>
      <p v-for="t in dr.result.notes" class="dr-alert">{{t}}</p>
      <button v-if="dr.doc.kind==='id'" @click="dr.reveal()">{{dr.mask?'顯示完整證件欄位':'遮蔽證件欄位'}}</button>
-     <div v-if="dr.doc.kind==='contract'" class="dr-alert">核對各期款與總價。若只更新部分欄位，請留意未勾選的差異。</div><div class="dr-line dr-caption"><span>勾選更新</span><span>原背表</span><span>文件讀值</span></div>
+     <div v-if="dr.doc.kind==='contract'" class="dr-alert">{{dr.doc.publicDeed?'公契專用，請核對公契價款與立約日。':'核對各期款與總價。若只更新部分欄位，請留意未勾選的差異。'}}</div><div class="dr-line dr-caption"><span>勾選更新</span><span>原背表</span><span>文件讀值</span></div>
      <label class="dr-line" v-for="(c,i) in dr.result.changes" :key="dr.target+i" :class="{'dr-edit':c.editable,'dr-sel':c.checked}">
        <span><input type="checkbox" v-if="c.editable&&!dr.result.risks.length" :data-dr-key="c.key" v-model="c.checked" @change="dr.verified=false" :disabled="dr.saving||!!dr.error">{{c.label}}<small v-if="c.page"> · 第 {{c.page}} 頁</small></span>
        <span>{{dr.display(c.key,c.old)}}</span><span>{{dr.display(c.key,c.value)}} <small :class="{'dr-alert':c.state!=='一致'}">{{c.state}}</small></span>
@@ -1095,6 +1114,49 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
           <div v-if="sel.blocked" class="alert warn" style="margin-top:10px">{{ sel.blocked }}</div>
         </div>
 
+        <section id="carry-case" class="card" v-if="carry" :key="sel.key" aria-label="本案共用資料">
+          <div class="carry-top"><div><strong>同案帶入</strong> <span>{{carry.kind||'案型待確認'}}　·　義務人 {{carry.persons[0]}} 位　權利人 {{carry.persons[1]}} 位</span></div>
+            <button type="button" id="carry-toggle" :aria-expanded="carryOpen" @click="carryOpen=!carryOpen">{{carryOpen?'收合核對表':carry.offers.length?'核對 '+carry.offers.length+' 個可補欄位':'查看共用資料'}} {{carryOpen?'⌃':'⌄'}}</button>
+          </div>
+          <div class="carry-grid">
+            <button v-for="a in carry.actions" type="button" :key="a[0]" :data-carry="a[0]" :disabled="saving||a[0]==='quote'&&(dirty||carryBlocked)" @click="carryGo(a[0])"><b>{{a[1]}}</b><span>{{a[2]}}</span></button>
+          </div>
+          <div class="carry-row" v-if="carry.warnings.length||cc&&!cc.reviewedBy||dirty">
+            <button v-if="carry.warnings.length" type="button" class="carry-alert" @click="carryOpen=true">{{carry.warnings.length}} 項需核對</button>
+            <button type="button" v-if="cc&&!cc.reviewedBy" @click="carryGo('cc')">合約待另一位同仁覆核</button>
+            <span v-if="dirty">本案有修改，存檔後可開同案單據。</span>
+          </div>
+          <div v-if="carryOpen" class="carry-review">
+            <p>當事人、標的與持分直接取自本案。公契與地方稅共用立約日，實價登錄讀取私契日期與成交總價。送件前請再核對原件。</p>
+            <div class="carry-meta">
+              <div><b>公契與地方稅</b><span>{{w.v50Reg.contractDate||'立約日待填'}}　{{carry.pretty(w.v50Reg.priceTotal)}}</span></div>
+              <div><b>私契與實價登錄</b><span>{{w.contractDate||'簽約日待填'}}　{{carry.pretty(carry.amount)}}</span></div>
+            </div>
+            <p v-for="note in carry.warnings" :key="note" class="carry-alert">{{note}}</p>
+            <div v-if="carry.offers.length">
+              <h3>可補入的空白欄位</h3>
+              <p>請勾選與原件相符的項目。已填值會保留，房地合計不會自動拆價。</p>
+              <fieldset :disabled="carryBlocked" class="carry-picks"><legend>核對來源及內容</legend>
+              <label v-for="x in carry.offers" :key="x.id">
+               <input type="checkbox" :value="x.id" v-model="pickCarry" :data-pick="x.id">
+               <span><small>{{x.where}}</small><b>{{x.label}}</b><small>{{x.why}}</small></span><strong>{{x.key==='transferPrice'||x.key==='contractAmount'?carry.pretty(x.val):x.val}}</strong>
+              </label></fieldset>
+              <button id="carry-apply" :disabled="carryBlocked||!pickCarry.length" type="button" @click="carryApply">確認帶入 {{pickCarry.length}} 欄</button>
+            </div>
+            <div v-if="dirty" class="carry-row"><span role="status">{{carryMsg}}修改尚未存檔。</span><button id="carry-save" type="button" :disabled="carryBlocked" @click="saveCase">儲存本案</button></div>
+            <p role="status" v-if="saveMsg.msg">{{saveMsg.msg}}</p>
+            <div v-for="v in [['共用',carry.shared,'people'],['土地增值稅',carry.land,'land'],['契稅',carry.build,'build']]" :key="v[0]">
+             <p v-if="v[1].length"><b>{{v[0]}}待補 </b>{{v[1].join('、')}}</p>
+            </div>
+            <div class="carry-row">
+              <button type="button" @click="carryGo('people')">當事人</button>
+              <button type="button" @click="carryGo('lots')">標的與持分</button>
+              <button type="button" @click="carryGo('output')">預覽公契與稅表</button>
+              <button type="button" @click="carryGo('onlineTax')">地方稅申報檔</button>
+            </div>
+            <small>上列為常用欄位提醒。委任範圍、分件、用途及減免等請在各申報頁確認。帶入及下載不會向機關送件。</small>
+          </div>
+        </section>
         <div class="tabs">
           <button type="button" :class="{on: tab === 'flow'}" @click="tab = 'flow'" data-testid="desk-tab-flow">收件檢核<span v-if="flowErr" class="d13-dot" title="有必改項目">●</span></button>
           <button type="button" :class="{on: tab === 'forms'}" @click="tab = 'forms'" data-testid="desk-tab-forms">登記與稅務表單</button>
@@ -1260,9 +1322,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
             <label v-else>登記代理地政士（與背表紀錄簿同一欄）
               <select v-model="w.ledgerRegistrationAgent"><option value="">同受託地政士（{{ w.ledgerAgent || '未選' }}）</option><option v-for="o in scrivenerOptions" :key="o" :value="o">{{ o }}</option></select>
             </label>
-            <label>公契立約日期<span class="inline"><roc-date v-model="w.v50Reg.contractDate" data-testid="desk-contract-date"></roc-date><button type="button" class="mini" @click="w.v50Reg.contractDate = w.contractDate">同簽約日</button></span></label>
-            <label>原因發生日期<span class="inline"><roc-date v-model="w.v50Reg.causeDate" data-testid="desk-cause-date"></roc-date><button type="button" class="mini" @click="w.v50Reg.causeDate = w.v50Reg.contractDate">同公契立約日</button></span></label>
-            <label>{{ isGift ? '贈與權利價值（元，土地公告現值＋房屋評定現值）' : '公契買賣價款總金額（元）' }}<span class="inline"><input v-model="w.v50Reg.priceTotal" inputmode="numeric" placeholder="例 12,000,000" data-testid="desk-price"><button type="button" class="mini" @click="fillPrice">帶入成交總價</button></span></label>
+            <label>公契立約日期<span class="inline"><roc-date v-model="w.v50Reg.contractDate" data-testid="desk-contract-date"></roc-date><button type="button" class="mini" :disabled="carryBlocked||!!w.v50Reg.contractDate||!w.contractDate||w.v50Reg.type!=='買賣'" @click="useDate('contractDate',w.contractDate)">同簽約日</button></span></label>
+            <label>原因發生日期<span class="inline"><roc-date v-model="w.v50Reg.causeDate" data-testid="desk-cause-date"></roc-date><button type="button" class="mini" :disabled="carryBlocked||!!w.v50Reg.causeDate||!w.v50Reg.contractDate" @click="useDate('causeDate',w.v50Reg.contractDate)">同公契立約日</button></span></label>
+            <label>{{ isGift ? '贈與權利價值（元，土地公告現值＋房屋評定現值）' : '公契買賣價款總金額（元）' }}<span class="inline"><input v-model="w.v50Reg.priceTotal" inputmode="numeric" placeholder="例 12,000,000" data-testid="desk-price"><button type="button" class="mini" :disabled="carryBlocked||!!w.v50Reg.priceTotal||!carry?.sale" @click="fillPrice">核對逐筆價款</button></span></label>
           </div>
           <div class="grid" style="margin-top:8px">
             <label>附繳證件（每行一項，最多 9 項，可寫「名稱×份數」）<span class="inline"><button type="button" class="mini" @click="fillAttachments">依登記原因帶入</button><button v-if="flowReuse.attach" type="button" class="mini" @click="reuse('attachments', flowReuse.attach)" :title="flowReuse.attach.text">沿用 {{ flowReuse.attach.no }}</button></span><textarea v-model="w.v50Reg.attachments" rows="3" data-testid="desk-attach"></textarea></label>
@@ -1325,7 +1387,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
           <div class="padd"><button type="button" class="btn" @click="addPerson('賣方')" data-testid="desk-add-seller">＋新增義務人（賣方）</button><button type="button" class="btn" @click="addPerson('買方')" data-testid="desk-add-buyer">＋新增權利人（買方）</button></div>
 
           <h3 id="d9-taxes">4. 稅務資料</h3>
-          <button type="button" class="btn" @click="tab = 'online'">開啟線上申報與回執追蹤</button>
+          <button type="button" class="btn" @click="carryGo('onlineTax')">開啟地方稅申報與回執追蹤</button>
           <div data-testid="trial-tax-details"><desk-tax-inputs :key="sel.key" :work="w" :tax="tax" :files="fl" :case-id="sel.caseId" @load-files="loadFiles" @open-files="fl.kind = 'tax'; openFilesTab()"></desk-tax-inputs></div>
           <h3 id="d9-outputs">5. 產生表單</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1763,24 +1825,117 @@ const HGReview=(()=>{
  const lot=p=>[p.kind,place(p.section).replace(/段$/,''),s(p.subSection).replace(/小段$/,''),normalNo(p.number)].join('|');
  const lotText=p=>[p.city,p.district,p.section&&p.section.replace(/段$/,'')+'段',p.subSection&&p.subSection.replace(/小段$/,'')+'小段',normalNo(p.number),p.kind==='土地'?'地號':'建號'].join('');
  const sameLot=(p,q)=>!!s(p.number)&&!!s(p.section)&&lot(p)===lot(q)&&['city','district'].every(k=>!p[k]||!q[k]||equal(p[k],q[k]));
+ // Explicit public deed headings only. Do not reuse a public amount as the private sale price.
+ const deedMark={test:t=>/公契|(?:所有權|買賣|贈與|交換|拍賣)(?:買賣|贈與|交換|拍賣)?移轉契約書|買賣價款總金額/.test(t.replace(/\s/g,''))};
+ function readDeed(lines,risks,notes,add) {
+   const text=lines.map(l=>l.v).join('\n');
+   if(!deedMark.test(text))return false;
+   const title=/所有權(?:買賣)?移轉契約書|買賣移轉契約書|^(?:買賣)?公契(?:書)?$/m.test(text.replace(/所有權\n/g,'所有權'));
+   if(/私契|成交總價|簽約款|用印款|尾款|完稅款|贈與|交換|拍賣|(?:成屋|房屋|土地|不動產|房地|預售屋|建物)買賣(?:合約|契約)書|^(?:買賣(?:合約|契約)書)$|^簽約日期?/m.test(text)||!title&&!/^(?:公契(?:總價|金額|買賣價|立約|契約日|日期|價款|價金)|買賣價款總金額)/m.test(text.replace(/\(11\)/g,'')))risks.push('讀到公契與其他合約內容，請分檔核對。公契價款不可直接當成私契成交總價。');
+   for(const l of lines){
+     const m=l.v.match(/^(?:\(11\))?(?:公契)?(?:買賣價款總金額|買賣價款總額|總價(?:款|金)?|金額|價款|價金)[:為]?(.+)$/);
+     if(m){
+       if(!title&&!/^(?:公契|(?:\(11\))?買賣價款總金額)/.test(l.v))risks.push('金額未標明公契或私契，請分檔核對。');
+       const value=/^(?:新[臺台]幣|NT\$)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?(?:萬元?|元)|[壹貳參肆伍陸柒捌玖零拾佰仟萬億]+[元圓])(?:整|正)?$/i.test(m[1])?money(m[1]):'';
+       if(!value||!/(?:萬|元|圓)(?:整|正)?$/.test(m[1]))risks.push('公契價款有疑義，請依原件核對金額與單位。');
+       else add('priceTotal',String(Math.round(Number(value)*10000)),l);
+     }
+     const d=l.v.match(/^(?:\(21\))?(?:公契)?(?:立約日期?|立契約日期?|契約日期?|日期)[:為]?(.+)$/);
+     if(d){
+       if(!title&&!/^(?:公契|\(21\)立約)/.test(l.v))risks.push('日期未標明公契或私契，請分檔核對。');
+       const day=/^(?:中華)?(?:民國)?\d{2,4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?$/.test(d[1])&&date(d[1]);
+       if(!day)risks.push('公契立約日期有疑義，請核對原件。');else add('deedDate',day,l);
+     }
+   }
+   notes.push('已辨識公契。僅供登記與地方稅核對，私契總價和實價交易日期維持原值。');
+   return true;
+ }
+ const originOK=(p,q)=>!!p&&!!q&&['city','district','section','number','kind'].every(k=>s(p[k])&&s(q[k]))&&sameLot(p,q);
+ function details(p,q,target,notes,line,strict,singleOwner){
+   if(!strict||!originOK(p,q))return;
+   const building=p.kind==='建物',ref=lotText(p)+' · 僅補空白，請依謄本逐欄核對';
+   const show=(key,name,old,val,test=equal,ok=true,extra=ref)=>{
+     if(!s(val))return;
+     line(key,name,old,val,!s(old)&&ok?target:'',test,extra);
+   };
+   if(building){
+     if(s(p.address)&&!/[○＊*?□]/.test(p.address))show('address','建物門牌',q.address,p.address);
+     if(/^\d+(?:\.\d{1,6})?$/.test(s(p.attachedArea))&&+p.attachedArea>0)show('attachedArea','附屬建物面積（㎡）',q.attachedArea,p.attachedArea,(a,b)=>+a===+b);
+     const src=p.transcriptBuilding, old=q.transcriptBuilding||{};
+     if(src&&originOK(p,src.sourceProperty)&&(!q.transcriptBuilding||originOK(q,old.sourceProperty))){
+       const detail=(k,a)=>Array.isArray(a)?a.map(x=>k==='landRefs'?x.section+(x.subSection||'')+x.number+'地號':x.label+' '+x.area+'㎡').join('、'):'';
+       for(const [k,label] of [['landRefs','基地地號'],['floorAreas','各層面積'],['accessories','附屬建物明細']]){
+         const a=src[k];if(!Array.isArray(a)||!a.length||a.length>60)continue;
+         if(k==='landRefs'?a.some(x=>!x.section||!x.number):a.some(x=>!x.label||!/^\d+(?:\.\d{1,6})?$/.test(x.area)||!(+x.area>0)))continue;
+         const total=k==='floorAreas'?'mainArea':'attachedArea';
+         if(k!=='landRefs'&&(!p[total]||Math.round(+p[total]*1e6)!==a.reduce((n,x)=>n+Math.round(+x.area*1e6),0)))continue;
+         show(k,label,detail(k,old[k]),detail(k,a),equal,!old[k]||Array.isArray(old[k])&&!old[k].length,k==='landRefs'?ref:ref+'。請一併核對面積合計。');
+       }
+       if(s(src.structure).length<=40)show('structure','主要構造',old.structure,src.structure);
+     }
+   }
+   const t=p.transcriptTax;if(!originOK(p,t?.sourceProperty))return;
+   if(building&&/^\d{11}$/.test(s(t.houseTaxNo))){
+     const prior=q.transcriptTax?.houseTaxNo;
+     const cross=!!q.transcriptTax&&!originOK(q,q.transcriptTax?.sourceProperty)||s(prior)&&s(prior)!==s(t.houseTaxNo);
+     if(cross)notes.push('原謄本與本次稅籍資料不同，請從契稅頁核對。');
+     show('taxNo','房屋稅籍編號',q.deedDraft?.taxNo||prior,t.houseTaxNo,equal,!cross,ref+'。請與房屋稅單核對。');
+   }
+   const a=t.announcedLandValue;
+   if(!building&&/^\d{1,12}(?:\.\d{1,6})?$/.test(s(a?.unitValue))&&+a.unitValue>0){
+     show('announcedUnit','公告土地現值（元／㎡）',q.announcedUnit||q.transcriptTax?.announcedLandValue?.unitValue,a.unitValue,(x,y)=>+x===+y,true,ref+'。'+(a.period||'期別未辨識')+'，請確認適用期別。');
+   }
+   const prior=t.previousTransfers?.[0], owners=t.ownerSequences, history=q.landDraft||{};
+   if(!building&&t.previousTransfers?.length){
+     const one=singleOwner&&t.previousTransfers.length===1&&!t.previousTransfersIncomplete&&Array.isArray(owners)&&owners.length===1&&prior.ownerSequence&&owners[0]===prior.ownerSequence;
+     const existing=history.prior?.length||s(history.previousUnitValue)||s(history.previousDate)||q.transcriptTax?.previousTransfers?.length;
+     if(one&&!existing&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s(prior.period))&&/^\d{1,12}(?:\.\d{1,6})?$/.test(s(prior.unitValue))&&+prior.unitValue>0&&s(prior.share)){
+       show('previousRecord','前次取得年月及單價','',prior.period+'／'+prior.unitValue+'元／㎡',equal,true,ref+'。確認本次適用此筆取得，原記載範圍 '+prior.share+'。年月供線上申報，紙本仍須核對完整日期。');
+     }else notes.push(lotText(p)+' 有前次移轉記載，請核對原所有權人與取得年月，勿以本次移轉資料代替。');
+   }
+ }
+ function detailWrite(q,p,key,value,f){
+   if(key==='previousRecord'){
+     const src=p.transcriptTax,d=q.landDraft||={},a=src?.previousTransfers?.[0],owners=(f.sellers||[]).filter(o=>o&&o.role!=='代理人'&&s(o.name));
+     if(!originOK(p,q)||!originOK(p,src?.sourceProperty)||!a||owners.length!==1||d.prior?.length||s(d.previousDate)||s(d.previousUnitValue)||q.transcriptTax?.previousTransfers?.length)throw Error('前次移轉來源不符');
+     (q.landDraft||={}).prior=[{owner:owners[0].name,ym:a.period,unit:a.unitValue,share:''}];
+     q.landDraft.previousUnitValue=a.unitValue;
+     if(a.date&&date(a.date)===a.date&&a.date.slice(0,7)===a.period)q.landDraft.previousDate=a.date;
+     return;
+   }
+   if(['taxNo','announcedUnit','address','attachedArea','structure','landRefs','floorAreas','accessories'].includes(key)&&!originOK(p,q))throw Error('標的資料不符');
+   if(key==='taxNo'){if(q.deedDraft?.taxNo||!/^\d{11}$/.test(value))throw Error('稅籍編號不符');(q.deedDraft||={}).taxNo=value;}
+   else if(['structure','landRefs','floorAreas','accessories'].includes(key)){
+     if(!originOK(p,p.transcriptBuilding?.sourceProperty)||q.transcriptBuilding&&!originOK(q,q.transcriptBuilding.sourceProperty))throw Error('建物來源不符');
+     const target=q.transcriptBuilding||={sourceProperty:Object.fromEntries(['kind','city','district','section','subSection','number'].map(k=>[k,q[k]||'']))};
+     if(target[key]&&target[key].length)throw Error('建物已有明細');
+     target[key]=JSON.parse(JSON.stringify(p.transcriptBuilding[key]));
+   }else if(['area','mainArea','attachedArea','address','announcedUnit'].includes(key)){
+     if(key!=='area'&&key!=='mainArea'&&s(q[key]))throw Error('原值已變更');
+     q[key]=value;
+   }else throw Error('非核對欄位');
+ }
+
  function extract(result,forced){
    const glyph=t=>String(t||'').normalize('NFKC').replaceAll('⺠','民');result={...result,text:glyph(result.text),pageSources:result.pageSources?.map(p=>({...p,text:glyph(p.text),rawText:glyph(p.rawText||p.text)}))};
    const pages=result.pageSources?.length?result.pageSources:[{rawText:result.text,source:'text'}];
    const lines=pages.flatMap(p=>String(p.rawText||p.text||'').split(/\r?\n/).map((v,i)=>({v:s(v),page:p.page||1,low:p.reviewLines?.includes(i+1)}))).filter(l=>l.v);
    const raw=lines.map(x=>x.v).join('\n'), risks=[], notes=[], fields={}, sources={}, people=[], props=[];
    const signals=[/所有權部|標示部|登記第?.{0,4}謄本/.test(raw)&&'transcript',/買賣契約|買賣合約|賣方[:(]|出賣人[:(]|買賣總價|總價款|簽約款/.test(raw)&&'contract',/國民身[分份]證|^姓名:?.{2,9}$/m.test(raw)&&/出生日期|出生年月日|統一編號/.test(raw)&&'id'].filter(Boolean);
-   const kind=forced||signals[0];
+   const kind=forced||signals[0]||(deedMark.test(raw)?'contract':'');
    if(!kind)throw Error('無法辨識文件種類。請選擇種類後再讀一次，或換清晰的正面照片。');
    if(signals.some(k=>k!==kind))risks.push('檔案有不同文件類別或與所選種類不符，請分檔並核對類別。');
    if(!raw||pages.some(p=>!s(p.rawText||p.text)))risks.push('有頁面未讀到文字，請重新拍攝或拆成單一文件。');
    const add=(key,v,line)=>{if(!v)return;if(fields[key]&&fields[key]!==v)risks.push('同一欄出現不同值，請分檔或回原件查核。');
      else if(!fields[key]){fields[key]=v;sources[key]=line.page;if(line.low)notes.push('第 '+line.page+' 頁有低辨識度欄位，請放大原件確認。');}};
+   const publicDeed=kind==='contract'&&readDeed(lines,risks,notes,add);
    if(kind==='contract'){
     for(const line of lines){
      const v=line.v;
      for(const g of v.matchAll(/(?:^|立契約書人|立契約人|立合約書人|[，,;])(?:\(?[甲乙]方\)?)?(出賣人|賣方|買方|買受人)(?:\([甲乙]方\))?(?:姓名)?[:為]?([\p{Script=Han}]{2,12})(?=[(,，;。]|$|身[分份]證)/gu)){
        const side=/賣方|出賣人/.test(g[1])?'sellers':'buyers';if(validName(g[2]))add(side,g[2],line);
      }
+     if(!publicDeed){
      for(const [key,label,pattern] of moneyDefs){
        const mentions=[...v.replace(/第[一二三四1234]期款?\((簽約款|用印款|完稅款|尾款)\)/g,'$1').matchAll(new RegExp(pattern.source,'g'))];
        if(mentions.length>1&&/\d/.test(v)){risks.push('同一行有重複金額欄位，請核對原件。');continue;}
@@ -1792,6 +1947,7 @@ const HGReview=(()=>{
      if((v.match(/(?:簽約日期?|立契約日期?|立約日期?|契約日期?)/g)||[]).length>1)risks.push('同一行有多個契約日期，請核對原件。');
      const day=v.match(/(?:簽約日期?|立契約日期?|立約日期?|契約日期?)[:為]?((?:中華)?(?:民國)?\d{2,4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?)/);
      if(day){if(!date(day[1])||/\d/.test(v.slice(day.index+day[0].length,day.index+day[0].length+1)))risks.push('簽約日期有疑義，請核對原件。');else add('contractDate',date(day[1]),line);}
+     }
      const targets=[...v.matchAll(/(?:^|[:，,;、及與])([\u4e00-\u9fff]{1,20}段\d+(?:[-之]\d+)?[地建]號)/g)];
      if(/\d[地建]號/.test(v)&&targets.length!==(v.match(/\d[地建]號/g)||[]).length||/^(?:標的|地號|建號|土地標示|建物標示):/.test(v)&&/\d/.test(v)&&!targets.length)risks.push('有無法逐筆解析的地建號，請核對完整地址、段別及號碼。');
      for(const [,address] of targets){
@@ -1823,7 +1979,8 @@ const HGReview=(()=>{
     const parsed=HGTranscript.toDesk(result.text,{file:'原件',sourceId:'review',pageSources:result.pageSources});
     const docs=parsed.docs.filter(d=>!d.common);
     for(const d of docs){const p=d.row;if(p.number&&p.section)props.push({...p});}
-    if(!props.length||props.length!==docs.length)risks.push('標示部資料不完整，請用清晰的謄本重新辨識。');
+    if(docs.length>1)risks.push('請一次選取一筆主標的謄本，或到登記表單逐筆核對所有權人。');
+     if(!props.length||props.length!==docs.length)risks.push('標示部資料不完整，請用清晰的謄本重新辨識。');
     if(new Set(props.map(lot)).size!==props.length)risks.push('同標的有多份謄本，請分別核對。');
     for(const o of HGTranscript.ownersOf(docs)){
       if(o.id&&!HGIdCard.idOk(s(o.id))&&!/[○Ｏ＊*●X]/.test(o.id))risks.push('所有權人證號不完整或檢查碼有誤。');
@@ -1833,7 +1990,7 @@ const HGReview=(()=>{
     }
     if(parsed.warnings?.length||docs.some(d=>d.reviewReasons?.length))notes.push('謄本另有待查記載，權利範圍、共同部分及他項權利請在作業台核對。');
    }
-   return {kind,fields,props,people,sources,notes:uniq(notes),risks:uniq(risks),ocr:pages.some(p=>p.source!=='text'),pages:pages.length};
+   return {kind,publicDeed,fields,props,people,sources,notes:uniq(notes),risks:uniq(risks),ocr:pages.some(p=>p.source!=='text'),pages:pages.length};
  }
 
  const HGReviewRowOK=row=>typeof row._caseId==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(row._caseId)&&!row._archived&&!s(row['結案時間']);
@@ -1879,12 +2036,20 @@ const HGReview=(()=>{
        if(name&&!match)risks.push((side==='buyers'?'買方':'賣方')+'姓名未能與背表核對。');
        line(side,side==='buyers'?'買方':'賣方',match?.o.name||list.map(p=>p.o.name).join('、'),name);
      }
-     for(const [key,name] of moneyDefs)line(key,name+'（萬）',f[key],fields[key],'contract',(a,b)=>Number(a.replaceAll(',',''))===Number(b));
+     if(doc.publicDeed){
+        const reg=f.v50Reg||{};
+        if(reg.type!=='買賣'||hits!==2||persons.length!==2)risks.push('請先確認登記原因為買賣，並核對完整買賣雙方。多位當事人請逐筆處理。');
+        line('priceTotal','公契總價（元）',reg.priceTotal,fields.priceTotal,s(reg.priceTotal)?'':'reg',(a,b)=>a.replaceAll(',','')===b,'公契專用，保留既有價款，不更新實價登錄。');
+        line('deedDate','公契立約日期',reg.contractDate,fields.deedDate,s(reg.contractDate)?'':'reg',equal,'與兩份地方稅表共用，保留原公契日期。');
+      }else {
+      for(const [key,name] of moneyDefs)line(key,name+'（萬）',f[key],fields[key],'contract',(a,b)=>Number(a.replaceAll(',',''))===Number(b));
      line('contractDate','簽約日',date(f.contractDate)||f.contractDate,fields.contractDate,'contract');
+      }
      if(f.v50Reg?.type&&f.v50Reg.type!=='買賣')risks.push('案型不是買賣，請先核對案型。');
    }else{
      for(const o of doc.people){
        const p=locate(o.name,HGIdCard.idOk(o.id)?o.id:'');
+       if(p&&p.side!=='sellers'&&/買賣|贈與/.test(s(f.v50Reg?.type||f.ledgerService)))risks.push('謄本所有權人與原所有權人側不符，請確認有無移轉後謄本。');
        line('owner','所有權人',p?.o.name||persons.map(x=>x.o.name).join('、'),o.name);
        if(!p)notes.push('另有未匹配的所有權人，請核對共有人。');
        if(p&&o.birth&&p.o.ledgerBirth&&o.birth!==date(p.o.ledgerBirth))risks.push('所有權人生日不同，請核對身分。');
@@ -1901,14 +2066,17 @@ const HGReview=(()=>{
          const k=p.kind==='土地'?'area':'mainArea',a=s(p[k]),area=/^\d+(?:\.\d+)?$/.test(a)&&+a>0?a:'';
          if(!p.city&&!p.district||!q.city&&!q.district)risks.push('標的無縣市及行政區，請回原件核對。');
          else if(!p.district||!q.district||!p.city||!q.city)notes.push('標的行政區資料不完整，請依原件指定案號並確認段別。');
-         const target=match.length?'area:'+f.v50Props.indexOf(q):'prop:'+i;
+         const target=match.length?'area:'+f.v50Props.indexOf(q)+':'+i:'prop:'+i;
          line(k,(p.kind==='土地'?'土地面積':'主建物面積')+'（㎡）',q[k],area,target,(a,b)=>Number(a)===Number(b),match.length?'':'一併建立此標的的基本資料，不帶入權利範圍');
+         details(p,q,target,notes,line,doc.pages===1&&!p.common&&originOK(p,q),doc.people.length===1&&persons.filter(x=>x.side==='sellers'&&s(x.o.name)).length===1&&persons.some(x=>x.side==='sellers'&&s(x.o.name)===doc.people[0].name));
+         if(doc.pages!==1)notes.push('多頁謄本的稅籍與建物明細，請從登記表單逐筆核對。');
        }
      }else{
        risks.push('文件標的與本案地建號無法唯一對應。');
        line('lot','標的',f.landBuildNo||row['地建號']||props.map(lotText).join('、'),lotText(p));
      }
    }
+   if(doc.publicDeed&&(!doc.props.length||doc.props.some(p=>!originOK(p,p)||props.length&&props.filter(q=>originOK(p,q)).length!==1||seats.length&&seats.filter(q=>sameLot(p,q)).length!==1)||lotHit!==doc.props.length||lotHit!==(props.length||seats.length)||new Set(doc.props.map(lot)).size!==lotHit||seats.length&&seats.length!==lotHit))risks.push('公契標的範圍與全案不符，請逐筆核對。');
    if(doc.kind==='id'&&person&&s(person.o.ledgerId)&&!exactId)risks.push('證號無法確認，請回原件核對。');
    if(!hits)risks.push('未找到相符的當事人。');
    if(doc.kind==='transcript'&&doc.people.length>hits)risks.push('所有權人尚未全部對應，請透過作業台逐筆核對。');
@@ -1921,24 +2089,40 @@ const HGReview=(()=>{
  }
  function commit(row,doc,comparison,indices,who,time,defs,dot,archive){
    if(!indices.length||comparison.risks.length||!HGReviewRowOK(row)||row._caseId!==comparison.id)throw Error('核對未通過');
-   const next=JSON.parse(JSON.stringify(row)),f=JSON.parse(row._form_json),parts=new Set(),ck={},changed=[];
+   const next=JSON.parse(JSON.stringify(row)),f=JSON.parse(row._form_json),parts=new Set(),ck={},changed=[],created=new Map(),touched=new Set();
    for(const index of indices){
      const c=comparison.changes[index];if(!c?.editable||comparison.risks.length)throw Error('資料不符');
-     const [kind,at]=c.target.split(':'),key=c.key;
+     const [kind,at,src]=c.target.split(':'),key=c.key;
      if(kind==='contract'){
        const def=defs.find(d=>d.key===key);f[key]=c.value;
        next[def.col]=def.kind==='date'?dot(c.value):c.value;
        ck[key]=def.kind==='date'?c.value:String(Math.round(Number(c.value)*10000));
      }else if(['buyers','sellers'].includes(kind)&&['ledgerId','ledgerHome','ledgerBirth'].includes(key)){
        f[kind][at][key]=c.value;parts.add(kind);
-     }else if(kind==='area')f.v50Props[at][key]=c.value;
+     }else if(kind==='reg'){
+       const k=key==='priceTotal'?'priceTotal':'contractDate';
+       if(!doc.publicDeed||f.v50Reg?.type!=='買賣'||s(f.v50Reg[k]))throw Error('公契資料已變更');
+       f.v50Reg[k]=c.value;
+     }else if(kind==='area'){
+       const q=f.v50Props[at];detailWrite(q,doc.props[src],key,c.value,f);touched.add(q);
+     }
      else if(kind==='prop'){
        const p=doc.props[at],loc=HGInfer.place(f.address||row['地址']);
        const q=HGInfer.parseSeats(f.landBuildNo||row['地建號'],loc.district).seats.find(x=>sameLot(x,p));
        if(!q)throw Error('地建號異動');
-       (f.v50Props||=[]).push({kind:q.kind,city:p.city||loc.city,district:p.district||q.district,section:q.section,subSection:q.subSection||'',number:q.number,[key]:c.value});
+       if(!created.has(at)){
+          const newRow={kind:q.kind,city:p.city||loc.city,district:p.district||q.district,section:q.section,subSection:q.subSection||'',number:q.number};
+          (f.v50Props||=[]).push(newRow);created.set(at,newRow);
+        }
+        const item=created.get(at);detailWrite(item,p,key,c.value,f);touched.add(item);
      }else throw Error('欄位不符');
      changed.push(c.label);
+   }
+   for(const q of touched){
+     for(const [k,t] of [['floorAreas','mainArea'],['accessories','attachedArea']]){
+       const rows=q.transcriptBuilding?.[k];
+       if(rows?.length&&(!q[t]||!Array.isArray(rows)||Math.round(+q[t]*1e6)!==rows.reduce((n,x)=>n+Math.round(+x.area*1e6),0)))throw Error('建物各層面積與合計不符');
+     }
    }
    for(const side of parts){
      const k='_'+side+'_json',mirror=row[k]?JSON.parse(row[k]):null;
@@ -2238,6 +2422,27 @@ const HGReview=(()=>{
       // 只動收件、紙本檢核、補正或登記原因時，不把開案預設值、當事人摘要等無關資料寫回舊案。
       function flowOnlyEdit(remote, f) {
         if (ccDirty() || ckApplied.size || !snap.value) return null;
+        // Only shared property data and registration drafts changed. Preserve
+        // legacy columns, partial party records, and unrelated defaults verbatim.
+        const initially=JSON.parse(snap.value),saved=clone(deskSubset(f));
+        const reduced=x=>{const t={...x};delete t.v50Reg;delete t.v50Props;return t;};
+        if(stable(reduced(initially))===stable(reduced(saved))){
+          const raw=JSON.parse(remote._form_json),old=initially.v50Reg||{},next=saved.v50Reg||{};
+          if(stable(initially.v50Props)!==stable(saved.v50Props))raw.v50Props=saved.v50Props;
+          const keys=[...new Set([...Object.keys(old),...Object.keys(next)])].filter(k=>stable(old[k])!==stable(next[k]));
+          if(keys.every(k=>['online','type','docs','checks','fixLog','attachments','causeDate','contractDate','priceTotal','taxDraft'].includes(k))){
+            if(keys.length){raw.v50Reg||={};for(const k of keys){
+              if(k==='online'){
+                const prev=old.online||{},draft=next.online||{};
+                raw.v50Reg.online||={};
+                for(const group of new Set([...Object.keys(prev),...Object.keys(draft)])){
+                  if(stable(prev[group])!==stable(draft[group]))raw.v50Reg.online[group]=draft[group];
+                }
+              }else raw.v50Reg[k]=next[k];
+            }}
+            return raw;
+          }
+        }
         const initial = JSON.parse(snap.value), after = clone(deskSubset(f)), changes = {};
         for (const field of ['type', 'docs', 'checks', 'fixLog', 'attachments', 'causeDate', 'contractDate']) {
           if (stable(initial.v50Reg[field]) !== stable(after.v50Reg[field])) changes[field] = after.v50Reg[field];
@@ -2390,7 +2595,7 @@ const HGReview=(()=>{
         if (cur && cur !== text && !confirm(`背表「地建號」目前是：\n${cur}\n\n要改成：\n${text}？`)) return;
         w.value.landBuildNo = text;
       };
-      const fillPrice = () => { const n = Number(String(w.value.totalPrice || '').replace(/,/g, '')); if (!n) return alert('背表成交總價（萬）未填。'); w.value.v50Reg.priceTotal = Math.round(n * 10000).toLocaleString('en-US'); };
+      const fillPrice = () => { if(!carryBlocked.value && !trim(w.value.v50Reg.priceTotal))carryGo('carry'); };
       const fillAttachments = () => { const type = caseTypeName.value; if (!type) return alert('請先選登記原因。'); const lines = HGFlow.attachLines(w.value.v50Reg.docs.length ? w.value.v50Reg.docs : HGFlow.defaultDocs(type, w.value)); if (!lines.length) return alert('「' + type + '」沒有預設的附繳證件，請自行填寫。'); if (trim(w.value.v50Reg.attachments) && !confirm('附繳證件已有內容，要改成以下項目嗎？\n' + lines.join('\n'))) return; w.value.v50Reg.attachments = lines.join('\n'); };
 
       const scriptLoads = new Map();
@@ -4089,7 +4294,7 @@ const HGReview=(()=>{
             };
             let snapshot=await check();
             const update=()=>HGReview.commit(snapshot.remote,doc,snapshot.match,indices,session.name,nowText(),CK_FIELDS,rocDot,sourceFile);
-            if(indices.length)try{update();}catch{throw drIssue('背表明細、當事人摘要或紀錄格式有差異，請先回背表核對。');}
+            if(indices.length)try{update();}catch(e){throw drIssue(e.message==='建物各層面積與合計不符'?'各層、附屬明細與面積不符。請一併核對面積合計或取消明細。':'背表明細、當事人摘要或紀錄格式有差異，請先回背表核對。');}
             if(sourceFile)await drMeta(id,sourceFile.path,sourceFile.file_id);
             if(archive){
               if(!drUnchanged()||fl.value.busy||fl.value.note)throw drIssue('請先處理本案文件頁尚未完成的上傳或備註。');
@@ -4118,16 +4323,144 @@ const HGReview=(()=>{
               cases.value.splice(i,1,next);openRow(next);
             }
             view.value='case';openFilesTab();
-            dr.done=(uploaded?'已歸檔並讀回文件紀錄。':'')+(indices.length?'已更新並讀回 '+indices.length+' 欄。':'背表未變更。')+(indices.length&&doc.kind==='contract'?' 請交另一位同仁覆核合約。':'');
+            dr.done=(uploaded?'已歸檔並讀回文件紀錄。':'')+(indices.length?'已更新並讀回 '+indices.length+' 欄。':'背表未變更。')+(indices.length&&doc.kind==='contract'&&!doc.publicDeed?' 請交另一位同仁覆核合約。':'');
           };
           if(navigator.locks?.request)await navigator.locks.request('homego-case-nexus-1',{mode:'exclusive'},run);else await run();
         }catch(e){
           dr.partial=uploadStarted;dr.error=(uploaded?'附件已歸檔。':uploadStarted?'請先檢查本案的歸檔狀態。':'')+(e.safeReview?e.message:attempted?'存檔結果未確認。請重讀案件，勿重複送出。':'無法完成核對，未更新背表。請重新載入。');
         }finally{dr.saving=false;saving.value=false;dr.info='';if(!session?.active())drClose();}
       }
+            // A single live case object feeds all destinations; never cache a detached copy of a party.
+      const carryOpen=ref(false),carryMsg=ref(''),carryId=ref(0);
+      watch(w,()=>{carryOpen.value=false;carryMsg.value='';carryId.value++;},{flush:'sync'});
+      const carryBlocked=computed(()=>!sel.value?.caseId||!!sel.value.blocked||!!fileTargetError.value||loading.value||saving.value||!!draft.value);
+      const carry=computed(()=>{
+        if(!w.value)return null;
+        const form=w.value,reg=form.v50Reg,ft=window.HGFilingTax;
+        if(!ft?.breakdown)return null;
+        const out=ft.breakdown(form),kind=trim(reg.type),sale=kind==='買賣',gift=!!kind&&HGFlow.isGift(kind);
+        const offers=[],warnings=[],land=[],build=[],shared=[];
+        const push=(arr,msg)=>{if(!arr.includes(msg))arr.push(msg)};
+        const value=x=>trim(x)!=='';
+        const offer=(id,where,label,dest,key,v,why,extra=false)=>{
+          if(!value(v))return;
+          if(value(dest[key])){
+            if(trim(dest[key])!==trim(v)&&!(['transferArea','previousUnitValue'].includes(key)&&Number(dest[key])===Number(v)))
+              push(warnings,where+'｜'+label+'已有不同內容，保留原值。');
+            return;
+          }
+          offers.push({id,where,label,key,dest,val:trim(v),why,extra});
+        };
+        const amount=HGOnlinePrice.yuan(form.totalPrice);
+        const pretty=x=>ft.cash(x)?Number(ft.cash(x)).toLocaleString('zh-TW')+' 元':value(x)?'格式待查':'待補';
+        if(!kind)warnings.push('請先在「登記資料」確認本案登記原因，再帶入契別或公契價款。');
+        if(!sale&&!gift&&kind)warnings.push('本案為'+kind+'。公契及申報請依案型確認，未沿用買賣資料。');
+        if(!out.commonOK)warnings.push('共有部分無法唯一對到主建物，暫不合計公契價款。');
+        if(!out.items.length)shared.push('標的明細');
+        const persons=['sellers','buyers'].map((key,i)=>{
+          const rows=(form[key]||[]).filter(r=>r&&r.role!=='代理人'&&[r.name,r.ledgerId,r.phone].some(value)),name=i?'權利人':'義務人';
+          if(!rows.length)shared.push(name);
+          rows.forEach((r,j)=>{
+            const miss=[['name','姓名'],['ledgerId','證號'],['ledgerBirth','生日'],['ledgerHome','戶籍地址']].filter(([k])=>!value(r[k])).map(x=>x[1]);
+            if(miss.length)shared.push(name+(j+1)+' '+miss.join('、'));
+          });
+          return rows.length;
+        });
+        if(out.mismatch)warnings.push('分項合計 '+pretty(out.sum)+' 與公契 '+pretty(reg.priceTotal)+' 不同，請核對各筆價款。');
+        if(sale&&out.sum&&!value(reg.priceTotal)&&out.items.every(x=>!value(x.p.kind==='土地'?x.p.landDraft?.reason:x.p.deedDraft?.caseType)||/買賣/.test(x.p.kind==='土地'?x.p.landDraft?.reason:x.p.deedDraft?.caseType)))offer('sum','公契','公契買賣總價（元）',reg,'priceTotal',Number(out.sum).toLocaleString('en-US'),'各筆土地及主建物契約價合計，公設不重複計價',true);
+        const landN=out.items.filter(x=>x.p.kind==='土地').length;
+        const causes=out.items.map(x=>trim(x.p.kind==='土地'?x.p.landDraft?.reason:x.p.deedDraft?.caseType)).filter(Boolean);
+        const legacy=landN===1?trim(reg.taxDraft?.land?.reason):'';
+        if(legacy)causes.push(legacy);
+        const reasonOK=(sale||kind==='贈與')&&causes.every(x=>x===kind);
+        if(!reasonOK&&causes.length)warnings.push('稅務契別另有指定，請逐筆確認，未自動補入登記原因。');
+        for(const [i,item] of out.items.entries()){
+          const {p,valid}=item,isL=p.kind==='土地',slot=isL?'landDraft':'deedDraft',list=isL?land:build,d=p[slot]||{};
+          const prefix=(isL?'土地 ':'建物 ')+(p.district||'')+(p.section||'')+(p.subSection||'')+' '+(p.number||'未填號碼');
+          const put=(k,l,v,src,special=false)=>{const n=offers.length;offer(i+'-'+k,prefix,l,d,k,v,src,special);if(n<offers.length)Object.assign(offers[n],{p,slot});};
+          if(!valid||p[slot]!=null&&(typeof p[slot]!=='object'||Array.isArray(p[slot]))){
+            warnings.push(prefix+'｜請檢查縣市、行政區、段別、重複地建號及明細。此筆暫不帶入。');continue;
+          }
+          const needed=(v,name)=>{if(!value(v))push(list,prefix+' · '+name)};
+          needed(p.transferShare,'本次移轉持分');
+          needed(isL?p.area:p.mainArea,'面積');
+          if(reasonOK&&!(isL&&legacy))put(isL?'reason':'caseType',isL?'移轉原因':'申報契別',kind,'本案已選登記原因，特殊契別請另選',true);
+          const amountK=isL?'contractAmount':'transferPrice';
+          needed(item.amount,'契約價款');
+          if(sale&&reasonOK&&out.items.length===1&&out.commonOK&&out.stated&&!value(d[amountK]))put(amountK,'本筆契約價款（元）',out.stated,'僅一筆計價標的，請確認公契總額全屬此筆',true);
+          if(p.transcriptTax&&!ft.originMatches(p,p.transcriptTax)||p.transcriptBuilding&&!ft.originMatches(p,p.transcriptBuilding))warnings.push(prefix+'｜原謄本坐落不同，請重新核對來源。');
+          if(isL){
+            needed(ft.unitOf(p),'公告現值');
+            if(!ft.priorRows(form,p).length)push(land,prefix+' · 前次移轉年月與單價');
+            const basis=ft.landBasis(p);
+            if(basis&&value(d.contractAmount)&&basis!==ft.cash(d.contractAmount))warnings.push(prefix+'｜土地契約價款與申報檔試算不同，請核對。');
+          }else{
+            needed(d.taxNo,'稅籍編號');needed(d.houseAddress||p.address,'房屋門牌');
+            if(!ft.floorRows(p).length)push(build,prefix+' · 各層面積');
+            needed(ft.structureOf(p),'構造');
+          }
+          for(const a of HGDeskTax.taxSources(form,p).offers){
+            if(!['transferArea','previousDate','previousUnitValue','taxNo','houseAddress'].includes(a.key))continue;
+            if((a.key==='previousDate'||a.key==='previousUnitValue')&&((d.prior||[]).length||!!d.previousDate!==!!d.previousUnitValue)){
+              push(warnings,prefix+'｜前次移轉已有分筆或部分資料，請核對後手填。');continue;
+            }
+            put(a.key,a.caption,a.value,a.key==='transferArea'?'登載面積 × 本次移轉持分':a.action,a.key!=='transferArea');
+          }
+        }
+        if(!value(reg.contractDate))shared.push('公契立約日期');
+        const actions=[
+          ['deed',gift?'贈與公契':'公契',pretty(reg.priceTotal)],
+          ['land','土地增值稅',landN?landN+' 筆土地':'查核土地'],
+          ['build','契稅',tax.buildings.length?tax.buildings.length+' 戶建物':'查核建物'],
+          ['price','實價登錄',sale?pretty(amount):'買賣案件'],
+          ['quote','報價 ↗','同案報價單'],['receipts','收據','同案收費紀錄']
+        ];
+        return {offers,shared,land,build,warnings,persons,amount,pretty,sale,gift,actions,kind};
+      });
+      const pickCarry=ref([]);
+      const carryToken=computed(()=>JSON.stringify([carryId.value,carry.value?.offers.map(x=>[x.id,x.where,x.key,x.val,x.why])]));
+      watch(carryToken,()=>{pickCarry.value=[]},{flush:'sync'});
+      function carryApply(){
+        const plan=carry.value,form=w.value;
+        if(carryBlocked.value||!plan||!pickCarry.value.length)return;
+        const batch=plan.offers.filter(x=>pickCarry.value.includes(x.id));
+        if(batch.length!==pickCarry.value.length||batch.some(x=>trim(x.dest[x.key])||x.p&&!form.v50Props.includes(x.p)))return;
+        const id=sel.value.caseId,key=carryToken.value;
+        if(!confirm('確認帶入 '+batch.length+' 個空白欄位？\n'+batch.map(x=>x.where+'｜'+x.label+'　'+x.val).join('\n')+'\n只更新本案草稿，請核對後存檔。'))return;
+        if(form!==w.value||id!==sel.value?.caseId||carryBlocked.value||key!==carryToken.value)return;
+        for(const x of batch){
+          const dst=x.p?(x.p[x.slot]||={}):x.dest;
+          dst[x.key]=x.val;
+        }
+        pickCarry.value=[];carryMsg.value='已帶入 '+batch.length+' 欄。';
+      }
+      const carryGo=async k=>{
+        if(!w.value||!sel.value||saving.value)return;
+        const before=w.value;
+        if(k==='quote')return openCaseQuote();
+        let node='';
+        if(k==='receipts'){openReceiptsTab();node='[data-testid="desk-receipts"]';}
+        else if(k==='price'||k==='onlineTax'){tab.value='online';filingTask.value=k==='price'?'price':'tax';node=k==='price'?'[data-testid="online-price"]':'[data-testid="d26-tax"]';}
+        else if(k==='cc'){openFilesTab();node='[data-testid="desk-ck-record"]';}
+        else if(k==='carry'){carryOpen.value=true;node='#carry-case';}
+        else {
+          tab.value='forms';fromFiling.value=false;
+          node=({register:'#d9-registration',deed:'#d9-registration',people:'#desk-parties',land:'#carry-land',build:'#carry-build',lots:'[data-testid="desk-props"]',output:'#d9-outputs'})[k];
+        }
+        await Vue.nextTick();await Vue.nextTick();
+        if(before!==w.value)return;
+        const el=document.querySelector(node)||document.querySelector('[data-testid="desk-tab-receipts"]');
+        if(el){el.scrollIntoView({block:'start',inline:'nearest'});el.setAttribute('tabindex','-1');el.focus({preventScroll:true});}
+      };
+      const useDate=(key,source)=>{
+        const reg=w.value?.v50Reg,v=HGFlow.parseDate(source);
+        if(!reg||carryBlocked.value||trim(reg[key])||!v||key==='contractDate'&&carry.value?.kind!=='買賣')return;
+        if(confirm('已核對原件，確認'+(key==='contractDate'?'公契立約日期':'原因發生日期')+'同為 '+v+'？'))reg[key]=v;
+      };
+
       const drJump=where=>{
         if(!dr.done||dr.target!==sel.value?.caseId)return;
-        drClose();if(where==='quote')openCaseQuote();else if(where==='receipts')openReceiptsTab();else if(where==='flow'){progressTask.value='docs';tab.value='flow';syncCaseUrl(sel.value.caseId);}else if(where==='online')tab.value='online';
+        drClose();if(where==='quote')openCaseQuote();else if(where==='receipts')openReceiptsTab();else if(where==='flow'){progressTask.value='docs';tab.value='flow';syncCaseUrl(sel.value.caseId);}else if(where==='online')carryGo('onlineTax');else carryGo(where);
       };
       Object.assign(dr,{pending:drPending,needId:drNeedId,reveal(){dr.mask=!dr.mask;if(!dr.mask)dr.revealed=true},open:drOpen,close:drClose,read:drPick,select:drSelect,save:drSave,allowed:drAllowed,clear:drClear,jump:drJump,paint:drPaint,labels:HGReview.labels,
         n:computed(()=>drChosen.value.length),display:(k,x)=>!x?'—':!dr.mask?x:k==='ledgerId'?x.slice(0,2)+'••••••'+x.slice(-2):k==='ledgerBirth'?x.slice(0,4)+'-••-••':k==='ledgerHome'?x.slice(0,5)+'…':x});
@@ -4168,7 +4501,7 @@ const HGReview=(()=>{
         if(qs.get('review')==='1'||wantTab==='files'&&qs.get('task')==='review'){if(!qs.has('case')||sel.value&&!caseChoiceError.value)await drOpen(qs.has('case'));}
       });
 
-      return { dr, cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
+      return { carry, carryOpen, carryBlocked, carryMsg, carryGo, pickCarry, carryApply, useDate, dr, cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
         duplicateCaseIds, caseChoiceError, fileTargetError, flowPanel, fromProgress, progressTarget, progressHref, focusProgressTarget, guardProgressExit,
         flowIndex, agentPerson, onlineAgentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, fromFiling, filingTask, openFilingField, returnToFiling, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,

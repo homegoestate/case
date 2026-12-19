@@ -100,6 +100,7 @@
         target.scrollIntoView({block:'center'});
       }
       // D31：登記原因空白時，沿用背表帶入（HGInfer.typeOf）的推測；只建議申報檔支援的買賣、贈與
+      function setHouse(b){const value=housePrice(b);if(!value||text(b.deedDraft?.transferPrice)||!FT.known(b,props.work.v50Props)||!confirm('確認本戶公契建物價為 '+value+' 元，與依持分換算的評定現值相符？'))return;deed(b,'transferPrice',value);}
       function inferType() {
         try {
           const I = typeof window !== 'undefined' ? window.HGInfer : null, w = props.work || {};
@@ -266,7 +267,7 @@
         if (comparedCount.value < r.packages.length) return {title:'用顧代書的同案 ZIP 交叉核對',info:'已完成 ' + comparedCount.value + '／' + r.packages.length + ' 區。請在各行政區選顧代書另外匯出的同案 ZIP。',action:['d27-compare','選擇顧代書同案 ZIP']};
         return {title:'同案 ZIP 欄位相同，請承辦核對送件',info:'正式申報由承辦在官網操作。取得官方收件編號後，回來登記回執。',action:['d26-next','查看官網操作與回執']};
       });
-      return {panel,go,pick,actionFor,next,contents,taxAgent,comparisons,comparedCount,compareCase,downloadDistrict,signed,stamp,acked,FT,OPEN,QUICK_START,templates,busy,msg,done,result,opt,setOpt,lands,builds,owners,at,priorView,priorSet,priorAdd,priorDel,floorView,floorSet,floorAdd,floorDel,deed,housePrice,rocYm,make,makeSheet,cal,calibrate,diff,usable,saveTemplate,forget,learned,seat:FT.seat,unitOf:FT.unitOf,structureOf:FT.structureOf,
+      return {panel,go,pick,actionFor,next,contents,taxAgent,comparisons,comparedCount,compareCase,downloadDistrict,signed,stamp,acked,FT,OPEN,QUICK_START,templates,busy,msg,done,result,opt,setOpt,lands,builds,owners,at,priorView,priorSet,priorAdd,priorDel,floorView,floorSet,floorAdd,floorDel,deed,setHouse,housePrice,rocYm,make,makeSheet,cal,calibrate,diff,usable,saveTemplate,forget,learned,seat:FT.seat,unitOf:FT.unitOf,structureOf:FT.structureOf,
         sheet,categories,selected,choose,copyMessage,copyFallback,copyInput,copyField};
     },
     template: `
@@ -308,7 +309,7 @@
             <div class="grid2">
               <label>房屋稅籍編號（11 碼）<input inputmode="numeric" :value="b.deedDraft?.taxNo" @input="deed(b,'taxNo',$event.target.value)" :data-testid="'d26-taxno-'+i"></label>
               <label>房屋坐落（同房屋稅單）<input :value="b.deedDraft?.houseAddress" :placeholder="b.address" @input="deed(b,'houseAddress',$event.target.value)" :data-testid="'d26-address-'+i"></label>
-              <label>公契建物價（元）<span class="inline"><input inputmode="numeric" :value="b.deedDraft?.transferPrice" @input="deed(b,'transferPrice',$event.target.value)" :data-testid="'d26-price-'+i"><button v-if="housePrice(b) && housePrice(b) !== b.deedDraft?.transferPrice" type="button" class="mini" @click="deed(b,'transferPrice',housePrice(b))">帶評定現值 {{housePrice(b)}}</button></span></label>
+              <label>公契建物價（元）<span class="inline"><input inputmode="numeric" :value="b.deedDraft?.transferPrice" @input="deed(b,'transferPrice',$event.target.value)" :data-testid="'d26-price-'+i"><button v-if="housePrice(b) && !String(b.deedDraft?.transferPrice??'').trim()" type="button" class="mini" @click="setHouse(b)">帶評定現值 {{housePrice(b)}}</button></span></label>
               <label>構造（謄本主要建材）<select :value="structureOf(b)" @change="deed(b,'structure',$event.target.value)" :data-testid="'d26-struct-'+i"><option value="">請選</option><option v-for="s in FT.STRUCTURES" :key="s">{{s}}</option></select></label>
             </div>
             <div class="scroll"><table class="d26-table"><caption>各層與附屬建物面積</caption><thead><tr><th>層別／附屬用途</th><th>面積（㎡）</th><th></th></tr></thead><tbody><tr v-for="(r,j) in floorView(b)" :key="j">
