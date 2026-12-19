@@ -9,6 +9,13 @@
    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
    <style>
+     html[data-case-signin] #app{display:none!important}
+     #hg-case-login{background:#eff4f7!important;overflow:auto;align-items:safe center!important}
+     #hg-case-login form{box-sizing:border-box;max-width:390px!important;border-top:5px solid #126860;box-shadow:0 12px 38px #17365717!important}
+     #hg-case-login .hg-portal-link{display:block;text-align:center;line-height:1.4;font-weight:650;border-radius:8px;color:#fff;background:#09675f;padding:13px 12px;text-decoration:none}
+     #hg-case-login .hg-caption{display:block;font-size:12px;letter-spacing:.12em;color:#12645c;font-weight:650}
+     #hg-case-login .hg-alt{font-size:14px;font-weight:600;color:#455e73;border-top:1px solid #dbe4ed;padding-top:14px}
+     #hg-case-login .err:empty{min-height:0;display:none}
      #hg-case-login{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif}
      #hg-case-login form{background:#fff;color:#1e293b;border-radius:12px;padding:24px;width:100%;max-width:360px;box-shadow:0 20px 50px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:12px}
      #hg-case-login h2{margin:0;font-size:19px}
@@ -60,6 +67,19 @@
            '<input id="hgCasePass" type="password" placeholder="密碼" autocomplete="current-password" required>' +
            '<div class="err"></div><button type="submit">登入</button></form>';
          wrap.querySelector('p').textContent = notice || '請用總管理的帳號與密碼登入。登入後才能讀取與存檔案件，這台裝置之後會保持登入。';
+         document.documentElement.setAttribute('data-case-signin','');
+         var root=document.getElementById('app'); if(root)root.inert=true;
+         wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');wrap.setAttribute('aria-labelledby','hgSignTitle');
+         var progress=new URLSearchParams(location.search).get('progress')==='1';
+         var heading=wrap.querySelector('h2'), caption=document.createElement('span');
+         heading.id='hgSignTitle';heading.textContent=progress?'案件進度總覽':'案件管理';
+         caption.className='hg-caption';caption.textContent='宏國地政　×　易丞地政';heading.before(caption);
+         var link=document.createElement('a');link.href='/mainmanagement/';link.target='_top';link.className='hg-portal-link';link.textContent='前往 ERP 登入 →';
+         var copy=wrap.querySelector('p');copy.textContent=notice||'登入後，依序點選「案件管理」和「案件總覽」，即可查看分工與待辦。';
+         var alt=document.createElement('span');alt.className='hg-alt';alt.textContent='只使用案件背表';
+         copy.after(link,alt);
+         wrap.querySelector('#hgCaseUser').setAttribute('aria-label','帳號');wrap.querySelector('#hgCasePass').setAttribute('aria-label','密碼');
+         wrap.querySelector('.err').setAttribute('role','alert');
          var form = wrap.querySelector('form'), err = wrap.querySelector('.err'), btn = wrap.querySelector('button');
          form.addEventListener('submit', async function (ev) {
            ev.preventDefault(); err.textContent = ''; btn.disabled = true;
@@ -76,11 +96,11 @@
              var cred = await auth.signInWithEmailAndPassword(email, pass);
              var access;
              try { access = await checkAccess(cred.user); } catch (e2) { await auth.signOut().catch(function () {}); throw e2; }
-             wrap.remove(); showBadge(access); resolve(cred.user);
+             wrap.remove(); if(root)root.inert=false;document.documentElement.removeAttribute('data-case-signin');showBadge(access); resolve(cred.user);
            } catch (e) { err.textContent = errText(e); btn.disabled = false; }
          });
          document.body.appendChild(wrap);
-         setTimeout(function () { var u = document.getElementById('hgCaseUser'); if (u) u.focus(); }, 0);
+         setTimeout(function () { var u = progress?link:document.getElementById('hgCaseUser'); if (u) u.focus({preventScroll:true}); }, 0);
        });
      }
      async function ensureLogin() {
@@ -20769,7 +20789,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
   <button class="hp-button main" @click="prog.hide" :disabled="prog.running" data-testid="hp-editor"><i class="fas fa-file-pen"></i>回背表</button>
  </div></header>
  <main class="hp-main">
-  <div v-if="prog.error&&!prog.active" class="hp-warn" role="alert">{{prog.error}}</div>
+  <div v-if="prog.error&&!prog.active" class="hp-warn" role="alert">{{prog.error}} <a v-if="!prog.person&&!prog.demo" class="hp-link" href="/mainmanagement/" target="_top">回 ERP 登入</a></div>
   <div v-else-if="prog.message&&!prog.active" class="hp-info" role="status">{{prog.message}}</div>
   <div v-if="prog.loading&&!prog.person" class="hp-empty">載入案件、承辦名冊與收件狀態中…</div>
   <template v-if="prog.person">
