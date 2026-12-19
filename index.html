@@ -20320,14 +20320,27 @@ function suggest(row,f,flow){
  const side=k=>list(f[k]).filter(x=>obj(x)&&x.role!=='代理人').map(x=>s(x.name).normalize('NFKC').replace(/\s+/g,'')).filter(x=>/[\p{L}]/u.test(x)&&x.length>=2&&!/^(買方|賣方|待定|待補|未填|未定|待確認|不詳|同上|無|姓名|代理人|[xXＯ○某]+)\d*$/.test(x));
  const buyers=side('buyers'),sellers=side('sellers'),both=!!(buyers.length&&sellers.length),overlap=buyers.some(n=>sellers.includes(n));
  const total=money(f.totalPrice,10000),paid=money(f.paymentContract,10000),priceOK=total>0&&paid>0&&paid<=total;
- const service=s(f.ledgerService),exact=flow.TYPES.includes(service)?service:'';
- const title=[f.propertyName,row['案名']].map(s).join(' '),notes=[f.notes,f.ledgerRoleNotes,f.ledgerStatus,row['備註']].map(s).join(' ');
- const mentions=unique((title+' '+service+' '+notes).match(new RegExp(flow.TYPES.slice().sort((a,b)=>b.length-a.length).join('|'),'g'))||[]);
+ // 對照紀錄簿的實際選項。複合委託、有歧義或未核對的委任，交給同仁核對主件。
+ const alias=new Map([['買賣所有權移轉登記','買賣'],['贈與所有權移轉登記','贈與'],['夫妻贈與所有權移轉登記','夫妻贈與'],['信託塗銷登記','塗銷信託']]);
+ function toType(value){
+  const label=s(value).replace(/\s+/g,'');
+  if(alias.has(label))return alias.get(label);
+  return flow.TYPES.find(t=>label===t||label===t+'登記'||t.endsWith('登記')&&label===t.slice(0,-2))||'';
+ }
+ const mandate=list(f.v44Mandates),service=s(f.ledgerService),ledger=toType(service);
+ const declared=unique(mandate.map(x=>toType(x?.service)));
+ const trusted=unique(mandate.filter(x=>x?.confirmed==='已核對'&&s(x.scrivener)&&s(x.mandateDate)&&s(x.content)&&s(x.clientName)&&s(x.clientAddress)).map(x=>toType(x.service)));
+ const explicit=unique([ledger,...declared]),exact=explicit.length===1?explicit[0]:'';
+ if(mandate.some(x=>!obj(x)||!toType(x.service)||x.confirmed!=='已核對'||!s(x.scrivener)||!s(x.mandateDate)||!s(x.content)||!s(x.clientName)||!s(x.clientAddress))||explicit.length>1||service&&!ledger||f.v44Mandates!=null&&!Array.isArray(f.v44Mandates))warnings.push('委託有多個項目或尚待核對，請先釐清主件及連件。');
+ if([f.ledgerStatus,...mandate.map(o=>o?.status)].some(x=>s(x)&&s(x)!=='受託尚未申請')||[f.ledgerApplied,f.ledgerReceipt,f.ledgerCompleted].some(x=>s(x)))warnings.push('已有辦理狀態或申請紀錄，請先核對進度。');
+ const normalized=x=>s(x).replace(/信託塗銷/g,'塗銷信託');
+ const title=[f.propertyName,row['案名']].map(normalized).join(' '),notes=[f.notes,f.ledgerRoleNotes,f.ledgerStatus,row['備註'],f.ledgerContent,...mandate.map(x=>x?.content)].map(normalized).join(' ');
+ const mentions=unique((title+' '+(ledger||service)+' '+notes).match(new RegExp(flow.TYPES.slice().sort((a,b)=>b.length-a.length).join('|'),'g'))||[]);
  const foreign=s(f.sopDraftRef)&&s(f.sopDraftRef)!=='id:'+row._caseId;
  if(list(f.v50Props).some(p=>!obj(p)||!p.common&&(!['土地','建物'].includes(p.kind)||!s(p.number||p.lotNo)&&!p.transcriptTax&&!p.transcriptBuilding)))warnings.push('作業台標的資料不完整，請核對地建號。');
  if(foreign)warnings.push('背表連結與本案不一致，請先核對案件。');
  if(/解約|取消|暫緩|暫停|停辦|中止|撤案|解除|終止|不辦|撤回|作廢|退案|未成交|非買賣|不是買賣|待定|換約|僅辦|未簽約|不買|不賣/.test(title+' '+notes+' '+service))warnings.push('案名或備註有異動訊息，請確認委託仍有效。');
- if(exact&&!row._quoteId)why.push('背表委託項目為'+exact);
+ if(trusted.length===1)why.push('已核對的委任項目為'+trusted[0]);else if(ledger&&!row._quoteId)why.push('背表委託項目為'+ledger);
  if(both&&!overlap)why.push('買賣雙方已填');if(priceOK)why.push('成交總價與簽約款已填');
  if(overlap)warnings.push('雙方有同名，請核對身分。');
  if(s(f.paymentContract)&&(!Number.isFinite(paid)||paid>total)||s(f.totalPrice)&&!Number.isFinite(total))warnings.push('請核對總價和簽約款。');
@@ -20351,9 +20364,9 @@ function suggest(row,f,flow){
  const scopeText=[scope.land?'土地':'',scope.building?'建物':''].filter(Boolean).join('、');
  const property=[scopeText?(scope.transcript?'謄本帶入欄位':'作業台標的')+'有'+scopeText:'',scope.extra.length?'背表有'+scope.extra.map(x=>x==='土地'?'地號':'建號').join('、')+'，待核標的':''].filter(Boolean).join(' · ')||'尚無標的資料';
  const target=!!(scopeText||scope.extra.length);
- let type=exact&&exact!=='買賣'&&!row._quoteId?exact:both&&priceOK&&target?'買賣':'';
+ let type=exact&&exact!=='買賣'&&(!row._quoteId||trusted.includes(exact))?exact:both&&priceOK&&target?'買賣':'';
  if(mentions.length>1||mentions.some(x=>x!==type)||type&&type!=='買賣'&&both&&priceOK||service&&!exact)warnings.push('委託項目或文字有其他案型線索，請核對主件與連件。');
- if(!type){
+ if(!type&&!warnings.length){
    if(!both)warnings.push('買賣雙方資料不齊，請核對委託內容。');
    if(!priceOK)warnings.push('缺少可核對的交易金額。');
    if(!target)warnings.push('請核對標的地號或建號。');
