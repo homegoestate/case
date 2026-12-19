@@ -113,6 +113,38 @@ table.props tr.sub td{background:#fbfdff;font-size:12px;color:#334155;line-heigh
 .files .viewer .bar{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#f1f5f9;flex-wrap:wrap}
 .files .viewer iframe{width:100%;height:75vh;border:0;display:block;background:#fff}
 .files .viewer img{max-width:100%;display:block;margin:0 auto}
+.files .file-target{margin:0 0 10px;color:#334155;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.files .file-target strong{display:block;color:var(--navy)}
+.files .filebtn input{width:100%;height:100%}
+.files .file-camera{display:none}
+.files .file-table{min-width:820px}
+.files .up .filebtn:focus-within{outline:3px solid #79cabb;outline-offset:2px}
+.files .kv{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.files .kv>div{border-radius:7px;background:#f3f7fa;padding:6px 8px;overflow-wrap:anywhere}
+.files .up .file-target strong{color:#09685f;font-size:15px}
+.files .up .row .filebtn{border-radius:7px}
+.files .file-note{overflow-wrap:anywhere}
+.files .file-actions{white-space:nowrap}
+@media (pointer:coarse),(max-width:900px){.files .file-camera{display:inline-flex}}
+@media (max-width:900px){
+  .files .up .filebtn,.files .file-actions .btn{min-height:44px;padding:9px 12px;align-items:center;justify-content:center}
+  .files .up .filebtn{display:inline-flex}
+  .files .up select,.files .up input[type=text],.files .file-table select{min-height:44px;font-size:16px;max-width:100%}
+  .files .file-table,.files .file-table tbody{display:block;width:100%;min-width:0}
+  .files .file-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .files .file-table .file-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:12px;font-size:14px}
+  .files .file-row+.file-row{border-top:1px solid var(--line)}
+  .files .file-table .file-row td{display:block;min-width:0;padding:0;border:0;overflow-wrap:anywhere}
+  .files .file-row .file-name{grid-column:1/-1;grid-row:1;font-weight:700}
+  .files .file-row .file-by,.files .file-row .file-note,.files .file-row .file-actions{grid-column:1/-1}
+  .files .file-row .file-by{color:#475569;font-size:13px}
+  .files .file-row .file-by::before{content:"上傳　"}
+  .files .file-row .file-note:not(:empty)::before{content:"備註　"}
+  .files .file-table .file-row .file-note:empty{display:none}
+  .files .file-table .file-row .file-actions{display:flex;gap:8px;flex-wrap:wrap;white-space:normal}
+  .files .file-actions .btn{font-size:14px}
+  .files .file-actions .btn:last-child:not(:first-child){margin-left:auto}
+}
 .ck{margin-top:12px;border:1px solid #93c5fd;border-radius:10px;padding:10px 12px;background:#f8fbff}
 .ck .ck-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ck .ck-prog{height:6px;background:#e2e8f0;border-radius:3px;margin:8px 0;overflow:hidden}
@@ -335,6 +367,20 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 .roc>input.roc-native{position:absolute!important;right:0;bottom:0;width:1px!important;min-width:1px!important;height:1px!important;padding:0!important;border:0!important;opacity:0;pointer-events:none}
 .inline .roc{flex:1}.flow-docs-table .roc{width:112px}.flow-docs-table .roc>input[type=text]{padding:4px 5px;font-size:12.5px}.flow-docs-table .roc-btn{padding:4px 5px}.d14-filing .roc{width:150px}
 .tabs{flex-wrap:wrap}
+/* 從案件總覽定位本案的收件／紙本檢核，欄位仍交由既有作業台編輯。 */
+.progress-strip{position:sticky;top:4px;z-index:8;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid #99c9d6;border-left:4px solid #137386;border-radius:9px;background:#f0fbff;color:#174454;box-shadow:0 3px 10px #173b5414}
+.progress-strip .notice{flex:1 1 240px;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.progress-strip .notice b{display:block;margin-bottom:2px;max-height:3em;line-height:1.5;overflow-y:auto}
+.progress-strip .notice span{display:block;max-height:4.7em;overflow-y:auto;line-height:1.5}
+.progress-strip .actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.progress-strip .save{width:100%;max-height:5.5em;overflow-y:auto;overflow-wrap:anywhere}
+.progress-strip a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.progress-strip.warn{border-color:#e5b567;background:#fff9ec;color:#854d0e}
+[data-progress-target]{outline:2px solid #087d90;outline-offset:2px}
+.flow-chk[data-progress-target],.flow-docs-table tr[data-progress-target] td{background:#e2f5fa;opacity:1}
+.flow-docs-table tr[data-progress-target] td:first-child{box-shadow:inset 3px 0 #087d90}
+.flow-docs-table tr[data-progress-target] input[type=checkbox]:focus,.flow-chk[data-progress-target] input:focus{outline:2px solid #087d90;outline-offset:2px}
+@media(max-width:560px){.progress-strip{top:0;padding:8px}.progress-strip .actions .btn{min-height:38px;padding:5px 9px}.progress-strip .notice span{max-height:3em}.progress-strip .save{max-height:3.5em}}
 </style>
 <style>
 .online-desk fieldset{border:0;padding:0;margin:0;min-width:0}
@@ -429,6 +475,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       <a href="#" @click.prevent="openFeedback()" data-testid="desk-fb-link">意見回報{{ fbBadge ? '（' + fbBadge + ' 則新回覆）' : '' }}</a>
       <a href="#" :class="{on: view === 'feedback'}" @click.prevent="openFbView" data-testid="desk-fb-view-link">回報紀錄{{ fbOpenCount ? '（待處理 ' + fbOpenCount + '）' : '' }}</a>
       <a href="#" :class="{on: view === 'today'}" @click.prevent="view = 'today'" data-testid="desk-today-link">今天要處理</a>
+      <a :href="progressHref" @click="guardProgressExit" data-testid="desk-progress-link">我的案件總覽</a>
       <a href="#" :class="{on: view === 'roster'}" @click.prevent="toggleRoster" data-testid="desk-roster-link">{{ view === 'roster' ? '回到案件' : '客戶名冊' }}</a>
       <a href="./" target="_blank" rel="noopener">開啟背表</a>
       <a href="../mainmanagement/" target="_blank" rel="noopener">總管理</a>
@@ -480,11 +527,12 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         <button type="button" :class="{on: scope === 'due'}" @click="scope = 'due'" data-testid="d12-scope-due" title="進行中且法定期限 7 天內、已逾期或補正中">期限警示 {{ counts.due }}</button>
         <button type="button" :class="{on: scope === 'mine'}" @click="scope = 'mine'" data-testid="d12-scope-mine" :title="'承辦欄含「' + myName + '」的進行中案件'">我的 {{ counts.mine }}</button>
         <button type="button" :class="{on: scope === 'unpaid'}" @click="scope = 'unpaid'" data-testid="d13-scope-unpaid" title="已設定應收（報價或手填）且代書費還沒收齊的案件，含已結案">未收款 {{ counts.unpaid }}</button>
-        <button type="button" class="btn sm" style="margin-left:auto" @click="loadCases" :disabled="loading">{{ loading ? '載入中…' : '重新載入' }}</button>
+        <button type="button" class="btn sm" style="margin-left:auto" @click="loadCases" :disabled="loading || saving">{{ loading ? '載入中…' : '重新載入' }}</button>
       </div>
       <div v-if="loadError" class="alert">{{ loadError }}</div>
+      <div v-if="caseChoiceError" class="alert" role="alert" data-testid="desk-case-warning">{{ caseChoiceError }}</div>
       <ul class="list" data-testid="desk-list">
-        <li v-for="c in filtered" :key="c._caseId || c['編號']" :class="{on: sel && sel.row === c}" @click="view = 'case'; openCase(c)">
+        <li v-for="(c, i) in filtered" :key="c._caseId && !duplicateCaseIds.has(c._caseId) ? c._caseId : 'row:' + i" :class="{on: sel && sel.row === c}" @click="view = 'case'; openCase(c)">
           <div class="t">{{ c['編號'] }}　{{ c['案名'] || '（未填案名）' }}</div>
           <div class="s">{{ c['地址'] || '' }}</div>
           <div class="s">簽約 {{ c['簽約日'] || '—' }}｜承辦 {{ c['承辦'] || '—' }}</div>
@@ -599,6 +647,24 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       </div>
       <flow-today v-else-if="view === 'today' || !sel" :rows="cases" :get-form="rowForm" :track="rowTrack" :is-mine="isMine" :name="myName" :loading="loading" :busy="todayBusy" :msg="todayMsg" :agents="scrivenerOptions" :agent="agentPref" @agent="setAgentPref" @fill="fillFromToday" @open="openFromToday"></flow-today>
       <template v-else>
+        <div v-if="progressTarget" class="progress-strip" :class="{warn: progressTarget.warn}" data-testid="desk-progress-target">
+          <div class="notice" role="status">
+            <b>{{ sel.row['編號'] || '未編號' }}　{{ sel.row['案名'] || '（未填案名）' }} · {{ progressTarget.title }}</b>
+            <span>{{ progressTarget.text }}</span>
+          </div>
+          <div class="actions">
+            <button v-if="progressTarget.anchor" type="button" class="btn" @click="focusProgressTarget" data-testid="desk-progress-focus">定位</button>
+            <button type="button" class="btn primary" @click="saveCase" :disabled="saving || loading || !dirty || !!sel.blocked || !!fileTargetError" data-testid="desk-progress-save">{{ saving ? '存檔中…' : '存檔' }}</button>
+            <a :href="progressHref" @click="guardProgressExit" class="btn" data-testid="desk-progress-back">回案件總覽</a>
+          </div>
+          <div v-if="(dirty || saveMsg.msg) && !fileTargetError && !sel.blocked" class="save" role="status" :class="{dirty: saveMsg.ok && dirty, err: !saveMsg.ok}" data-testid="desk-progress-save-msg">{{ saveMsg.ok && dirty && !saving ? '尚未存檔，確認後請按存檔。' : saveMsg.msg }}</div>
+        </div>
+        <div v-else-if="fromProgress" class="progress-strip" data-testid="desk-progress-return">
+          <div class="notice"><b>{{ sel.row['編號'] || '未編號' }}　{{ sel.row['案名'] || '（未填案名）' }}</b>
+            <span v-if="fileTargetError || saving || dirty">{{ fileTargetError || (saving ? '正在存檔，請稍候。' : '本案有尚未存檔的修改。') }}</span>
+          </div>
+          <div class="actions"><a :href="progressHref" @click="guardProgressExit" class="btn" data-testid="desk-progress-back">回案件總覽</a></div>
+        </div>
         <div class="card">
           <div class="head">
             <div>
@@ -608,7 +674,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             <div class="actions">
               <span class="save" :class="{dirty: saveMsg.ok && dirty, err: !saveMsg.ok}" data-testid="desk-save-msg">{{ saveMsg.ok && dirty ? '有尚未存檔的修改' : saveMsg.msg }}</span>
               <button type="button" class="btn" @click="reloadCase" :disabled="saving">重新載入此案</button>
-              <button type="button" class="btn primary" @click="saveCase" :disabled="saving || !dirty || !!sel.blocked" data-testid="desk-save">{{ saving ? '存檔中…' : '存檔' }}</button>
+              <button type="button" class="btn primary" @click="saveCase" :disabled="saving || loading || !dirty || !!sel.blocked || !!fileTargetError" data-testid="desk-save">{{ saving ? '存檔中…' : '存檔' }}</button>
             </div>
           </div>
           <div v-if="unsavedLong && !draft" class="flow-draft" role="status" data-testid="d28-unsaved">這件有修改超過 5 分鐘還沒存檔。作業台不在電腦留草稿，關掉就要重打，請按「存檔」或 Ctrl＋S。</div>
@@ -665,7 +731,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           <button type="button" :class="{on: tab === 'reply'}" @click="tab = 'reply'" data-testid="desk-tab-reply">客戶回覆</button>
         </div>
 
-        <div class="card" v-if="tab === 'flow'" data-testid="desk-flow"><flow-case :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked" @jump="flowJump"></flow-case></div>
+        <div class="card" v-if="tab === 'flow'" data-testid="desk-flow" :inert="!!sel.blocked || saving || !!fileTargetError"><flow-case ref="flowPanel" :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked || saving || !!fileTargetError" @jump="flowJump"></flow-case></div>
         <div class="card" v-if="tab === 'money'" data-testid="desk-money"><flow-money :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked"></flow-money></div>
         <div class="card" v-show="tab === 'online'" data-testid="desk-online">
           <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" :agent-person="onlineAgentPerson" v-model:task="filingTask" @forms="openFilingField"></online-desk>
@@ -1063,9 +1129,9 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
         <div class="card files" v-show="tab === 'files'" data-testid="desk-files">
           <div class="head">
-            <h3 style="margin:0">文件（原始檔留存）</h3>
+            <h3 style="margin:0">本案文件</h3>
             <div class="actions">
-              <button type="button" class="btn" @click="loadFiles" :disabled="fl.loading || !sel.caseId">{{ fl.loading ? '讀取中…' : '重新整理' }}</button>
+              <button type="button" class="btn" @click="loadFiles" :disabled="fl.loading || !sel.caseId || !!fileTargetError">{{ fl.loading ? '讀取中…' : '重新整理' }}</button>
             </div>
           </div>
           <div v-if="!sel.caseId" class="alert warn" style="margin-top:10px" data-testid="desk-files-noid">
@@ -1074,14 +1140,20 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             <template v-else>按「存檔並產生案件編號」即可（只替雲端這件案件補上編號{{ dirty ? '，並一起存入畫面上尚未存檔的修改' : '' }}）。
               <button type="button" class="btn sm" @click="saveCase" :disabled="saving">{{ saving ? '存檔中…' : '存檔並產生案件編號' }}</button></template>
           </div>
+          <div v-if="fileTargetError" role="alert" class="alert" data-testid="desk-files-ambiguous">{{ fileTargetError }}</div>
           <div v-if="fl.error" class="alert" style="margin-top:10px">{{ fl.error }}</div>
-          <template v-if="sel.caseId">
-            <div class="up" data-testid="desk-files-upload">
+          <template v-if="sel.caseId && !fileTargetError">
+            <div class="up" :key="sel.caseId" data-testid="desk-files-upload">
+              <p class="file-target" data-testid="desk-files-target" aria-live="polite">
+                <strong>{{ sel.row['編號'] }}　{{ sel.row['案名'] || sel.row['地址'] || '（未填案名）' }}　／　這次上傳「{{ KIND_NAME[fl.kind] }}」</strong>
+                先核對案名與分類。選檔後會上傳至本案，照片或掃描檔可能壓縮，請另存原件。
+              </p>
               <div class="row">
                 <b style="color:var(--navy)">上傳</b>
                 <label>分類 <select v-model="fl.kind" :disabled="fl.busy" data-testid="desk-files-kind"><option v-for="k in FILE_KINDS" :key="k.id" :value="k.id">{{ k.name }}</option></select></label>
                 <input v-model="fl.note" type="text" maxlength="200" :disabled="fl.busy" placeholder="備註（選填，例如：簽約版、賣方身分證正反面）" style="flex:1;min-width:200px" data-testid="desk-files-note">
-                <span class="btn filebtn primary">{{ fl.busy ? '處理中…' : '選擇檔案（PDF、照片）' }}<input type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple @change="onCaseFiles" :disabled="fl.busy" data-testid="desk-files-input"></span>
+                <span class="btn filebtn primary">{{ fl.busy ? '處理中…' : '選擇檔案（PDF、照片）' }}<input type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple @change="onCaseFiles" :disabled="fl.busy" aria-label="選擇檔案（PDF、照片）" data-testid="desk-files-input"></span>
+                <label class="btn filebtn file-camera">手機拍照<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" @change="onCaseFiles" :disabled="fl.busy" aria-label="手機拍照" data-testid="desk-files-camera"></label>
               </div>
               <div class="row muted" style="margin-top:6px;font-size:13px">
                 <label><input type="checkbox" v-model="fl.compress" :disabled="fl.busy"> 掃描檔超過 3 MB 時自動壓縮（建議，省雲端空間）</label>
@@ -1095,21 +1167,21 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
               <div><b>已作廢</b>{{ filesSum.voidCount }} 份 <label v-if="filesSum.voidCount" class="muted" style="font-weight:400"><input type="checkbox" v-model="fl.showVoid"> 顯示</label></div>
             </div>
             <div class="tw" style="margin-top:10px">
-              <table class="props" style="min-width:820px" data-testid="desk-files-table">
+              <table class="props file-table" data-testid="desk-files-table">
                 <thead><tr><th>分類</th><th>檔名</th><th>大小</th><th>上傳</th><th>備註</th><th></th></tr></thead>
                 <tbody>
-                  <tr v-for="r in filesShown" :key="r.file_id" :style="r.void ? 'color:#94a3b8' : ''">
+                  <tr v-for="r in filesShown" class="file-row" :key="r.file_id" :style="r.void ? 'color:#94a3b8' : ''">
                     <td>
-                      <select v-if="!r.void" :value="r.kind" @change="setFileKind(r, $event.target.value)" style="padding:3px 4px">
+                      <select v-if="!r.void" aria-label="文件分類" :value="r.kind" @change="setFileKind(r, $event.target.value)" style="padding:3px 4px">
                         <option v-for="k in FILE_KINDS" :key="k.id" :value="k.id">{{ k.name }}</option>
                       </select>
                       <template v-else>{{ KIND_NAME[r.kind] || r.kind }}</template>
                     </td>
-                    <td style="word-break:break-all">{{ r.name }}<span v-if="r.watermark" class="tag" style="margin-left:6px">已加浮水印</span><span v-if="r.void" class="tag no" style="margin-left:6px">已作廢：{{ r.void_reason }}</span></td>
+                    <td class="file-name" style="word-break:break-all">{{ r.name }}<span v-if="r.watermark" class="tag" style="margin-left:6px">已加浮水印</span><span v-if="r.void" class="tag no" style="margin-left:6px">已作廢：{{ r.void_reason }}</span></td>
                     <td>{{ fsz(r.size) }}</td>
-                    <td>{{ r.created_by || '' }} {{ shortTime(r.created_at) }}</td>
-                    <td>{{ r.note }}</td>
-                    <td style="white-space:nowrap">
+                    <td class="file-by">{{ r.created_by || '' }} {{ shortTime(r.created_at) }}</td>
+                    <td class="file-note">{{ r.note }}</td>
+                    <td class="file-actions">
                       <button type="button" class="btn sm" @click="viewFile(r)" data-testid="desk-files-view">開啟</button>
                       <button v-if="canOcr(r)" type="button" class="btn sm" @click="openContractOcr(r)" :disabled="ck.busy" data-testid="desk-files-ocr">辨識合約</button>
                       <button v-if="canTranscript(r)" type="button" class="btn sm" @click="importFromCaseFile(r)" :disabled="imp.busy" data-testid="desk-files-transcript">帶入謄本</button>
@@ -1200,15 +1272,16 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
             </div>
           </template>
           <p class="note">合約書可按「辨識合約」：在這台電腦上讀出總價款、各期款、簽約日、履保帳號，核對後帶入背表欄位（不送外部、不用付費）。謄本可按「帶入謄本」：讀出標的、共有部分與所有權人，到「登記表單」核對後帶入。</p>
-          <p class="note">檔案存在事務所的雲端私人檔案區，只有背表名單內、已登入的同仁看得到，網路上沒有公開連結。檔案會先在這台電腦處理（照片縮成適合閱讀的大小、身分證件加浮水印、大的掃描檔壓縮）再上傳。放錯檔案請按「作廢」：不會刪除、作廢後不能恢復。</p>
+          <p class="note">檔案存在事務所的雲端私人檔案區，只有背表名單內、已登入的同仁看得到，網路上沒有公開連結。檔案會先在這台電腦處理（照片縮成適合閱讀的大小、身分證件加浮水印、大的掃描檔壓縮）再上傳。放錯檔案請按「作廢」。檔案仍保留供查核，作廢後無法取消。</p>
         </div>
 
         <div class="card" v-show="tab === 'receipts'" data-testid="desk-receipts">
           <div class="head">
-            <h3 style="margin:0">收據（宏國／易丞收據系統）</h3>
+            <h3 style="margin:0">收費、報價與收據</h3>
             <div class="actions">
               <button type="button" class="btn" @click="loadReceipts" :disabled="rcpt.loading || !sel.caseId">{{ rcpt.loading ? '讀取中…' : '重新整理' }}</button>
-              <button type="button" class="btn primary" @click="newReceipt('buyer')" :disabled="!sel.caseId" data-testid="desk-rcpt-buyer">開新收據：買方</button>
+              <button type="button" class="btn" @click="openCaseQuote" :disabled="!sel.caseId || !!fileTargetError || !!sel.blocked || dirty || saving" data-testid="desk-case-quote">本案報價</button>
+          <button type="button" class="btn primary" @click="newReceipt('buyer')" :disabled="!sel.caseId" data-testid="desk-rcpt-buyer">開新收據：買方</button>
               <button type="button" class="btn primary" @click="newReceipt('seller')" :disabled="!sel.caseId" data-testid="desk-rcpt-seller">開新收據：賣方</button>
             </div>
           </div>
@@ -1260,7 +1333,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
                     <td>{{ money(r.received) }}</td><td>{{ money(r.total) }}</td>
                     <td>{{ RSTATUS[r.status] || r.status }}{{ r.latest_version ? ' 第' + r.latest_version + '版' : '' }}{{ r.test ? '（測試）' : '' }}</td>
                     <td>{{ r.updated_by || '' }} {{ shortTime(r.updated_at) }}</td>
-                    <td><button type="button" class="btn sm" @click="openReceipt(r.receipt_id)">開啟</button></td>
+                    <td><button type="button" class="btn sm" data-testid="desk-linked-receipt" :disabled="!!r.test || r.status==='void' || !!fileTargetError || !!sel.blocked || dirty || saving" @click="openReceipt(r.receipt_id,true)">開啟</button></td>
                   </tr>
                   <tr v-if="!rcpt.rows.length"><td colspan="9" class="muted" style="text-align:center;padding:14px">{{ rcpt.loading ? '讀取中…' : '此案在雲端還沒有收據。' }}</td></tr>
                 </tbody>
@@ -1322,13 +1395,24 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
     if (!res.ok) throw new Error((data && (data.message || data.hint)) || text || ('HTTP ' + res.status));
     return data;
   }
-  async function fetchPayload() {
-    const rows = await api(`${ENDPOINT}&select=payload`);
-    if (!Array.isArray(rows) || !rows.length) throw new Error('目前登入的帳號沒有案件讀取權限，請聯絡楊翊晟。');
+  // 每次讀取把版本與同批案件一起交給呼叫端。其他分頁或檔案查核的讀取不能替換這次存檔的版本。
+  function caseRevision(rows) {
+    const version = rows?.[0]?.hg_revision;
+    if (!Array.isArray(rows) || rows.length !== 1 || rows[0]?.id !== 1 ||
+        typeof version !== 'string' || !/^[1-9]\d{0,9}$/.test(version) || Number(version)>4294967295) {
+      throw new Error('無法確認案件資料的版本或識別碼，請重新載入後核對。');
+    }
+    return version;
+  }
+  async function fetchCaseSnapshot() {
+    const rows = await api(`${ENDPOINT}&select=id,payload,hg_revision:xmin`);
+    if (Array.isArray(rows) && !rows.length) throw new Error('查無可讀取的案件資料，請核對登入權限。');
+    const revision = caseRevision(rows);
     const payload = rows[0].payload;
     if (!Array.isArray(payload) || payload.some(c => !c || typeof c !== 'object' || Array.isArray(c))) throw new Error('雲端案件資料格式異常，已停止。');
-    return payload;
+    return { payload, revision };
   }
+  async function fetchPayload() { return (await fetchCaseSnapshot()).payload; }
 
   createApp({
     components: { OnlineDesk: HGOnlineDesk.component, ImportEvidence: HGImportReview.evidenceComponent, 'hg-reg-notes': window.HGRegNotes?.component || { template: '<p class="muted">備註引用未載入，仍可直接編輯申請書備註。</p>' }, DeskTaxInputs: HGDeskTax.inputs,
@@ -1337,6 +1421,16 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const cases = ref([]), loading = ref(false), loadError = ref(''), loadedAt = ref('');
       const q = ref(''), scope = ref('active');
       const sel = ref(null), w = ref(null), snap = ref('');
+      const duplicateCaseIds = ref(new Set()), caseChoiceError = ref('');
+      const duplicateWarning = '案件系統編號重複，無法確認是哪一案。請先核對案件，暫停讀取及上傳文件。';
+      const fileTargetError = computed(() => {
+        if (caseChoiceError.value) return caseChoiceError.value;
+        if(loadError.value) return '案件清單讀取失敗，請重新載入後再歸檔。';
+        const id = sel.value && sel.value.caseId;
+        if (!id) return '';
+        if (duplicateCaseIds.value.has(id)) return duplicateWarning;
+        return cases.value.some(c => c._caseId === id) ? '' : '案件已封存或不在清單中，請重新選案。';
+      });
       const saving = ref(false), saveMsg = ref({ ok: true, msg: '' });
       const genBusy = ref(''), genMsg = ref('');
       const tax = HGDeskTax.useTax(w);
@@ -1456,6 +1550,14 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         loading.value = true; loadError.value = '';
         try {
           const payload = await fetchPayload();
+          // 封存案也列入編號查重，避免兩案共用同一文件位置。
+          const ids = new Set(), duplicates = new Set();
+          for (const c of payload) {
+            if (!c._caseId) continue;
+            if (ids.has(c._caseId)) duplicates.add(c._caseId);
+            ids.add(c._caseId);
+          }
+          duplicateCaseIds.value = duplicates;
           const list = payload.filter(c => !c._archived);
           const num = s => { const m = String(s || '').match(/(\d+)$/); return m ? Number(m[1]) : 0; };
           list.sort((a, b) => (trim(a['結案時間']) ? 1 : 0) - (trim(b['結案時間']) ? 1 : 0) || num(b['編號']) - num(a['編號']));
@@ -1468,15 +1570,22 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       };
 
       const dirty = computed(() => !!w.value && (stable(deskSubset(w.value)) !== snap.value || ccDirty()));
-      const confirmLeave = () => !dirty.value || confirm('這件案件有尚未存檔的修改，確定要放棄嗎？');
+      const confirmLeave = () => { if(fl.value.busy){alert('文件正在歸檔，請等候完成。');return false;} return !dirty.value || confirm('這件案件有尚未存檔的修改，確定要放棄嗎？'); };
 
       const buildForm = row => {
         let f = null; try { f = row._form_json ? JSON.parse(row._form_json) : null; } catch (e) { f = null; }
+        if (!f || typeof f !== 'object' || Array.isArray(f)) f = null;
+        const reg = f?.v50Reg;
+        const badDocs = reg?.docs != null && (!Array.isArray(reg.docs) || reg.docs.some(d => !d || typeof d !== 'object' || Array.isArray(d)));
+        const badReg = reg != null && (typeof reg !== 'object' || Array.isArray(reg) ||
+          (reg.checks != null && (typeof reg.checks !== 'object' || Array.isArray(reg.checks))));
         const blocked = !f ? '此案件是舊格式（沒有完整表單快照），請先在背表開啟並存檔一次，再回作業台。'
+          : badDocs || badReg ? '本案收件資料格式異常，已暫停修改。請先核對原始紀錄。'
           : (!row._caseId && findByKey(cases.value, caseKey(row)).length !== 1) ? '此舊案無法唯一辨識，請先在背表開啟並存檔一次，再回作業台。' : '';
         f = f || {};
         if (!Array.isArray(f.v50Props)) f.v50Props = [];
         f.v50Reg = { ...REG_DEFAULT, ...(f.v50Reg || {}) };
+        if (badDocs) f.v50Reg.docs = [];
         if (!f.v50Reg.feePlan || typeof f.v50Reg.feePlan !== 'object') f.v50Reg.feePlan = { buyer: '', seller: '', note: '' };
         if (!Array.isArray(f.v44Filings)) f.v44Filings = [];
         if (!f.v50Reg.pc || typeof f.v50Reg.pc !== 'object') f.v50Reg.pc = { reviewDate: '', landPrice: '', buildPrice: '', parking: '', penaltyPct: '15', handoverNote: '', other: '' };
@@ -1499,7 +1608,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         clearImport();
         if (sel.value && !draft.value) draftRemove(sel.value.key);
         const { f, blocked } = buildForm(row);
-        if (sel.value?.key !== caseKey(row)) filingTask.value = 'tax';
+        if (sel.value?.key !== caseKey(row)) { filingTask.value = 'tax'; progressTask.value = ''; }
         sel.value = { key: caseKey(row), caseId: row._caseId || '', row, base: stable(row), blocked };
         w.value = f; snap.value = stable(deskSubset(f));
         ckLoadRecord(row); fbTrack = [];
@@ -1507,34 +1616,67 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         draftLoad();
         syncCaseUrl(row._caseId);
       };
-      const openCase = c => { if (saving.value) return; if (sel.value && sel.value.key === caseKey(c)) return; if (!confirmLeave()) return; openRow(c); };
+      const openCase = c => {
+        if (saving.value || loading.value) return;
+        
+        if (c._caseId && duplicateCaseIds.value.has(c._caseId)) { caseChoiceError.value = duplicateWarning; return; }
+        caseChoiceError.value = '';
+        if (sel.value && sel.value.key === caseKey(c)) return;
+        if (!confirmLeave()) return;
+        openRow(c);
+      };
       const reloadCase = async () => {
-        if (!sel.value || saving.value || !confirmLeave()) return;
+        if (!sel.value || saving.value || loading.value || !confirmLeave()) return;
+        
         await loadCases();
+        if (fileTargetError.value) { saveMsg.value = { ok: false, msg: fileTargetError.value }; return; }
         const found = findByKey(cases.value, sel.value.key), row = found.length === 1 ? found[0] : null;
         if (!row) { saveMsg.value = { ok: false, msg: '雲端找不到這件案件（可能已封存）。' }; return; }
         openRow(row); saveMsg.value = { ok: true, msg: '已重新載入' };
       };
 
+      // 只動收件、紙本檢核、補正或登記原因時，不把開案預設值、當事人摘要等無關資料寫回舊案。
+      function flowOnlyEdit(remote, f) {
+        if (ccDirty() || ckApplied.size || !snap.value) return null;
+        const initial = JSON.parse(snap.value), after = clone(deskSubset(f)), changes = {};
+        for (const field of ['type', 'docs', 'checks', 'fixLog', 'attachments', 'causeDate', 'contractDate']) {
+          if (stable(initial.v50Reg[field]) !== stable(after.v50Reg[field])) changes[field] = after.v50Reg[field];
+          delete initial.v50Reg[field]; delete after.v50Reg[field];
+        }
+        if (!Object.keys(changes).length || stable(initial) !== stable(after)) return null;
+        const raw = JSON.parse(remote._form_json);
+        raw.v50Reg = { ...raw.v50Reg, ...changes };
+        return raw;
+      }
+
       // 只改選定的一件：先讀最新雲端，確認這件沒有被別人改過，再替換這一件後寫回。
       const saveCase = async () => {
         if (!sel.value || saving.value || sel.value.blocked) return;
+        if (loading.value || fileTargetError.value) {
+          saveMsg.value = { ok: false, msg: fileTargetError.value || '案件清單讀取中，請稍後再存檔。' }; return;
+        }
         saving.value = true; saveMsg.value = { ok: true, msg: '存檔中…' };
+        let verifying = false;
         try {
-          const payload = await fetchPayload();
+        const underLock = async () => {
+          const { payload, revision } = await fetchCaseSnapshot();
           const matches = findByKey(payload, sel.value.key);
           if (matches.length !== 1) throw new Error(matches.length ? '雲端有多件相同的舊案，無法確定是哪一件，未存檔；請先在背表開啟並存檔一次。' : '雲端找不到這件案件（可能已封存、刪除或在背表改過），未存檔；請按「重新載入此案」。');
           const remote = matches[0], idx = payload.indexOf(remote);
+          if (remote._archived) throw new Error('本案已封存，未存檔。請重新選案。');
           if (stable(remote) !== sel.value.base) throw new Error(`這件案件在您開啟後已被修改（${remote._updatedBy || '其他同仁'} ${remote._updatedAt || ''}）。為避免覆蓋，這次沒有存檔；請記下修改，按「重新載入此案」後再改。`);
           const before = payload.length, f = clone(w.value), next = clone(remote), a = window.hgCaseAccess || {};
           if (!next._caseId) next._caseId = (crypto.randomUUID ? crypto.randomUUID() : 'case-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-          next._form_json = JSON.stringify(HGFlow.prune(clone(f)));
-          next._sellers_json = JSON.stringify(f.sellers); next._buyers_json = JSON.stringify(f.buyers);
-          next['地建號'] = f.landBuildNo;
-          next['客戶姓名(買/賣方)'] = `${f.sellers.map(s => s.name).join('、')}、${f.buyers.map(b => b.name).join('、')}`;
-          next['買方詳細資訊'] = f.buyers.map(b => `${b.name}(${b.phone})`).join('、');
-          next['賣方詳細資訊'] = f.sellers.map(s => `${s.name}(${s.phone})`).join('、');
-          ckMirror(next, f);
+          const flowEdit = flowOnlyEdit(remote, f);
+          next._form_json = JSON.stringify(flowEdit || HGFlow.prune(clone(f)));
+          if (!flowEdit) {
+            next._sellers_json = JSON.stringify(f.sellers); next._buyers_json = JSON.stringify(f.buyers);
+            next['地建號'] = f.landBuildNo;
+            next['客戶姓名(買/賣方)'] = `${f.sellers.map(s => s.name).join('、')}、${f.buyers.map(b => b.name).join('、')}`;
+            next['買方詳細資訊'] = f.buyers.map(b => `${b.name}(${b.phone})`).join('、');
+            next['賣方詳細資訊'] = f.sellers.map(s => `${s.name}(${s.phone})`).join('、');
+            ckMirror(next, f);
+          }
           const changed = [...new Set([...Object.keys(remote), ...Object.keys(next)])].filter(k => !['_auditTrail', '_updatedBy', '_updatedAt', '_updatedRole', '_lastAction', '_updateCount'].includes(k) && String(remote[k] ?? '') !== String(next[k] ?? '')).slice(0, 30);
           let trail = []; try { trail = Array.isArray(remote._auditTrail) ? remote._auditTrail : JSON.parse(remote._auditTrail || '[]'); } catch (e) { trail = []; }
           const who = a.employee || a.account || '作業台同仁', time = nowText();
@@ -1542,13 +1684,29 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           Object.assign(next, { _updatedBy: who, _updatedRole: '地政士作業台', _updatedAt: time, _lastAction: '作業台修改', _updateCount: (parseInt(remote._updateCount || 0, 10) || 0) + 1, _auditTrail: JSON.stringify(trail.slice(-120)) });
           const out = payload.slice(); out[idx] = next;
           if (out.length !== before) throw new Error('案件數異常，已停止。');
-          const written = await api(`${ENDPOINT}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ payload: out }) });
-          if (!Array.isArray(written) || written.length !== 1) throw new Error('雲端沒有寫入（目前帳號可能沒有存檔權限），請聯絡楊翊晟。');
-          const li = cases.value.indexOf(sel.value.row); if (li > -1) cases.value.splice(li, 1, next);
+          verifying = true;
+          const written = await api(`${ENDPOINT}&xmin=eq.${encodeURIComponent(revision)}&select=id`, {
+            method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ payload: out })
+          });
+          if (Array.isArray(written) && !written.length) {
+            verifying = false;
+            throw new Error('案件資料已更新或帳號無存檔權限，本次未寫入。請記下修改，重新載入此案核對。');
+          }
+          if (!Array.isArray(written) || written.length!==1 || written[0]?.id!==1) throw new Error('雲端未確認寫入。');
+          const confirmed = await fetchCaseSnapshot();
+          // 其他案件可能在讀回前又被更新。允許後續版本，但本案仍須唯一且與送出的內容完全相同。
+          if (confirmed.revision.toLowerCase() === revision.toLowerCase()) throw new Error('重讀結果仍為存檔前的資料版本。');
+          const readback = findByKey(confirmed.payload, caseKey(next));
+          if (readback.length !== 1 || readback[0]._archived || stable(readback[0]) !== stable(next)) throw new Error('重讀資料與這次修改不符。');
+          verifying = false;
+          const li = cases.value.findIndex(row => caseKey(row) === sel.value.key); if (li > -1) cases.value.splice(li, 1, next);
           sel.value = { ...sel.value, key: caseKey(next), caseId: next._caseId, row: next, base: stable(next) }; snap.value = stable(deskSubset(f)); ckAfterSave(); draftRemove(sel.value.key); draft.value = null; try { fbAfterSave(); } catch (e) {}
           syncCaseUrl(next._caseId);
           saveMsg.value = { ok: true, msg: `已存檔 ${time.slice(11, 16)}（變更 ${changed.length} 欄）` };
-        } catch (e) { saveMsg.value = { ok: false, msg: '存檔失敗：' + e.message }; }
+        };
+        if(navigator.locks?.request) await navigator.locks.request('homego-case-nexus-1', {mode:'exclusive'}, underLock);
+        else await underLock();
+        } catch (e) { saveMsg.value = { ok: false, msg: (verifying ? '已送出，尚未確認存檔結果。請先記下修改，重新載入此案核對，勿重複送出。' : '存檔失敗：') + e.message }; }
         finally { saving.value = false; }
       };
 
@@ -1819,8 +1977,14 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D2 收據分頁（Claude 2026-11-17）：只讀雲端 case_receipts；開收據到收據系統新分頁
       const tab = ref('forms'), fromFiling = ref(false), filingTask = ref('tax');
+      const progressTask = ref(''), flowPanel = ref(null);
+      const progressFlags = new URLSearchParams(location.search).getAll('progress');
+      const fromProgress = progressFlags.length === 1 && progressFlags[0] === '1';
       watch(() => sel.value?.key, () => { fromFiling.value = false; });
-      watch(tab, value => { if (value !== 'forms') fromFiling.value = false; });
+      watch(tab, value => {
+        if (value !== 'forms') fromFiling.value = false;
+        if (value !== 'flow' && !(value==='forms'&&progressTask.value==='linked')) progressTask.value = '';
+      });
       async function openFilingField(id) {
         fromFiling.value = true;
         tab.value = 'forms';
@@ -1850,6 +2014,12 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       function syncCaseUrl(id) {
         const params = new URLSearchParams();
         if (id) params.set('case', id);
+        if (fromProgress) params.set('progress', '1');
+        if (tab.value === 'files' || tab.value === 'receipts') params.set('tab', tab.value);
+        if (tab.value === 'flow' || tab.value==='forms' && progressTask.value==='linked') {
+          params.set('tab', 'flow');
+          if (id && progressTask.value && progressTask.value !== 'invalid') params.set('task', progressTask.value);
+        }
         if (tab.value === 'online') {
           params.set('tab', 'online');
           if (filingTask.value !== 'tax') params.set('task', filingTask.value);
@@ -1876,8 +2046,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         } catch (e) { if (sel.value && sel.value.caseId === id) rcpt.value = { ...rcpt.value, loading: false, error: '收據讀取失敗：' + e.message }; }
       };
       const openWin = url => { const win = window.open(url, '_blank'); if (win) { try { win.opener = null; } catch (e) {} } else alert('瀏覽器擋住了新分頁，請允許此網站開啟新分頁後再按一次。'); };
-      const newReceipt = side => { if (sel.value && sel.value.caseId) openWin('/receipts/?case=' + encodeURIComponent(sel.value.caseId) + '&side=' + side); };
-      const openReceipt = id => openWin('/receipts/?receipt=' + encodeURIComponent(id));
+      const readyBill=()=>{if(!sel.value?.caseId||sel.value.blocked||fileTargetError.value||dirty.value||saving.value||loading.value){alert('請先核對案件並完成存檔，再開啟同案單據。');return false}return true};
+      const openCaseQuote=()=>{if(readyBill())openWin('/quotation/?case='+encodeURIComponent(sel.value.caseId))};
+      const newReceipt = side => { if (readyBill()) openWin('/receipts/?case=' + encodeURIComponent(sel.value.caseId) + '&side=' + side); };
+      const openReceipt = (id,linked=false) => {if(!readyBill())return;if(linked&&(rcpt.value.caseId!==sel.value.caseId||rcpt.value.rows.filter(r=>r.receipt_id===id).length!==1)){alert('這筆收據與目前的案件尚未核對，請重新整理。');return}openWin('/receipts/?'+(linked?'case='+encodeURIComponent(sel.value.caseId)+'&':'')+'receipt='+encodeURIComponent(id))};
       const openReceiptsTab = () => { tab.value = 'receipts'; loadReceipts(); };
       watch(() => sel.value && sel.value.caseId, () => { if (tab.value === 'receipts') loadReceipts(); else rcpt.value = { rows: [], loading: false, error: '', caseId: '' }; });
       // D13 每案收費與未收款（Claude 2026-11-25）：應收＝作業台手填（v50Reg.feePlan）或轉案報價的服務費；已收＝已定稿、非測試收據的代辦費收款。只讀 case_quotes、case_receipts。
@@ -1998,7 +2170,9 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       };
       const todayBusy = ref(null), todayMsg = ref('');
       const fillFromToday = async row => {
-        if (saving.value || todayBusy.value || !confirmLeave()) return;
+        if (saving.value || loading.value || todayBusy.value || !confirmLeave()) return;
+        if (row._caseId && duplicateCaseIds.value.has(row._caseId)) { caseChoiceError.value = duplicateWarning; return; }
+        caseChoiceError.value = '';
         view.value = 'today'; todayBusy.value = row; todayMsg.value = '';
         const name = trim(row['編號']) + ' ' + trim(row['案名'] || row['地址']);
         try {
@@ -2525,7 +2699,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const closeView = () => { const v = fl.value.view; if (v && v.url) URL.revokeObjectURL(v.url); fl.value.view = null; };
       const loadFiles = async () => {
         const id = sel.value && sel.value.caseId;
-        if (!id) { closeView(); fl.value = FL0(fl.value); return; }
+        if (!id || fileTargetError.value) { closeView(); fl.value = FL0(fl.value); return; }
         if (fl.value.caseId !== id) { closeView(); fl.value = { ...FL0(fl.value), caseId: id }; }
         fl.value.loading = true; fl.value.error = '';
         try {
@@ -2535,7 +2709,10 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         finally { if (fl.value.caseId === id) fl.value.loading = false; }
       };
       const openFilesTab = () => { tab.value = 'files'; loadFiles(); };
-      watch(() => sel.value && sel.value.caseId, id => { if (fl.value.caseId && fl.value.caseId !== id) { closeView(); fl.value = FL0(fl.value); } if (tab.value === 'files') loadFiles(); });
+      watch([() => sel.value && sel.value.caseId, fileTargetError], ([id, issue]) => {
+        if (issue || (fl.value.caseId && fl.value.caseId !== id)) { closeView(); fl.value = FL0(fl.value); }
+        if (!issue && tab.value === 'files') loadFiles();
+      });
 
       const sha256hex = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
       const caseDir = async id => /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : 'h' + (await sha256hex(id)).slice(0, 40);
@@ -2608,6 +2785,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         return new Uint8Array(await pdf.save());
       };
       const putObject = async (objPath, blob, mime) => {
+        if (fileTargetError.value) throw new Error(fileTargetError.value);
         const res = await fetch(`${SUPABASE}/storage/v1/object/case-files/${objPath}`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${await window.hgCaseToken()}`, 'Content-Type': mime, 'x-upsert': 'false' }, body: blob, cache: 'no-store' });
         const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
         if (!res.ok) throw new Error((data && (data.message || data.error)) || text || ('HTTP ' + res.status));
@@ -2615,17 +2793,22 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const onCaseFiles = async ev => {
         const files = [...(ev.target.files || [])]; ev.target.value = '';
         if (!files.length || fl.value.busy || !sel.value || !sel.value.caseId) return;
+        if (fileTargetError.value) { fl.value.msg = fileTargetError.value; return; }
         const id = sel.value.caseId, row = sel.value.row, kind = fl.value.kind, note = trim(fl.value.note).slice(0, 200), who = staffName(), wm = kind === 'id' ? wmText() : '';
         const fileState = fl.value;
+        const ensureTarget = () => { if (fileTargetError.value || fl.value!==fileState || sel.value?.caseId !== id || sel.value.row!==row) throw new Error('案件已變動，請重新核對後選檔。'); };
         const done = [], failed = [], setMsg = t => { if (fl.value === fileState) fileState.msg = t; };
         fl.value.busy = true; fl.value.msg = '';
         try {
+          const current = (await fetchPayload()).filter(c=>c._caseId===id);
+          ensureTarget();
+          if(current.length!==1 || current[0]._archived || ['案名','地址','地建號'].some(k=>trim(current[0][k])!==trim(row[k]))) throw new Error('雲端案名或標的有異動、案件編號重複或已封存，請重新載入後核對。');
           const dir = await caseDir(id);
           for (const [n, file] of files.entries()) {
             const tag = `（${n + 1}/${files.length}）${file.name}`;
             try {
               const isPdf = file.type === 'application/pdf' || (!file.type && /\.pdf$/i.test(file.name));
-              if (!isPdf && !FILE_EXT[file.type]) throw new Error('只收 PDF 或 JPG／PNG 照片');
+              if (!isPdf && !FILE_EXT[file.type]) throw new Error('只收 PDF 或 JPG、PNG、WebP 照片。HEIC 請先轉成 JPG。');
               let blob = file, mime = isPdf ? 'application/pdf' : file.type;
               if (isPdf) {
                 let bytes = new Uint8Array(await file.arrayBuffer());
@@ -2649,6 +2832,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
               }
               if (blob.size > FILE_MAX) throw new Error(`處理後仍有 ${fsz(blob.size)}，超過 25 MB 上限`);
               const objPath = `case/${dir}/${stampText()}-${rand6()}.${FILE_EXT[mime] || 'bin'}`;
+              ensureTarget();
               setMsg('上傳中' + tag);
               await putObject(objPath, blob, mime);
               await api(`${SUPABASE}/rest/v1/case_files`, { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
@@ -2908,7 +3092,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D32';
+      const APP_VER = 'desk-D33-20261219';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -3046,13 +3230,95 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
       const hc = (d, k) => { const F = HF(); return { hot: !!(F && fbModel.value && F.hot(fbModel.value, F.docField(d, k))) }; };
       const hco = k => { const F = HF(); return { hot: !!(F && fbModel.value && F.hot(fbModel.value, F.ownerField(k))) }; };
 
+      // 總覽只傳案件系統編號與清單識別碼，不以姓名、顯示案號或清單順序配對。
+      const progressHref = computed(() => {
+        const params = new URLSearchParams({ progress: '1' });
+        if (sel.value?.caseId && !fileTargetError.value) params.set('case', sel.value.caseId);
+        return './index.html?' + params;
+      });
+      let leavingProgress = false;
+      const guardProgressExit = event => {
+        if (saving.value || loading.value || todayBusy.value || fl.value.busy) {
+          event.preventDefault(); alert('正在同步案件或歸檔文件，請等候完成再回總覽。'); return;
+        }
+        if (!dirty.value) return;
+        event.preventDefault();
+        if (!confirmLeave()) return;
+        leavingProgress = true;
+        location.assign(progressHref.value);
+      };
+      const progressTarget = computed(() => {
+        if (view.value !== 'case' || (tab.value !== 'flow'&&!(tab.value==='forms'&&progressTask.value==='linked')) || !sel.value || !w.value || !progressTask.value) return null;
+        const task = progressTask.value, reg = w.value.v50Reg, type = caseTypeName.value;
+        const prompt = (title, text, anchor = '', warn = false) => ({ title, text, anchor, warn });
+        if (sel.value.blocked || fileTargetError.value) return prompt('請核對案件', sel.value.blocked || fileTargetError.value, '', true);
+        if (task === 'linked') return prompt('連件附繳證件','請按連件順序核對附繳證件。收件狀態與追件人請回本案總覽登記。','flow-linked');
+        if (task === 'type') return prompt('登記原因', trim(reg.type) || (type ? '依受託業務推估為「' + type + '」，請確認。' : '請核對資料，選擇本案登記原因。'), 'd14-type');
+        if (task === 'deadlines') return caseTrack.value.deadlines.length
+          ? prompt('進度與期限', '請核對日期與送件紀錄。正式期限以機關認定為準。', 'd12-deadlines')
+          : prompt('進度與期限', '目前沒有可顯示的期限，請核對案件進度與日期。', 'd12-steps');
+        if (task === 'fixlog') return prompt('補正紀錄', '請核對補正通知，再逐項登錄。', 'flow-fixlog');
+        if (task === 'checks') return prompt('送件前檢核', '核對紙本後再逐項勾選。', 'flow-checks');
+        if (task.startsWith('check:')) {
+          const id = task.slice(6), matches = HGFlow.manualChecks(w.value, type).filter(item => item.id === id);
+          if (matches.length !== 1) return prompt('查無對應的紙本項目', '本案檢核項目可能已變動，請核對登記原因與清單。', 'flow-checks', true);
+          return prompt('紙本核對 · ' + (reg.checks[id] ? '已核對' : '待核對'), matches[0].text, 'flow-m-' + id);
+        }
+        if (task === 'docs' || task.startsWith('doc:')) {
+          const id = task.slice(4), docs = reg.docs;
+          if (!id && docs.length) return prompt('收件清單', '待收 ' + flowOpenDocs.value + ' 項，請逐一核對文件與狀態。', 'flow-docs');
+          const matches = id ? docs.filter(d => d.id === id) : [];
+          if (matches.length > 1) return prompt('文件識別碼重複', '無法確認是哪一項，請先核對本案文件清單。', '', true);
+          if (matches.length === 1) {
+            const d = matches[0];
+            return { ...prompt('收件 · ' + (d.status || '待確認'), [d.name || '未命名文件', d.side, d.date].filter(Boolean).join(' · '), 'flow-doc-got-' + id), reveal: d.status === '免附' };
+          }
+          if (!TYPES.includes(type)) return prompt('請先確認登記原因', '選定原因後，再依本案資料建立收件清單。', 'd14-type', true);
+          const proposed = HGFlow.defaultDocs(type, w.value).find(d => d.id === id);
+          if (id && !proposed) return prompt('查無對應文件', '本案清單或標的可能已變動，請核對登記原因及文件清單。', 'flow-docs', true);
+          const action = docs.length ? '補上缺的項目' : '依「' + type + '」建立清單';
+          return prompt(proposed ? '尚未加入 · ' + proposed.name : '尚未建立收件清單', '請核對登記原因與標的，再按「' + action + '」。', 'flow-docs-build', true);
+        }
+        return prompt('無法辨識指定項目', '請從本案清單核對，或回總覽重新選擇。', '', true);
+      });
+      async function focusProgressTarget() {
+        document.querySelectorAll('#desk [data-progress-target]').forEach(el => el.removeAttribute('data-progress-target'));
+        const target = progressTarget.value, key = sel.value?.key;
+        if (!target) return;
+        if (target.anchor === 'd14-type') quickOpen.value = true;
+        // 免附原本預設隱藏。只打開顯示篩選，不勾選或寫入任何資料。
+        if (target.reveal && flowPanel.value) flowPanel.value.showDone = true;
+        await Vue.nextTick();
+        if (sel.value?.key !== key || progressTarget.value?.anchor !== target.anchor) return;
+        const anchors = Array.from(document.querySelectorAll('#desk [data-testid]')).filter(el => el.dataset.testid === target.anchor);
+        const el = anchors.length === 1 ? anchors[0] : document.querySelector('[data-testid="desk-progress-target"]');
+        if (!el) return;
+        const mark = el.closest('tr, .flow-chk') || el;
+        mark.setAttribute('data-progress-target', '');
+        if (!el.matches('input,select,textarea,button,a')) el.tabIndex = -1;
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
+        el.focus({ preventScroll: true });
+      }
+      watch([() => progressTarget.value?.anchor, () => progressTarget.value?.reveal, () => sel.value?.key, progressTask], focusProgressTarget, { flush: 'post' });
+
       const signOut = () => { if (confirmLeave()) window.hgCaseSignOut(); };
-      window.addEventListener('beforeunload', e => { if (dirty.value) { e.preventDefault(); e.returnValue = ''; } });
+      window.addEventListener('beforeunload', e => {
+        const confirmed = leavingProgress; leavingProgress = false;
+        if ((!confirmed && dirty.value) || fl.value.busy || saving.value) { e.preventDefault(); e.returnValue = ''; }
+      });
       onMounted(async () => {
         await loadCases();
         fbFlush().then(() => fbLoad(true));   // D8：補送這台電腦暫存的回報，讀回報紀錄（學習用）
         const qs = new URLSearchParams(location.search), id = qs.get('case'), wantTab = qs.get('tab');
-        if (id) { const row = cases.value.find(c => c._caseId === id); if (row) openRow(row); else if (!loadError.value) loadError.value = '網址指定的案件找不到（可能已封存）。'; }
+        if (qs.has('case') && !loadError.value) {
+          if (qs.getAll('case').length !== 1) caseChoiceError.value = '網址包含多個案件編號，請重新選案。';
+          else if (duplicateCaseIds.value.has(id)) caseChoiceError.value = duplicateWarning;
+          else {
+            const matches = id ? cases.value.filter(c => c._caseId === id) : [];
+            if (matches.length === 1) openRow(matches[0]);
+            else caseChoiceError.value = '網址指定的案件找不到（可能已封存）。';
+          }
+        }
         if (wantTab === 'receipts' && sel.value) openReceiptsTab();
         if (wantTab === 'reply' && sel.value) tab.value = 'reply';
         if (wantTab === 'files' && sel.value) openFilesTab();
@@ -3060,10 +3326,18 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
           filingTask.value = ['price','alerts'].includes(qs.get('task')) ? qs.get('task') : 'tax';
           tab.value = 'online';
         }
-        if (wantTab === 'flow') tab.value = 'flow';
+        if (wantTab === 'flow' && sel.value) {
+          const task = qs.get('task') || '';
+          const valid = qs.getAll('tab').length === 1 && qs.getAll('task').length <= 1 &&
+            (!task || /^(?:docs|checks|type|deadlines|fixlog|linked|(?:doc|check):[a-zA-Z0-9_-]{1,96})$/.test(task));
+          progressTask.value = valid ? task : 'invalid';
+          tab.value = progressTask.value==='linked'?'forms':'flow';
+          syncCaseUrl(sel.value.caseId);
+        }
       });
 
       return { cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
+        duplicateCaseIds, caseChoiceError, fileTargetError, flowPanel, fromProgress, progressTarget, progressHref, focusProgressTarget, guardProgressExit,
         flowIndex, agentPerson, onlineAgentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, fromFiling, filingTask, openFilingField, returnToFiling, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
         docMsg, pkgBusy, pcCheck, htSellers, htResult, htFill, htEstimateFee, pcPreview, pcDownload, htPreview, htDownload, casePackage, saveDraftsToCase,
@@ -3071,7 +3345,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
         blocks, tax, pdfPreview, pdfDialog, releasePreview, copyMailAddress, openNotePicker,
         TYPES, FORM_LIST, autoType, agentName, partyRows, officeOptions, scrivenerOptions, checks,
         loadCases, openCase, reloadCase, saveCase, addProp, fillLandBuildNo, fillPrice, fillAttachments, generate, signOut,
-        tab, rcpt, rcptSum, RSIDE, RSTATUS, RFIRM, money, shortTime, loadReceipts, newReceipt, openReceipt, openReceiptsTab,
+        tab, rcpt, rcptSum, RSIDE, RSTATUS, RFIRM, money, shortTime, loadReceipts, openCaseQuote, newReceipt, openReceipt, openReceiptsTab,
         imp, ocrModel, clearImport, onTranscriptFiles, applyTranscript, canKeepSource, propExists, ownerOk,
         addPerson, removePerson, idHint, idCls, ownerSeller, ownerCan, viewSource, closeSource, viewUrl, viewImage, canTranscript, importFromCaseFile,
         matchSeller, matchProp, canApply, modeName, usableRights, reviewItems, jumpEdit,
