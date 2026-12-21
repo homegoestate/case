@@ -20324,7 +20324,122 @@ function describe(c,row,now){
    late:items.some(x=>x.late),pending:items.some(x=>x.pending),review:items.some(x=>x.reviewNeeded)||!!(source&&!items.length)||invalid,
    unseen:items.some(x=>!x.seen)||!!(source&&!items.length)||invalid,unrated:!flagged&&!s?.log.length};
 }
-function board(groups,rows,now,manager){
+// 初篩只讀取可見案件。標記風險、完成或修改原表仍走既有核對流程。
+const scanLabel={attention:'已列管',follow:'追件逾期',past:'約定日已過',repair:'資料待核',soon:'七日內提醒',quiet:'暫無近期提示'};
+const uniqueText=a=>[...new Set(a.filter(Boolean))];
+function screen(r,row,now,F,D){
+ const c=r.c, C=root.HGProgress, f=C.meta(row)||{},today=now.slice(0,10);
+ const missing=[],info=[],dates=[],bad=[],goals=[],near=[],past=[],tasks=r.overdue||[];
+ const clean=v=>String(v??'').trim(),dayDiff=d=>C.day(d)-C.day(today);
+ const date=(v,label)=>{
+  const raw=clean(v);if(!raw)return '';
+  if(/^0[0-9]{3}[-/.]/.test(raw)||raw.startsWith('-')){bad.push(label+' '+raw);return ''}
+  const d=C.ymd(raw)?raw:F?.parseDate?.(raw);
+  if(!C.ymd(d)){bad.push(label+' '+raw);return ''}
+  return d;
+ };
+ const emptyClose=!!row['結案時間']&&!clean(row['結案時間']);
+ const idMissing=!clean(row._caseId);
+ if(emptyClose)missing.push('結案欄只有空白，需查實際結案日');
+ if(idMissing)missing.push('缺系統識別碼'+(!clean(row._form_json)?'及背表快照':''));
+ else if(c.block)missing.push(c.block);
+ if(!c.who?.length)missing.push('待主管分派承辦');
+ else if(!c.staffs?.length)missing.push('原承辦與現行名冊無法對應');
+ if(r.invalid)missing.push('覆核資料格式待查');
+ const a=date(f.contractDate,'簽約／受託'),b=date(row['簽約日'],'原表日期');
+ const agreed=a||b;
+ if(a&&b&&a!==b)missing.push('原表與背表日期不一致');
+ if(!agreed&&!bad.length)missing.push('缺簽約／受託日');
+ if(agreed&&agreed>today)missing.push('簽約／受託日晚於今天');
+ if(!clean(row['地址'])&&!clean(row['地建號'])&&!clean(row['案名'])&&!clean(f.propertyName)&&!f.v50Props?.length)missing.push('缺標的定位資料');
+ date(f.depositDate,'定金');
+ for(const [k,label] of [['sealDate','用印'],['taxDate','完稅'],['handoverDate','交屋'],['closingDate','尾款']]){
+  const v=date(f[k],label);if(!v)continue;
+  const diff=dayDiff(v),item={date:v,name:label,diff};dates.push(item);
+  if(agreed&&v<agreed)missing.push(label+'早於簽約／受託日');
+  if(diff<0)past.push(item);else if(diff<=7)near.push(item);
+ }
+ if(bad.length)missing.push('日期格式待核 '+bad.join('、'));
+ // 申報期限只採用原日期模組有足夠依據的項目，不拿私人約定日推算法定截止日。
+ let termMissing=false;
+ if(!c.block&&c.type!=='待確認'&&D&&F&&typeof hgCaseSummary9==='function'){
+  try{
+   const items=hgCaseSummary9(c,row,F,D,today);
+   termMissing=items.some(x=>x.section==='missing');
+   for(const x of items){
+    if(x.section!=='dates'||!C.ymd(x.due))continue;
+    const diff=dayDiff(x.due);
+    if(diff<=7||x.prior&&x.prior<=today)goals.push({date:x.due,name:'期限提醒 · '+x.title,diff});
+   }
+  }catch{missing.push('期限模組暫時無法核對');termMissing=true}
+ }
+ if(c.type==='待確認'||!c.type)info.push('案型未確認');
+ else if(termMissing)info.push('申報起算資料待補核');
+ if(!dates.length)info.push('未填用印、完稅、交屋或尾款時程');
+ if(row._lastAction==='批次帶入背表資料'&&tasks.length)info.push('清單來自批次帶入，請先查已收原件');
+ if(row._lastAction==='取消結案')info.push('操作紀錄有「取消結案」，請依原件確認');
+ if(idMissing&&agreed)info.push('原表日期 '+agreed);
+ if(!idMissing&&!agreed&&!bad.length&&!clean(row['地建號']))info.push('原表地建號空白');
+ if(c.who?.length>c.staffs?.length)info.push('原承辦中有人未對應在職名冊');
+ const toMsg=x=>x.name+' '+x.date+(x.diff<0?' 已過 '+-x.diff+' 天':x.diff===0?' 今天':x.diff<=7?' 還有 '+x.diff+' 天':'');
+ const byTime=(a,b)=>a.date.localeCompare(b.date);
+ const deadlinePast=goals.filter(x=>x.diff<0), deadlineSoon=goals.filter(x=>x.diff>=0);
+ const urgent=tasks.length>0||c.fixing||deadlinePast.length>0;
+ const review=missing.length>0;
+ const scope=urgent?'follow':past.length?'past':review?'repair':near.length||deadlineSoon.length?'soon':'quiet';
+ const bucket=r.flagged?'attention':scope;
+ const reasons=[...goals.sort(byTime).map(toMsg)];
+ if(c.fixing)reasons.push('補正中，先核對通知與截止日');
+ if(tasks.length)reasons.push('追件 '+tasks.length+' 項 · 最早 '+tasks[0].due+'（'+tasks[0].dueSource+'）');
+ reasons.push(...missing,...[...past,...near].sort(byTime).map(toMsg));
+ if(!reasons.length&&dates.length)reasons.push('後續約定 · '+toMsg(dates.sort(byTime)[0]));
+ const action=[];
+ if(emptyClose)action.push('先對照結案原件，確認是否仍在辦');
+ if(!c.who?.length||!c.staffs?.length)action.push('主管核實目前承辦');
+ if(idMissing)action.push('核對原案是否仍在辦，確認同案後再由主管處理識別碼');
+ if(bad.length)action.push('對照原件核實民國與西元，勿直接換算存檔');
+ if(!idMissing&&!agreed&&!bad.length)action.push('補簽約或受託日，未簽請註明');
+ if(tasks.length)action.push('核對紙本及作業台，已收附日期，仍缺列明項目');
+ if(goals.length||c.fixing)action.push('核實原通知、應辦及已辦狀態');
+ if(past.length)action.push('確認已辦、改期或卡關，附日期或依據');
+ if(near.length)action.push('確認近期安排能否如期');
+ if(r.pending)action.unshift('主管備妥方案供執行長決定');
+ else if(r.flagged)action.unshift('依原燈號與分工追蹤');
+ if(!action.length&&review)action.push('請核對原件並補齊資料');
+ const first=[...tasks.map(x=>x.due),...goals.map(x=>x.date),...past.map(x=>x.date),...near.map(x=>x.date)].sort()[0]||'9999-12-31';
+ const order={attention:0,follow:1,past:2,repair:3,soon:4,quiet:5};
+ const label=urgent&&!r.flagged&&!tasks.length?'期限／補正':scanLabel[bucket];
+ return {bucket,scope,label,order:order[bucket],first,agreed,nextDate:[...near,...deadlineSoon].sort(byTime)[0]?.date||'',need:['follow','past','repair'].includes(scope),near:!!(near.length||deadlineSoon.length),reasons:uniqueText(reasons),action:uniqueText(action).join('。')||'維持原追蹤，無須另填覆核表',info:uniqueText(info),emptyClose,termMissing,
+  untyped:c.type==='待確認',noSchedule:!dates.length,blocked:!!c.block||r.invalid,
+  countDays:past.length,changed:row._lastAction==='取消結案'};
+}
+function screenBoard(list,rows,now,F,D){
+ const acc={total:list.length,attention:0,follow:0,past:0,repair:0,soon:0,quiet:0,need:0,near:0,untyped:0,noSchedule:0,emptyClose:0,termMissing:0};
+ for(const r of list){
+  let t;
+  try{t=screen(r,rows[r.c.idx],now,F,D)}
+  catch{t={bucket:'repair',label:'讀取待核',order:3,first:'9999-12-31',reasons:['部分欄位無法解析'],action:'先核對原表，不自動判定',info:[],need:true,blocked:true}}
+  r.scan=t;acc[t.bucket]++;
+  for(const k of ['need','near','untyped','noSchedule','emptyClose','termMissing'])if(t[k])acc[k]++;
+ }
+ const ranked=list.slice().sort((a,b)=>a.scan.order-b.scan.order||Number(b.level==='紅')-Number(a.level==='紅')||
+  Number(b.late)-Number(a.late)||Number(b.pending)-Number(a.pending)||
+  (a.scan.nextDate||'9999').localeCompare(b.scan.nextDate||'9999')||a.scan.first.localeCompare(b.scan.first)||a.c.idx-b.c.idx);
+ // 只建議一位核對窗口，不修改承辦或任何分工。彙整聯繫時優先沿用已指定的追件人。
+ const pool=ranked.filter(r=>r.scan.need||r.flagged||r.scan.near), tally=new Map();
+ for(const r of pool){
+  const t=r.scan,owners=uniqueText(r.overdue.map(x=>x.owner)),people=r.c.staffs||[];
+  const check=r.invalid||r.flagged||t.emptyClose||!people.length||r.overdue.some(x=>x.ownerReview);
+  t.options=check?[]:owners.length===1&&people.includes(owners[0])?owners:people;
+  for(const p of t.options)tally.set(p,(tally.get(p)||0)+1);
+ }
+ for(const r of pool){
+  const t=r.scan;
+  t.contact=t.options.slice().sort((x,y)=>tally.get(y)-tally.get(x)||x.localeCompare(y,'zh-TW'))[0]||'';
+ }
+ return {ranked,acc};
+}
+function board(groups,rows,now,manager,F,D){
  const list=groups.map(c=>describe(c,rows[c.idx],now));
  const history=[];
  if(manager)rows.forEach((row,idx)=>{
@@ -20337,7 +20452,8 @@ function board(groups,rows,now,manager){
  const red=flags.filter(x=>x.level==='紅').length;
  const priority=list.filter(x=>x.signals||x.invalid).sort((a,b)=>Number(!!b.overdue.length)-Number(!!a.overdue.length)||
   (a.overdue[0]?.due||'').localeCompare(b.overdue[0]?.due||'')||Number(!!b.c.fixing)-Number(!!a.c.fixing));
- return {list,flags,history,priority,counts:{red,yellow:flags.length-red,pending:flags.filter(x=>x.pending).length,unseen:flags.filter(x=>x.unseen).length,
+ const {ranked,acc}=screenBoard(list,rows,now,F,D);
+ return {list,flags,history,priority,ranked,acc,counts:{red,yellow:flags.length-red,pending:flags.filter(x=>x.pending).length,unseen:flags.filter(x=>x.unseen).length,
   review:flags.filter(x=>x.review).length,unrated:list.filter(x=>x.unrated).length,archived:history.length,blocked:list.filter(x=>x.c.block||x.invalid).length}};
 }
 function apply(row,c,d,who,me,stamp){
@@ -20853,7 +20969,8 @@ async function hgAux9(mode,endpoint,publicKey,roster){
      if(!summary){
       try{
        const team=['CEO','MANAGER'].includes(code),visible=team?snap.groups:snap.groups.filter(c=>c.people.includes(own));
-       live.review6={team,counts:window.HGReview6.board(visible,rows,window.HGReview6.atMinute(),team).counts}
+       const {counts,acc}=window.HGReview6.board(visible,rows,window.HGReview6.atMinute(),team,F,D);
+       live.review6={team,counts,acc}
       }catch{live.review6=null}
      }
     }
@@ -21234,6 +21351,20 @@ const api={suggest,hints,autoDue,s,uuid,idOK,today,ymd,short,day,snapshot,filter
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGProgress=api;
 })(typeof window!=='undefined'?window:globalThis);
 </script>
+<style id="hs7style">
+@media screen{
+.hp .hs7-box,.hp .hs7-case{padding:12px 14px;background:#f3f8f8;border-radius:12px;margin-top:10px;border:1px solid #d8e6e7}
+.hp .hs7-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px}
+.hp .hs7-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0 6px}
+.hp .hs7-stats button{border-radius:9px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;color:#224659;padding:8px 12px;border:1px solid #d4e1e2;background:white;min-height:44px;font-weight:600;font-size:14px;cursor:pointer}
+.hp .hs7-stats b{font-size:20px}.hp .hs7-stats button[aria-pressed=true],.hp .hs7-stats button:hover{background:#0a665d;color:white;border-color:#0a665d}
+.hp .hs7-filters{background:#f7fafa;padding:10px;border-radius:10px}.hp .hs7-filters label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hp .hs7-filters select{width:160px;max-width:100%}
+.hp .hr6 .hs7-task{font-size:14px;color:#174e49;padding:6px 0 0;font-weight:600}
+.hp .hr6 .hs7-info{font-size:13px;color:#526879}
+@media(max-width:960px){.hp .hs7-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){.hp .hs7-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hp .hs7-stats button{padding:7px}.hp .hs7-box{padding:10px}.hp .hs7-stats button:last-child{grid-column:1/-1}}
+}
+</style>
 <style id="hr6style">
 @media screen{
 .hp .hr6{margin:12px 0 20px;padding:17px 20px;border:1px solid #cfdfdf;border-radius:16px;background:#fff;box-shadow:0 3px 12px #12364d06;overflow-wrap:anywhere;color:#16354f;line-height:1.55;font-size:15px}
@@ -21655,29 +21786,69 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
       <div class="hr6-tags" v-else><strong class="hr6-red">紅 {{prog.r6.counts.red}}</strong><strong class="hr6-yellow">黃 {{prog.r6.counts.yellow}}</strong>
        <b>待執行長決定 {{prog.r6.counts.pending}}</b><span>執行長未閱 {{prog.r6.counts.unseen}}</span><span>待主管覆核 {{prog.r6.counts.review}}</span></div>
      </div>
-     <button class="hp-button main" :aria-expanded="prog.r6open" @click="prog.r6open=!prog.r6open;prog.r6filter='all';prog.r6q=''">{{prog.r6open?'收合清單':'查看全部黃紅案'}}</button>
+     <button class="hp-button main" :aria-expanded="prog.r6open" @click="prog.r6open?prog.r6open=false:prog.scanPick('all')">{{prog.r6open?'收合清單':'查看全部黃紅案'}}</button>
     </div>
-    <p>一案一列，按最高燈號計。已閱仍列管。尚未核對 {{prog.r6.counts.unrated}} 件<span v-if="prog.r6.counts.blocked"> · 資料待修正 {{prog.r6.counts.blocked}} 件</span><span v-if="prog.r6.counts.archived"> · 已結案或封存仍有標記 {{prog.r6.counts.archived}} 件</span>。</p>
+    <div class="hs7-box" v-if="!prog.badSync&&!prog.roleWarning&&!prog.loading&&!prog.pending&&!prog.changes&&!prog.error">
+     <div class="hs7-top"><b>在辦初篩 · {{prog.r6.acc.total}} 件</b>
+      <button class="hp-link" @click="prog.scanPick('needs')">只看待確認 {{prog.r6.acc.need}} 件 →</button>
+     </div>
+     <div class="hs7-stats" aria-label="初篩結果">
+      <button v-for="v in [['follow','追件／期限'],['past','約定日已過'],['repair','資料待核'],['soon','僅近期提醒'],['quiet','暫無近期提示']]" :key="v[0]" :aria-pressed="prog.r6open&&prog.r6filter===v[0]" @click="prog.scanPick(v[0])"><span>{{v[1]}}</span><b>{{prog.r6.acc[v[0]]}}</b></button>
+     </div>
+     <p>每案只列一次，另有 {{prog.r6.acc.attention}} 件已列管。{{prog.r6.acc.noSchedule}} 件未填四項時程，沒有提醒仍須依原件判斷。</p>
+     <details><summary>查看初篩範圍和資料缺口</summary>
+      <p>「七日內」包含同時有其他待辦的案件。「僅近期提醒」只計沒有其他提示的案件。已閱仍列管。</p>
+      <p>依收件清單、補正、原表約定時程、可核算的申報期限及覆核紀錄判斷。無法由空白推知已收、已付款、已結案或法律責任。</p>
+      <p>案型未確認 {{prog.r6.acc.untyped}} 件 · 未填四項時程 {{prog.r6.acc.noSchedule}} 件 · 期限起算等資料待補核 {{prog.r6.acc.termMissing}} 件。這些數字可能重疊，留在原案補登，無須每案再填核對表。</p>
+      <p v-if="prog.r6.acc.emptyClose">有 {{prog.r6.acc.emptyClose}} 件結案欄只有空白，總庫可能列入結案。暫留在初篩，等主管核實，不改原始狀態。</p>
+      <p>案件同時有多個提示時，先列既有黃紅案、追件或期限，再列已過約定、資料待核、七日內提醒。所有已登錄黃紅案均保留，未核實的訊號不改燈號。</p>
+     </details>
+    </div>
+    <p v-if="prog.r6.counts.archived">另有已結案或封存標記 {{prog.r6.counts.archived}} 件。</p>
     <template v-if="prog.r6open">
      <div class="hr6-tools">
-      <button v-for="f in prog.r6filters" :key="f[0]" :aria-pressed="prog.r6filter===f[0]" @click="prog.r6filter=f[0];prog.r6q=''">{{f[1]}}</button>
-      <input type="search" aria-label="搜尋覆核清單" v-model.trim="prog.r6q" placeholder="案號、案名、承辦或異常">
+      <button v-for="f in prog.r6filters" :key="f[0]" :aria-pressed="prog.r6filter===f[0]" @click="prog.scanPick(f[0])">{{f[1]}}</button>
+      <input type="search" aria-label="搜尋覆核清單" v-model.trim="prog.r6q" @input="prog.scanCopy=false" placeholder="案號、案名、承辦或異常">
      </div>
-     <p v-if="prog.r6filter==='priority'">先核對逾期追件，再查補正或原件。這是內部工作提示，請依原件判斷風險與實際期限。缺少識別碼的舊案須回案件總庫核對存檔。</p>
+     <div v-if="prog.scanMode" class="hr6-tools hs7-filters">
+      <label v-if="prog.person.manager">原表承辦
+       <select v-model="prog.scanWho" @change="prog.scanCopy=false;prog.scanFor=''">
+        <option value="">全部承辦</option><option value="*none*">未分派</option><option v-for="n in prog.scanPeople" :key="n" :value="n">{{n}}</option>
+       </select>
+      </label>
+      <label v-if="prog.person.manager&&prog.r6filter!=='quiet'">建議回報窗口
+       <select v-model="prog.scanFor" @change="prog.scanCopy=false;prog.scanWho=''">
+        <option value="">所有窗口</option><option value="*manager*">主管先核</option><option v-for="n in prog.scanContacts" :key="n" :value="n">{{prog.showName(n)}}</option>
+       </select>
+      </label>
+      <span>顯示 {{prog.r6rows.length}} 件</span>
+      <button @click="prog.scanCopy=!prog.scanCopy" v-if="prog.r6rows.length&&prog.r6filter!=='quiet'&&!prog.error&&!prog.roleWarning&&!prog.badSync&&!prog.changes&&!prog.pending&&!prog.running">{{prog.scanCopy?'收起核對單':'產生內部核對單'}}</button>
+     </div>
+     <div v-if="prog.scanExport"><p>僅供內部核對，依目前篩選產生，沒有發送。共辦案請由一人回報。交辦前，先按建議窗口篩選，避免跨人轉傳。</p><textarea readonly rows="6" :value="prog.scanExport" aria-label="內部核對單" @focus="$event.target.select()"></textarea></div>
+     <p v-if="prog.scanMode">先查原件，再回報有落差的地方。選「全部初篩」可看所有案件。<span v-if="prog.person.manager">建議窗口優先採用單一已指定的追件人，否則從原承辦中選共辦待辦較多者彙整。僅供聯絡，不更改分工。</span></p>
+     <p v-else-if="prog.r6filter==='priority'">先核對逾期追件，再查補正或原件。這是內部工作提示，請依原件判斷風險與實際期限。缺少識別碼的舊案須回案件總庫核對存檔。</p>
      <p v-else-if="prog.r6filter==='register'">點選案件即可登錄異常。補正或逾期提示只供核對，不會自動決定燈號。</p>
      <p v-else-if="prog.r6filter==='history'">保留原燈號供查核。結案與封存案件請回案件總庫確認，這裡只供查閱。</p>
      <p v-else>清單依已登錄的燈號與異常顯示，與下方工作統計篩選分開。原紙本交接單須由承辦核對後登錄。</p>
-     <div class="hr6-list" v-if="prog.r6rows.length">
+     <div class="hr6-list" :key="prog.r6filter+'-'+prog.scanWho" v-if="prog.r6rows.length">
       <div class="hr6-line" v-for="r in prog.r6rows" :key="r.c.idx">
        <div><strong :class="r.level==='紅'?'hr6-red':r.level==='黃'?'hr6-yellow':'hr6-dim'">{{r.level||'未標燈'}}</strong> <b>#{{r.c.number||'未編號'}}　{{r.c.title||'未命名'}}</b>
         <p>{{r.c.closed||'承辦 '+prog.displayName(r.c)}}<span v-if="r.signals"> · {{r.signals}}</span></p>
        </div>
-       <div><b>{{r.label}}</b><p v-if="r.owners">{{r.owners}}處理</p><p v-if="r.due" :class="{'hr6-warn':r.late}">{{r.late?'回報已到期':'下次回報'}} {{r.due.replace('T',' ')}}</p>
-        <p v-if="r.overdue.length" class="hr6-warn">最早追件日 {{r.overdue[0].due}} · {{r.overdue[0].name}}<span v-if="r.overdue.length>1"> 等 {{r.overdue.length}} 項</span></p>
+       <div><b>{{r.scan&&!r.flagged?r.scan.label:r.label}}</b>
+        <template v-if="r.scan">
+         <p v-for="x in r.scan.reasons" :key="x">{{x}}</p>
+         <p class="hs7-info" v-if="r.scan.info.length">{{r.scan.info.join(' · ')}}</p>
+         <p v-if="r.overdue.length">{{r.overdue.map(t=>t.name).join('、')}}</p>
+        </template>
+        <p v-if="r.owners">{{r.owners}}處理</p><p v-if="r.due" :class="{'hr6-warn':r.late}">{{r.late?'回報已到期':'下次回報'}} {{r.due.replace('T',' ')}}</p>
+
         <template v-for="x in r.items" :key="'money-'+x.id"><p v-if="x.money">{{x.name}} · {{prog.r6money(x)}}</p></template>
         <template v-if="r.c.closed"><p v-for="x in r.items" :key="x.id">{{x.name}} · {{x.owner}} · {{x.next}} · {{x.decide?.note||x.check?.note||'待核對'}}</p></template>
        </div>
        <div><b v-if="r.pending" class="hr6-warn">待執行長決定</b><p v-if="r.flagged">{{r.review?'待主管覆核':'主管已覆核'}} · {{r.unseen?'執行長未閱':'執行長已閱'}}</p>
+       <b class="hs7-task" v-if="prog.person.manager&&r.scan&&r.scan.contact!==undefined">建議窗口 · {{prog.scanContact(r)}}</b>
+       <p class="hs7-task" v-if="r.scan">{{r.scan.action}}</p>
        <p v-if="r.c.block">{{r.c.block}}</p></div>
        <button v-if="!r.c.closed" type="button" class="hp-button" @click="prog.pick(r.c)" :disabled="prog.running">{{r.c.block||r.invalid?'查看待核原因':r.flagged?'檢視與處理':'核對與登錄'}} →</button>
       </div>
@@ -21756,6 +21927,15 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
    </div>
    <p>{{prog.r6summary}}</p>
    <p class="hr6-warn" v-if="prog.r6item.invalid||prog.selected.block">{{prog.selected.block||'舊版覆核資料無法辨識，請由主管核對原件。'}}</p>
+   <div class="hs7-case" v-if="prog.r6item.scan&&!prog.draft">
+    <b>{{prog.r6item.scan.label}} · 自動初篩</b>
+    <p>{{prog.r6item.scan.reasons.join('、')||'目前沒有符合條件的追件或約定日警示。'}}</p>
+    <p v-if="prog.r6item.scan.info.length">{{prog.r6item.scan.info.join(' · ')}}</p>
+    <p><b>{{prog.r6item.scan.action}}</b></p>
+    <p v-if="prog.r6item.scan.agreed">原表簽約／受託日　{{prog.r6item.scan.agreed}}</p>
+    <p v-if="prog.selected.who.length>1&&prog.selected.staffs.length===1">目前名冊僅對應 {{prog.showName(prog.selected.staffs[0])}}，請先確認現任主辦。</p>
+    <p v-if="prog.selected.block">此筆只讀。缺碼須先核實原件，請勿為補碼直接新增同一案。</p>
+   </div>
    <p v-if="prog.r6item.source">原單{{prog.r6item.source}}燈仍保留，解除本項不會改寫原單。</p>
    <p v-if="prog.r6item.signals">原案提示　{{prog.r6item.signals}}</p>
    <details v-if="prog.r6item.overdue.length"><summary>查看逾期追件 · {{prog.r6item.overdue.length}} 項</summary>
@@ -27048,7 +27228,7 @@ function withBuilderGuide(F){
  function clearAuth(){hgCoaching.clear();for(const off of watchers.splice(0))off();}
  function lock(){
    window.dispatchEvent(new Event('hg-locked-9'));if(drawer()?.open)drawer().close();
-   authEpoch++;seq++;clearAuth();b.r6q='';b.r6open=false;b.person=null;b.docs={};b.active='';b.draft=null;b.base='';b.previous='';b.reviewLast='';b.q='';b.message='';
+   authEpoch++;seq++;clearAuth();b.scanWho='';b.scanFor='';b.scanCopy=false;b.r6q='';b.r6open=false;b.person=null;b.docs={};b.active='';b.draft=null;b.base='';b.previous='';b.reviewLast='';b.q='';b.message='';
    fail('登入身分或權限已變更。請從 ERP 重新開啟。');
  }
  async function verifyIdentity(){
@@ -27222,7 +27402,7 @@ function allowExit(){
  function hide(){
    if(!allowExit()||b.loading)return;
    resetActive();if(drawer()?.open)drawer().close();
-   if(tbody()?.open)tbody().close();b.r6q='';b.r6open=false;b.on=false;b.person=null;b.source=null;clearAuth();b.error='';b.message='';b.changes=false;
+   if(tbody()?.open)tbody().close();b.scanWho='';b.scanFor='';b.scanCopy=false;b.r6q='';b.r6open=false;b.on=false;b.person=null;b.source=null;clearAuth();b.error='';b.message='';b.changes=false;
    document.documentElement.classList.remove('hp-open');
    if(location.protocol!=='file:'&&new URL(location.href).searchParams.get('progress')==='1'){
     const u=new URL(location.href);for(const k of ['progress','case','queue'])u.searchParams.delete(k);history.replaceState(null,'',u.pathname+u.search+u.hash);
@@ -27252,7 +27432,7 @@ function allowExit(){
     if(!demo&&v52Hr.value.state!=='ok')await timed(v52LoadRoster());
     if(!opts.fresh&&!await loadFromCloud())throw issue('載入案件失敗，請回背表查看同步提醒。');
     if(b.badSync)throw issue('請回背表確認同步或版本衝突。');
-    b.r6open=new URL(location.href).searchParams.get('queue')==='review6';b.r6q='';b.r6filter='all';tick6();
+    b.r6open=new URL(location.href).searchParams.get('queue')==='review6';b.r6q='';b.r6filter=b.r6open?'triage':'all';b.scanCopy=false;b.scanFor='';b.scanWho='';tick6();
     b.person=person;hgCoaching.load(person);await Vue.nextTick();resetFilters();if(['suggested','unclear','type'].includes(new URL(location.href).searchParams.get('queue')))b.show=new URL(location.href).searchParams.get('queue');fresh();
     if(!person.manager&&!b.me)fail('無法唯一對應在職名冊。請由主管核對承辦身分。');
    }catch(e){fail(safeText(e,'身分或案件載入未完成，請從 ERP 重新登入。'))}
@@ -27380,7 +27560,7 @@ function allowExit(){
  const R6=window.HGReview6,minute6=Vue.ref(R6.atMinute());
  function tick6(){if(b.on&&!document.hidden)minute6.value=R6.atMinute()}
  setInterval(tick6,30000);window.addEventListener('focus',tick6);
- const r6=computed(()=>R6.board(groups.value,cases.value,minute6.value,!!b.person?.manager));
+ const r6=computed(()=>R6.board(groups.value,cases.value,minute6.value,!!b.person?.manager,F,due8));
  const r6item=computed(()=>current()?r6.value.list.find(x=>x.c.key===b.active):null);
  const r6subject=computed(()=>r6item.value?.items.find(x=>x.id===b.draft?.id));
  const r6allowed=computed(()=>!!(b.person&&!b.running&&!b.changes&&!b.roleWarning&&!b.badSync&&!b.pending&&!clock8.edited&&current()&&!current().block&&!r6item.value?.invalid&&(b.person.manager||b.me&&current().staffs.includes(b.me))));
@@ -27397,9 +27577,37 @@ function allowExit(){
  }
  const r6filters=[['all','全部黃紅案'],['pending','待執行長決定'],['unseen','執行長未閱'],['review','待主管覆核'],['late','回報到期'],['register','全部在辦／登錄']];
  Object.assign(b,{start6,save6,r6,r6item,r6subject,r6allowed,r6types:R6.types,r6actions:R6.actions,
+  scanWho:'',scanFor:'',scanCopy:false,scanMode:computed(()=>['triage','priority','near','needs','follow','past','repair','soon','quiet','allCases'].includes(b.r6filter)),
+  scanPeople:computed(()=>[...new Set(r6.value.list.flatMap(x=>x.c.who||[]))].sort((a,z)=>a.localeCompare(z,'zh-TW'))),
+  scanContact:r=>r.scan.contact?showName(r.scan.contact):'主管先核',
+  scanContacts:computed(()=>[...new Set(r6.value.ranked.filter(r=>r.scan.contact).map(r=>r.scan.contact))]),
+  scanPick(k){b.r6filter=k;b.r6q='';b.scanFor='';b.scanWho='';b.scanCopy=false;b.r6open=true},
+  scanExport:computed(()=>{
+   if(!b.person||!b.on||!b.scanMode||!b.scanCopy||b.roleWarning||b.badSync||b.changes||b.pending||b.running||b.error)return '';
+   const tasks=b.r6rows.filter(r=>r.scan.need||r.flagged||r.scan.near),sets=new Map();
+   if(!tasks.length)return '此範圍無須另行回報。';
+   for(const r of tasks){
+    const t=r.scan,key=b.person.manager?t.contact||'':'';
+    if(!sets.has(key))sets.set(key,new Map());
+    const pack=sets.get(key),id='#'+(r.c.number||'編號待核');
+    const txt=[r.c.who.join('、')||'待主管分派',r.flagged?r.level+'案　'+r.label:t.label,
+     t.reasons.join('、'),r.overdue.length?'待查　'+r.overdue.map(x=>x.name).join('、'):'',
+     !r.c.id&&t.agreed?'原表日期 '+t.agreed:'',t.action].filter(Boolean).join('　');
+    if(!pack.has(txt))pack.set(txt,[]);
+    pack.get(txt).push(id);
+   }
+   const lines=[];
+   for(const [p,pack] of sets){
+    if(b.person.manager)lines.push(p?'【建議彙整回覆 · '+showName(p)+'】':'【主管先核】');
+    for(const [txt,ids] of pack)lines.push(ids.join('、')+'　'+txt);
+   }
+   return ['內部核對單　'+b.date+'　共 '+tasks.length+' 案','每案只回一次。已辦附日期及依據，改期附新日期，卡關附缺項、下一步與回報時間。編號可能重排，請對照當期原表。',...lines].join('\n\n');
+  }),
   r6open:false,r6q:'',r6filter:'all',ceo6:computed(()=>b.person?.role==='執行長'),
   r6filters:computed(()=>{
-   const result=r6filters.slice();result.splice(1,0,['priority','優先核對 '+r6.value.priority.length]);
+   const a=r6.value.acc;
+   const result=[['triage','列管與待辦'],['needs','待確認 '+a.need],['near','七日內 '+a.near],['allCases','全部初篩 '+a.total],...r6filters];
+   result.splice(2,0,['priority','優先核對 '+r6.value.priority.length]);
    if(b.person?.manager)result.push(['history','結案／封存標記']);
    return result;
   }),
@@ -27411,14 +27619,26 @@ function allowExit(){
   r6preview:computed(()=>b.draft?.r6&&b.draft.op==='set'?R6.route(b.draft,minute6.value):null),
   r6rows:computed(()=>{
    const k=b.r6filter,db=r6.value,q=b.r6q.trim().toLowerCase();
-   const data=k==='history'?db.history:k==='priority'?db.priority:k==='register'?db.list:k==='all'?db.flags:db.flags.filter(r=>r[k]);
-   return !q?data:data.filter(r=>[r.c.number,r.c.title,...(r.c.who||[]),r.label,r.owners,r.signals,r.c.block,...r.overdue.map(t=>t.name),...r.items.map(x=>x.owner)].join(' ').toLowerCase().includes(q));
+   let data;
+   if(k==='history')data=db.history;
+   else if(k==='priority')data=db.priority;
+   else if(k==='register')data=db.list;
+   else if(k==='all')data=db.flags;
+   else if(k==='allCases')data=db.ranked;
+   else if(k==='triage')data=db.ranked.filter(r=>r.flagged||r.scan.need||r.scan.near);
+   else if(k==='needs')data=db.ranked.filter(r=>r.scan.need);
+   else if(k==='near')data=db.ranked.filter(r=>r.scan.near).sort((x,y)=>x.scan.nextDate.localeCompare(y.scan.nextDate));
+   else if(['follow','past','repair','soon','quiet'].includes(k))data=db.ranked.filter(r=>r.scan.bucket===k);
+   else data=db.flags.filter(r=>r[k]);
+   if(b.scanMode&&b.person?.manager&&b.scanWho)data=data.filter(r=>b.scanWho==='*none*'?!r.c.who.length:r.c.who.includes(b.scanWho));
+   if(b.scanMode&&b.person?.manager&&b.scanFor)data=data.filter(r=>b.scanFor==='*manager*'?r.scan.contact==='':r.scan.contact===b.scanFor);
+   return !q?data:data.filter(r=>[r.c.number,r.c.title,...(r.c.who||[]),r.label,r.owners,r.signals,r.c.block,r.scan?.label,...(r.scan?.reasons||[]),...(r.scan?.info||[]),...r.overdue.map(t=>t.name),...r.items.map(x=>x.owner)].join(' ').toLowerCase().includes(q));
   }),
   r6summary:computed(()=>{
     const c=current();if(!c)return '';
     const row=cases.value[c.idx],f=C.meta(row)||{};
     const people=Array.isArray(f.v44Mandates)?[...new Set(f.v44Mandates.filter(m=>m?.confirmed==='已核對'&&m.scrivener&&m.mandateDate&&m.content&&m.service&&m.clientName&&m.clientAddress).map(m=>m.scrivener))]:[];
-    const source=[['受任',people.join('、')],['銀行',row['貸款銀行+承辦']||f.buyerBank],...(row['代償日']||f.payoffDate?[['原表代償日',row['代償日']||f.payoffDate]]:[]),...(row['排撥']||row['排撥日期']?[['原表排撥',row['排撥']||row['排撥日期']]]:[]),['原表撥款日',f.disbursementDate],['結案',row['結案時間']||'未結']];
+    const source=[['受任',people.join('、')],['銀行',row['貸款銀行+承辦']||f.buyerBank||row['貸款銀行+\n承辦']],...(row['代償日']||f.payoffDate?[['原表代償日',row['代償日']||f.payoffDate]]:[]),...(row['排撥']||row['排撥日期']?[['原表排撥',row['排撥']||row['排撥日期']]]:[]),['原表撥款日',f.disbursementDate],['結案',row['結案時間']&&!String(row['結案時間']).trim()?'空白待核':row['結案時間']||'未結']];
     return source.map(([label,v])=>label+' '+(v||'待核')).join('　·　');
   })
  });
