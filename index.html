@@ -20319,7 +20319,8 @@ function describe(c,row,now){
  const label=invalid?'覆核紀錄格式待核':items.map(x=>x.name).join('、')||(source?'原單'+source+'燈待補原因':s?.log.length?'目前無列管異常':'尚未核對');
  const owners=[...new Set(items.map(x=>x.ownerRole))].join('／');
  const signals=[c.fixing?'補正中':'',c.items?.some(x=>x.isLate)?'追件已逾期':'',c.block?'原件待核':''].filter(Boolean).join('、');
- return {c,invalid,items,source,flagged,level,due,label,owners,signals,open:items.length>0,log:s?.log||[],
+ const overdue=(c.items||[]).filter(t=>t.isLate).sort((a,b)=>a.due.localeCompare(b.due));
+ return {c,invalid,items,source,flagged,level,due,label,owners,signals,overdue,open:items.length>0,log:s?.log||[],
    late:items.some(x=>x.late),pending:items.some(x=>x.pending),review:items.some(x=>x.reviewNeeded)||!!(source&&!items.length)||invalid,
    unseen:items.some(x=>!x.seen)||!!(source&&!items.length)||invalid,unrated:!flagged&&!s?.log.length};
 }
@@ -20334,7 +20335,9 @@ function board(groups,rows,now,manager){
  const flags=list.filter(x=>x.flagged);
  flags.sort((a,b)=>Number(b.level==='紅')-Number(a.level==='紅')||Number(b.late)-Number(a.late)||a.due.localeCompare(b.due));
  const red=flags.filter(x=>x.level==='紅').length;
- return {list,flags,history,counts:{red,yellow:flags.length-red,pending:flags.filter(x=>x.pending).length,unseen:flags.filter(x=>x.unseen).length,
+ const priority=list.filter(x=>x.signals||x.invalid).sort((a,b)=>Number(!!b.overdue.length)-Number(!!a.overdue.length)||
+  (a.overdue[0]?.due||'').localeCompare(b.overdue[0]?.due||'')||Number(!!b.c.fixing)-Number(!!a.c.fixing));
+ return {list,flags,history,priority,counts:{red,yellow:flags.length-red,pending:flags.filter(x=>x.pending).length,unseen:flags.filter(x=>x.unseen).length,
   review:flags.filter(x=>x.review).length,unrated:list.filter(x=>x.unrated).length,archived:history.length,blocked:list.filter(x=>x.c.block||x.invalid).length}};
 }
 function apply(row,c,d,who,me,stamp){
@@ -21660,7 +21663,8 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
       <button v-for="f in prog.r6filters" :key="f[0]" :aria-pressed="prog.r6filter===f[0]" @click="prog.r6filter=f[0];prog.r6q=''">{{f[1]}}</button>
       <input type="search" aria-label="搜尋覆核清單" v-model.trim="prog.r6q" placeholder="案號、案名、承辦或異常">
      </div>
-     <p v-if="prog.r6filter==='register'">點選案件即可登錄異常。補正或逾期提示只供核對，不會自動決定燈號。</p>
+     <p v-if="prog.r6filter==='priority'">先核對逾期追件，再查補正或原件。這是內部工作提示，請依原件判斷風險與實際期限。缺少識別碼的舊案須回案件總庫核對存檔。</p>
+     <p v-else-if="prog.r6filter==='register'">點選案件即可登錄異常。補正或逾期提示只供核對，不會自動決定燈號。</p>
      <p v-else-if="prog.r6filter==='history'">保留原燈號供查核。結案與封存案件請回案件總庫確認，這裡只供查閱。</p>
      <p v-else>清單依已登錄的燈號與異常顯示，與下方工作統計篩選分開。原紙本交接單須由承辦核對後登錄。</p>
      <div class="hr6-list" v-if="prog.r6rows.length">
@@ -21669,14 +21673,16 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
         <p>{{r.c.closed||'承辦 '+prog.displayName(r.c)}}<span v-if="r.signals"> · {{r.signals}}</span></p>
        </div>
        <div><b>{{r.label}}</b><p v-if="r.owners">{{r.owners}}處理</p><p v-if="r.due" :class="{'hr6-warn':r.late}">{{r.late?'回報已到期':'下次回報'}} {{r.due.replace('T',' ')}}</p>
+        <p v-if="r.overdue.length" class="hr6-warn">最早追件日 {{r.overdue[0].due}} · {{r.overdue[0].name}}<span v-if="r.overdue.length>1"> 等 {{r.overdue.length}} 項</span></p>
         <template v-for="x in r.items" :key="'money-'+x.id"><p v-if="x.money">{{x.name}} · {{prog.r6money(x)}}</p></template>
         <template v-if="r.c.closed"><p v-for="x in r.items" :key="x.id">{{x.name}} · {{x.owner}} · {{x.next}} · {{x.decide?.note||x.check?.note||'待核對'}}</p></template>
        </div>
        <div><b v-if="r.pending" class="hr6-warn">待執行長決定</b><p v-if="r.flagged">{{r.review?'待主管覆核':'主管已覆核'}} · {{r.unseen?'執行長未閱':'執行長已閱'}}</p>
        <p v-if="r.c.block">{{r.c.block}}</p></div>
-       <button v-if="!r.c.closed" type="button" class="hp-button" @click="prog.pick(r.c)" :disabled="prog.running">{{r.flagged?'檢視與處理':'核對與登錄'}} →</button>
+       <button v-if="!r.c.closed" type="button" class="hp-button" @click="prog.pick(r.c)" :disabled="prog.running">{{r.c.block||r.invalid?'查看待核原因':r.flagged?'檢視與處理':'核對與登錄'}} →</button>
       </div>
      </div>
+     <div v-else-if="!prog.loading&&prog.r6filter==='all'&&!prog.r6q&&prog.r6.priority.length" class="hr6-empty"><p>目前沒有已登錄的黃紅案。原案另有 {{prog.r6.priority.length}} 件建議先核對。</p><button class="hp-link" @click="prog.r6filter='priority'">查看需要核對的案件 →</button></div>
      <p v-else-if="!prog.loading" class="hr6-empty">這個篩選範圍沒有符合的紀錄。未核對的案件請到「全部在辦／登錄」查看。</p>
      <details><summary>六種異常的分工與升級條件</summary>
       <p>黃紅案均請主管覆核，執行長全數可見。承辦可立即處理例行追件，回報到期未更新時轉主管追蹤。</p>
@@ -21752,6 +21758,9 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
    <p class="hr6-warn" v-if="prog.r6item.invalid||prog.selected.block">{{prog.selected.block||'舊版覆核資料無法辨識，請由主管核對原件。'}}</p>
    <p v-if="prog.r6item.source">原單{{prog.r6item.source}}燈仍保留，解除本項不會改寫原單。</p>
    <p v-if="prog.r6item.signals">原案提示　{{prog.r6item.signals}}</p>
+   <details v-if="prog.r6item.overdue.length"><summary>查看逾期追件 · {{prog.r6item.overdue.length}} 項</summary>
+    <p v-for="t in prog.r6item.overdue" :key="t.key">{{t.due}}　{{t.name}}　{{prog.ownerLabel(t)}}</p>
+   </details>
    <template v-if="!prog.draft">
     <div v-for="x in prog.r6item.items" :key="x.id" class="hr6-issue">
      <strong :class="x.level==='紅'?'hr6-red':'hr6-yellow'">{{x.level}}</strong> <b>{{x.name}} · {{x.ownerRole}}處理</b>
@@ -27389,7 +27398,11 @@ function allowExit(){
  const r6filters=[['all','全部黃紅案'],['pending','待執行長決定'],['unseen','執行長未閱'],['review','待主管覆核'],['late','回報到期'],['register','全部在辦／登錄']];
  Object.assign(b,{start6,save6,r6,r6item,r6subject,r6allowed,r6types:R6.types,r6actions:R6.actions,
   r6open:false,r6q:'',r6filter:'all',ceo6:computed(()=>b.person?.role==='執行長'),
-  r6filters:computed(()=>b.person?.manager?[...r6filters,['history','結案／封存標記']]:r6filters),
+  r6filters:computed(()=>{
+   const result=r6filters.slice();result.splice(1,0,['priority','優先核對 '+r6.value.priority.length]);
+   if(b.person?.manager)result.push(['history','結案／封存標記']);
+   return result;
+  }),
   r6steps:computed(()=>R6.nameFor(b.draft?.id)?.steps||[]),
   r6money:x=>x?.money?'代償 '+x.money.pay+' '+(x.money.paidOn||'')+' · 排撥 '+x.money.queue+' '+(x.money.queuedFor||''):'',
   r6title:id=>R6.nameFor(id)?.name||'',r6label:x=>R6.nameFor(x.id)?.steps[x.step]?.label||'',
@@ -27398,8 +27411,8 @@ function allowExit(){
   r6preview:computed(()=>b.draft?.r6&&b.draft.op==='set'?R6.route(b.draft,minute6.value):null),
   r6rows:computed(()=>{
    const k=b.r6filter,db=r6.value,q=b.r6q.trim().toLowerCase();
-   const data=k==='history'?db.history:k==='register'?db.list:k==='all'?db.flags:db.flags.filter(r=>r[k]);
-   return !q?data:data.filter(r=>[r.c.number,r.c.title,...(r.c.who||[]),r.label,r.owners,...r.items.map(x=>x.owner)].join(' ').toLowerCase().includes(q));
+   const data=k==='history'?db.history:k==='priority'?db.priority:k==='register'?db.list:k==='all'?db.flags:db.flags.filter(r=>r[k]);
+   return !q?data:data.filter(r=>[r.c.number,r.c.title,...(r.c.who||[]),r.label,r.owners,r.signals,r.c.block,...r.overdue.map(t=>t.name),...r.items.map(x=>x.owner)].join(' ').toLowerCase().includes(q));
   }),
   r6summary:computed(()=>{
     const c=current();if(!c)return '';
