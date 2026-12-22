@@ -21112,6 +21112,320 @@ const hgBind23=(function bindFrame(help,liveNow){
   hgPrep22.open({prefill:key,lesson:t.id,label:'公司辦案助手',valid:liveNow})
  })
 });
+const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
+  if(document.getElementById('s23-coach')||!opt.valid())return;
+  const el=(root,tag,text='',cl='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cl)n.className=cl;root.appendChild(n);return n};
+  const btn=(root,text,fn,cl='')=>{const b=el(root,'button',text,cl);b.type='button';b.onclick=()=>{if(valid())fn()};return b};
+  const old=document.activeElement,d=el(document.body,'dialog');d.id='s23-coach';d.setAttribute('aria-labelledby','s23-heading');
+  function valid(){try{return !!(d.isConnected&&opt.valid())}catch{return false}}
+  const bar=el(d,'div','','s-bar');
+  el(bar,'strong','HomeGo　辦案教學');
+  btn(bar,'關閉 ×',()=>end());
+  const body=el(d,'div','','s-body'),foot=el(d,'div','','s-foot');
+  const marks=new Set();let phase=opt.step||0;
+  function end(fn){
+    if(!d.isConnected)return;
+    const ok=valid();clearInterval(timer);window.removeEventListener('pagehide',end);
+    d.close();d.remove();marks.clear();
+    if(ok)old?.focus?.({preventScroll:true});
+    if(ok&&typeof fn==='function')fn();
+  }
+  const timer=setInterval(()=>{if(!valid())end()},350);
+  window.addEventListener('pagehide',end);
+  d.oncancel=e=>{e.preventDefault();end()};d.onclose=()=>end();
+  d.showModal();
+  function reset(title){
+    foot.replaceChildren();body.replaceChildren();const h=el(body,'h2',title);h.id='s23-heading';h.tabIndex=-1;
+    body.scrollTop=0;h.focus({preventScroll:true});
+  }
+  const act=(root,label,key,cl='')=>btn(root,label,()=>end(()=>opt.go(key)),cl);
+  function issue(){report({...opt,step:phase},{btn,el,reset,body,foot,home,valid})}
+  const back=()=>{btn(foot,'‹ 教學首頁',home,'s-quiet');btn(foot,'回報問題',issue,'s-quiet')};
+  function explain(p,title,text){
+    const block=el(p,'details');el(block,'summary',title);el(block,'p',text);
+  }
+  const prac=practice({el,btn,body,foot,reset,back,checks,steps,content,change:n=>phase=n,marks,opt,home,issue});
+  function home(){
+    reset('現在要做哪一步？');
+    if(opt.case){
+      const box=el(body,'div','','s-note s-flex');
+      el(box,'b',opt.hint);act(box,opt.action,opt.target,'s-main')
+    }else el(body,'p','先用虛構案件練習，再照著步驟做。練習不連到案件，也不會代為存檔或送件。');
+    const grid=el(body,'div','','s-grid');
+    const tile=(title,sub,open)=>{const b=btn(grid,title,open);el(b,'small',sub)};
+    tile('第一次新增案件','從查重到確認已存檔，六步練習',()=>lesson(0));
+    tile('簽約與交接','助理備件、地政士簽約、第二人複核',handoff);
+    tile('房地買賣','從簽約到點交，逐步看文件與機關',()=>route('sale',0));
+    tile('繼承與遺產稅','戶政、國稅、查欠、登記',()=>route('estate',0));
+    tile('其他案型與特殊情況','純土地、建商及其他登記原因',()=>route('other',0));
+    tile('房地合一與賣屋實拿','操作官網，練習算稅與回推售價',()=>prac.taxes());
+    tile('分坪練習','看圖、試配、核對原表',()=>prac.allocation());
+    tile('工作權限與進階條件','哪些可以操作？由誰複核？',prac.levels);
+    tile('卡住了，怎麼回報？','描述問題、查進度、複測結果',issue);
+    if(opt.case)act(foot,'回本案辦案流程','ce-flow','s-main');
+    else if(opt.mayCase)act(foot,'進入案件管理','case','s-main');
+    else btn(foot,'回辦案助手',()=>end());
+    act(foot,'查應備文件','prep');
+  }
+  function steps(i,count,hint){
+    const n=el(body,'div','','s-steps');n.setAttribute('aria-hidden','true');
+    for(let j=0;j<count;j++)el(n,'i','',j<=i?'on':'');
+    el(body,'small',hint+'　'+(i+1)+' / '+count);
+  }
+  function lesson(i){
+    const [title,desc,action,key,right,a,b,why]=content.learn[i];phase=[0,0,1,1,2,3][i];
+    reset(title);steps(i,content.learn.length,'新案練習');
+    el(body,'p',desc);
+    const q=el(body,'div','','s-sim');el(q,'h3','練習案 A　／　'+['不確定同事建過案嗎？','前案已存好，要開另一件空白新案。','有委託資料，要先填哪一欄？','要指定負責追件的同仁。','看到哪個狀態，才能放心回查？','已上傳照片，還沒看過原件。'][i]);
+    const note=el(q,'p');note.setAttribute('role','status');
+    const next=btn(body,i===5?'看練習結果':'下一步　→',()=>i===5?finish():lesson(i+1),'s-main');next.disabled=true;
+    [a,b].forEach((answer,k)=>{
+      const pick=btn(q,answer,()=>{
+        const ok=answer===right;
+        note.className=ok?'s-note':'s-warn';note.textContent=ok?'答對了。'+why:why+' 請再選一次。';
+        next.disabled=!ok;
+        if(ok){for(const x of q.querySelectorAll('button'))x.disabled=true;pick.classList.add('s-main');next.focus({preventScroll:true})}
+        next.scrollIntoView({block:'nearest'});
+      },'s-choice');const tag=el(pick,'span',k?'B':'A');pick.prepend(tag)
+    });
+    q.append(note);
+    if(opt.case)act(body,'回到實案　'+action,key);
+    if(i)btn(foot,'‹ 上一步',()=>lesson(i-1),'s-quiet');else btn(foot,'‹ 教學首頁',home,'s-quiet');
+    btn(foot,'回報問題',issue,'s-quiet');
+  }
+  function finish(){
+    reset('已完成六步練習');
+    el(body,'p','查重 → 開空白新案 → 填標的 → 指定承辦 → 存檔並等同步 → 回查同案。','s-note');
+    el(body,'p','練習沒有建立案件。實作時請帶教同仁一起核對，能找回同一筆、說明缺什麼、誰負責及何時回報，才交接。');
+    if(opt.case)act(body,'先去案件總庫查重','table','s-main');
+    else if(opt.mayCase)act(body,'進入案件管理','case','s-main');
+    else el(body,'p','若看不到案件管理，請主管核對職務與案件權限。仍可用辦案助手查一般文件。');
+    btn(body,'練習簽約交接',handoff);back()
+  }
+  function checks(items,group,label){
+    const section=el(body,'div','','s-list'),count=el(section,'h3');
+    function show(){count.textContent=label+'　'+items.filter((_,i)=>marks.has(group+i)).length+' / '+items.length}
+    items.forEach((text,i)=>{
+      const line=el(section,'label'),box=el(line,'input');box.type='checkbox';
+      const id=group+i;box.checked=marks.has(id);box.onchange=()=>{if(box.checked)marks.add(id);else marks.delete(id);show()};
+      el(line,'span',text)
+    });show();
+    el(body,'small','僅供當次自查，關閉教學即清除。正式收件及進度請在原案另存。')
+  }
+  function handoff(){
+    phase=4;reset('簽約與交接');
+    el(body,'p','用同一案號對照總表、附件與背表。委託書依原格式核對，缺件記最晚取得日與追件人。');
+    const list=el(body,'div');
+    for(const [title,text] of [
+      ['助理先準備','整理委託與身分資料，核對總表上的房地分價、各期款、貸款銀行及特別事項。簽後整理合約與附件，記錄已收、未收、異常與原件位置。'],
+      ['地政士主辦','簽前核對當事人、代理權、標的及權利範圍。現場確認真意、期款與特約，簽後交代欠件影響，次工作日回查原件。'],
+      ['主管或第二人複核','權利、身分、款項、稅務或期限不明先暫停。送出高風險作業前獨立核對原件和版本，確認差異已處理再放行。']
+    ]){const box=el(list,'div','','s-row');el(box,'h3',title);el(box,'p',text)}
+    checks(['確認同案與交付文件','指定下一步、追件人、最晚日及代理安排','列清風險、承諾與須複核事項'],'handoff','交接前練習');
+    el(body,'p','範例　委託書尚缺，承辦明早向委託人追件，中午前回報主辦。授權範圍核清前暫緩送件。','s-note');
+    if(opt.case)act(body,'回本案核對缺件','progress','s-main');
+    else btn(body,'開始新案練習',()=>lesson(0),'s-main');
+    back()
+  }
+  function route(kind,i){
+    const [title,items]=content.route[kind],item=items[i];
+    const [name,place,papers,verify,who,ref,id]=item;phase=kind==='estate'?i===1?10:9:kind==='other'?13:[4,5,6,6,7,7,8][i];
+    reset(name);steps(i,items.length,title);
+    const jump=el(body,'select');jump.setAttribute('aria-label','選擇辦理階段');
+    items.forEach(([x],n)=>{const o=el(jump,'option',(n+1)+'　'+x);o.value=n});jump.value=i;
+    jump.onchange=()=>route(kind,+jump.value);
+    el(body,'p','辦理窗口　'+place,'s-note');checks([papers,verify],'route'+kind+i+'-','要準備與核對');
+    el(body,'p',who);
+    if(ref){
+      const a=el(body,'a',content.ref[ref][0]+' ↗');a.href=content.ref[ref][1];a.target='_blank';a.rel='noreferrer noopener'
+    }
+    const row=el(body,'div','','s-actions');
+    const canStep=opt.case&&kind==='sale'&&opt.house;
+    act(row,canStep?'核對這一步文件':'查完整應備文件',canStep?'phase:'+id:(!opt.case&&kind==='estate'?'estate':'prep'));
+    if(kind==='estate'&&opt.related)act(row,'遺產服務與試算','inherit');
+    if(i+1<items.length)btn(row,'下一步　→',()=>route(kind,i+1),'s-main');
+    else btn(row,'回看交接要點',handoff,'s-main');
+    explain(body,'哪些情況要再確認？','此處列常見流程，依實際委託、銀行條件及管轄調整。特殊情況另從應備文件核對查「審查教學」，核對事件當日法規和機關要求。練習不代表主管已複核。');
+    back()
+  }
+  if(opt.mode==='start')lesson(0);else if(opt.mode==='report')issue();else if(opt.mode==='handoff')handoff();else if(opt.mode==='phase')route('sale',opt.index);else if(opt.mode==='rights')prac.levels();else if(opt.mode==='allocation')prac.allocation();else if(opt.mode==='taxes')prac.taxes();else home()
+})(options,{"ref":{"land":["臺南地所・買賣範例","https://tnland.tainan.gov.tw/news_content.aspx?n=30736&s=7815635&sms=23051"],"sale":["財政部・買賣流程與文件","https://www.etax.nat.gov.tw/etwmain/tax-info/house-land-transfer-taxtation-calculation-area/sale/file-process/version1/nKeO6R9"],"estate":["財政部・繼承流程與文件","https://www.etax.nat.gov.tw/etwmain/tax-info/house-land-transfer-taxtation-calculation-area/inheritance/file-process"],"reg":["臺南地所・繼承範例","https://tnland.tainan.gov.tw/news_content.aspx?n=30736&s=7815636&sms=23051"],"tax":["財政部・申報附件","https://www.etax.nat.gov.tw/etwmain/tax-info/understanding/tax-q-and-a/national/estate-tax/filing/7MrYaQB"],"law":["土地登記規則","https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0060003"]},"learn":[["先查有沒有同一案","收到房地買賣資料，先在「案件管理」比對案號、標的及當事人。同名也要逐一核對。","開啟案件總庫","table","案件總庫","我直接按「新建」","案件總庫","未查重可能多建一案。若來自報價轉案，沿用轉入畫面核對。"],["確認是新案，再開空白背表","空白頁上方顯示「新增案件」時就能填。若仍在別案，先確認已存檔再按「新建」。","找新建按鈕","new","新建","新建","另存新案","「另存新案」會複製原案部分欄位。新建會清空未存內容，先確認前案已存。"],["先填可找回的資料","比對委託資料，填案件名稱、地建號與地址。先有案名、地址或地建號其中一項才可建檔。","到案件名稱","ce-name","案件名稱","案件名稱","只填預估總價","只填金額找不回案件。缺地址或地建號時，保留缺件，不猜填。"],["指定承辦，核對原件","從「本案承辦」選實際承辦。看紙本總表與附件，核對委託人、買賣雙方、期款和約定日期。","到承辦欄","ce-staff","本案承辦","把提供文件的人當承辦","本案承辦","承辦是內部負責人，和提供文件的客戶、代理人或仲介分開記。"],["核對後親自按存檔","確認畫面仍是這一案，再按上方「存檔」。看到「同步中」先等結果，遇衝突留在原畫面與承辦核對。","找存檔按鈕","save","已存檔","已存檔","同步中就離開","同步中或尚未同步都還不能當作完成。不要另建一筆，也不要覆蓋同仁修改。"],["回查同案，交出下一步","重新從「案件總庫」找回這一案。進「案件總覽」核對登記原因、標的及待補項目，寫下誰追、何時回報。","開啟案件總覽","progress","列未收、追件人與最晚日","已上傳就勾已收","列未收、追件人與最晚日","上傳不代表已核原件。先追件，確認內容及適用性後才記收件。"]],"route":{"sale":["房地買賣",[["簽約與交接","事務所／簽約現場","委託與代理資料、雙方身分及最新權利資料","核對標的、權利範圍、車位、付款節點、履保和特約","助理整理總表及附件，地政士核真意。身分、權利或代理不明，先停下複核。","land","sign"],["報稅與用印","標的所在地地方稅稽徵機關","土地現值申報書、移轉契約及身分資料","有建物另查契稅申報書，逐項確認減免證明、用印與納稅義務人","承辦核對稅單、納款期限及查欠結果。適用優惠或起算日有疑問，先問主責地政士。","sale","tax"],["貸款與核貸","貸款銀行／履保窗口","如需貸款，依銀行清單核身分、所得財力及擔保品資料","記錄核貸條件、資金缺口、撥款前提及聯絡結果","主辦確認可用資金與履約安排。沒有貸款仍須核對價款來源及付款節點。","","loan"],["對保與完稅","貸款銀行／地方稅稽徵機關","需對保時，按銀行通知核對到場人、身分與應簽文件","確認稅款、繳款憑證或免稅資料，查欠並核交付帳目","主辦查銀行條件和稅費，金額不合先交第二人查原件。","sale","guarantee"],["過戶前再核一次","管轄地政事務所","申請書、移轉契約、權狀、身分及完稅或免稅資料","核對印鑑證明或免附依據、代理、實價申報及個案加附文件","有原貸款先與原銀行核對代償、塗銷及代領授權。主責複核後送件，登錄收件字號和補正日。","land","transfer"],["代償與塗銷","原貸款銀行／地政事務所","若有原抵押，向原銀行核對清償金額、授權與清償證明","核對塗銷所需書件、他項權利證明及辦理結果","依約與銀行核實順序。指示、受款帳戶或原件有落差，先停止撥款並找主管。","law","payoff"],["點交與結案","現場／事務所","核對權狀、屋況、鑰匙、各期價款、費用及交付清冊","確認簽收、歸檔位置、實際辦結日和未了事項","承辦回報受理結果，主辦確認尾款及交付完成。仍有待辦先列追件，勿把約定日填為實際結案。","","handover"]]],"estate":["繼承與遺產稅",[["確認繼承關係","戶政事務所／必要時向法院查證","核對死亡或除戶資料、繼承系統表及繼承人戶籍資料","查遺囑、拋棄、未成年人、代理及境外身分等例外","助理列關係及缺件，主責地政士核繼承人範圍。稅務與登記期限分開查，不能等完稅後才開始追登記。","estate"],["清查與申報","原則洽被繼承人戶籍所在地國稅局","遺產稅申報書、死亡證明、繼承系統表與身分資料","依項目核對財產、債務、扣除及代理證明","核死亡日及適用年度，確認應申報人、期限與申報收執。一般境內案件和非居住者分開查。","tax"],["稅務證明與查欠","國稅局／地方稅稽徵機關","取得繳清、免稅或其他適用移轉證明","有土地或房屋時，核實查欠結果及分割協議的印花稅處理","主辦比對證明標的、權利範圍、姓名與件數，有差異先釐清。","estate"],["辦理繼承登記","管轄地政事務所","申請書、權狀、繼承系統表、戶籍與稅務證明","分割另查協議、印鑑或免附依據，特殊身分加核文件","主責複核後送件。承辦登錄收件、補正、領件及交付結果。金融遺產另洽各機構。","reg"]]],"other":["其他案型",[["先確認委託與登記原因","事務所／管轄地政事務所","核對委託範圍、當事人身分、權利範圍與原因證明","區分標的、代理方式及有無連件，核對每一項登記原因","純土地另查使用管制與必要證明。建商案件另核首登、分戶、初驗與複驗。不要套用一般買賣填入不相干的欄位。","law"],["選案型、查應備文件","依核對表查地政、戶政、稅務或金融機構","在「應備文件核對」選實際原因、標的與申請方式","先看各頁應備文件與依據，再從「審查教學」加核例外","條件不明留在待補。清單未涵蓋時請主責地政士洽主管機關並記錄回覆。","law"]]]},"outward":[{"title":"賣屋實拿｜賣 1,800 萬，能留下多少？","sub":"從官網的虛構範例，分清成交價、實拿和獲利。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["從官網「免費試算工具」選「房地合一稅與賣屋實拿」，進入「賣屋實拿快速試算」。","選「知道售價，算實拿」。展開計算按鈕下方的「先看範例，或查看計算依據」，按「一般買賣」。","找到「虛構教學範例」。核對成交價 1,800 萬、預估稅後實拿 1,135.968 萬、預估獲利 435.968 萬。","往下看「實際支出」與「未提供項目與預估警語」，找出房貸清償金額和一項還沒填的費用。"],"question":"賣方問「還完貸款、先留稅款後，手上有多少錢？」要看哪一欄？","choices":["預估獲利 435.968 萬","預估稅後實拿 1,135.968 萬"],"correct":1,"why":"這題問可動用的現金。範例已扣房貸 500 萬、出售費用及預留稅款。獲利則要另看原始投入。","warning":"練習只用虛構資料。不要下載圖卡、複製報告或開啟 LINE。範例有未填費用，金額僅供練習。"},{"title":"房地合一稅｜從空白表重算一次","sub":"練習分欄填寫土地增值稅和土地漲價總數額。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["在新開的練習頁按「清空重算」，選「知道售價，算實拿」、「成屋與基地」、「買賣取得」。","取得日期（過戶登記日）填 2020/06/02，預計出售登記日期填 2026/09/16。金額單位為萬元，預計成交價填 1800，原始買價填 1200。","在「補上費用與貸款」確認服務費率 4%，尚欠房貸／結清金額填 500，土地增值稅填 10，土地漲價總數額填 120。其他欄位保留預設。","按「算出預估實拿」。在「房地合一稅怎麼算」末行核對左側課稅所得 407.46 萬、右側預估房地合一稅 81.492 萬。"],"question":"範例中的 120 萬要填在哪一欄？","choices":["土地漲價總數額（非土增稅）","土地增值稅"],"correct":0,"why":"本例的 120 萬用於計算課稅所得。實際支出欄另列土地增值稅 10 萬。兩個數字對調會同時影響稅額與實拿。","warning":"4% 是練習假設。實案由經辦核對買賣契約、費用憑證和土增稅資料，缺項列待補，請承辦地政士複核後再說明。"},{"title":"賣方實拿｜房貸多還 50 萬會怎樣？","sub":"只改一個欄位，觀察現金和獲利各自怎麼變。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["選「知道售價，算實拿」，展開「先看範例，或查看計算依據」，按「一般買賣」。","先記下預估稅後實拿 1,135.968 萬、預估獲利 435.968 萬。","只把「尚欠房貸／結清金額」從 500 改為 550 萬，按「算出預估實拿」。","確認「房貸清償」已變成 550 萬。比較更新後的預估稅後實拿、預估獲利與本次預留所得稅。"],"question":"這次只調高房貸結清金額，哪一組結果正確？","choices":["實拿和獲利各少 50 萬","實拿少 50 萬，獲利不變"],"correct":1,"why":"實拿降到 1,085.968 萬。這筆房貸本金影響交割現金，原始買價已計入成本，所以獲利仍為 435.968 萬，預留所得稅仍為 81.492 萬。","warning":"練習用虛構金額。實案要核對銀行提供的結清金額和適用日期，避免拿原貸款總額代填。"},{"title":"回推售價｜希望實拿 1,000 萬","sub":"從賣方的現金目標回推參考售價，再看驗算差額。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["先選「知道實拿，回推售價」，再展開「先看範例，或查看計算依據」，按「一般買賣」。","確認「希望實拿金額」為 1000 萬，原始買價 1200 萬、房貸結清 500 萬、服務費率 4%。","按「回推參考售價」，讀取參考售價 1,622.903 萬。查看「已代回驗算」，實拿 1,000.0001 萬，與目標差 1 元。","查看「未提供項目與預估警語」，說出一項可能改變結果的費用。練習結束後按「清空重算」。"],"question":"對方問「照這個價錢賣，一定能拿到 1,000 萬嗎？」怎麼回覆？","choices":["依目前假設可以接近目標，還要核對結清金額、費用和稅款。","驗算只差 1 元，可以保證實拿。"],"correct":0,"why":"差 1 元只表示目前輸入的條件能回推到目標。出售代書費等支出尚未填入，實際可用現金仍可能變動。","warning":"參考售價不能當作市場估價或保證入帳金額。練習不要點重購退稅連結，該連結會把售價、稅額和出售日期帶入網址。"}]},function report23(opt,ui){
+  const {btn,body,foot,el,reset,home,valid}=ui;
+  const build='ERP-SOP-20261223';
+  const phases=['查重與新建','基本資料與承辦','存檔與同步','案件總覽與缺件','簽約與交接','報稅與用印','貸款與對保','過戶與代償','點交與結案','繼承文件','遺產稅試算','審查教學','日期盤點','其他案型','新手練習','分坪練習','官網賣屋實拿','工作權限'];
+  const needs=['找到正確入口','看到正確文件及機關','順利完成操作','看到正確的稅額或日期','保留原內容','確認最新依據'];
+  const saw=['找不到按鈕','畫面沒有反應','資料沒有同步','文件有缺漏','與機關要求不同','日期或結果有差異','操作說明不清楚','畫面被擋住','權限或登入異常','修正後仍有問題'];
+  const impact=['可以繼續','目前卡住','涉及時限或風險，已另向主管反映'];
+  const state={step:opt.step||0,want:0,result:0,impact:0};
+  let seq=0,locked=false,ticket=null,sent=false;
+  const status={new:'待處理',doing:'處理中',done:'已改善',skip:'暫不處理'};
+  const canPost=opt.access&&!opt.demo;
+  const who=async()=>{
+    if(!canPost||!valid())throw Error();
+    const a=await opt.access();
+    if(!a?.alive()||!valid())throw Error();
+    return a;
+  };
+  async function data(a,query,object){
+    const url=new URL(opt.endpoint);
+    if(!url.pathname.startsWith('/rest/v1/')||url.protocol!=='https:')throw Error();
+    url.pathname='/rest/v1/desk_feedback';url.search=new URLSearchParams(query).toString();url.hash='';
+    const token=await a.v.getIdToken();
+    if(!token||!valid()||!a.alive())throw Error();
+    const headers={apikey:opt.key,Authorization:'Bearer '+token,Accept:'application/json'};
+    if(object){headers.Prefer='return=representation';headers['Content-Type']='application/json'}
+    const r=await fetch(url,{method:object?'POST':'GET',body:object?JSON.stringify(object):undefined,headers,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(13000)});
+    if(!r.ok||!valid()||!a.alive())throw Error();
+    const list=await r.json();if(!Array.isArray(list)||!valid()||!a.alive())throw Error();
+    return list;
+  }
+  function mine(a,id){
+    return data(a,{select:'fb_id,status,reply,created_at,message',kind:'eq.report',app:'eq.'+build,created_uid:'eq.'+a.v.uid,...(id?{fb_id:'eq.'+id}:{}),order:'created_at.desc',limit:id?'1':'10'})
+  }
+  const safeId=x=>/^[a-f0-9-]{36}$/i.test(x||'')?x.slice(0,8):'';
+  async function history(){
+    if(locked)return;
+    const nonce=++seq;reset('我的回報進度');
+    const info=el(body,'p','核對中…');
+    const panel=el(body,'div');
+    btn(foot,'返回回報',draw);
+    try{
+      const a=await who(),rows=await mine(a);
+      if(nonce!==seq||!valid())return;
+      info.textContent=rows.length?'最近十筆新手與流程回報。修正後請重走同一步，仍有問題可再回報。':'目前查不到這個帳號的 SOP 回報，請核對回報權限與送出結果。';
+      for(const x of rows){
+        const row=el(panel,'div','','s-row');
+        el(row,'h3',(status[x.status]||'待核對')+'　'+safeId(x.fb_id));
+        el(row,'p',String(x.message||'').slice(0,280));
+        el(row,'small','處理回覆　'+(String(x.reply||'').slice(0,1000)||'尚無回覆'));
+      }
+    }catch{if(valid()&&nonce===seq)info.textContent='暫時無法查證。請洽主管核對作業台的「回報紀錄」。'}
+  }
+  function draw(){
+    ++seq;reset('回報問題');
+    el(body,'p','直接選擇卡住的地方，預覽後再送出。碰到期限、身分、權利或金流疑義，先停下並立即找主辦或主管。');
+    const group=el(body,'div','','s-grid'),fields=[];
+    function field(key,title,list){
+      const label=el(group,'label',title);
+      const select=el(label,'select');select.setAttribute('aria-label',title);
+      list.forEach((x,i)=>{const opt=el(select,'option',x);opt.value=i});
+      select.value=state[key];fields.push(select);
+      select.onchange=()=>{state[key]=select.selectedIndex;ticket=null;refresh()};
+    }
+    field('step','卡在哪一步',phases);field('want','預期結果',needs);
+    field('result','實際情形',saw);field('impact','影響程度',impact);
+    const preview=el(body,'p','','s-note');preview.id='s23-preview';
+    el(body,'small',canPost?'送到地政士作業台的「回報紀錄」，公司案件名單內人員可見回報人、選項及版本。不帶客戶資料、案號或附件。':'這個入口僅供演練和複製摘要。請交主管從地政士作業台登錄，不含客戶資料。');
+    const info=el(body,'p');info.setAttribute('role','status');
+    const row=el(body,'div','','s-actions');
+    const copy=btn(row,'複製摘要',async()=>{
+      try{await navigator.clipboard.writeText(preview.textContent);info.textContent='已複製，請透過公司核准管道交主管。'}catch{info.textContent='請長按或選取上方摘要複製。'}
+    });
+    const send=canPost?btn(row,'確認送出',submit,'s-main'):null;
+    const hist=canPost?btn(row,'我的回報',history):null;
+    const back=btn(foot,'回教學',home);
+    const refresh=()=>{
+      preview.textContent=['【SOP】'+phases[state.step],'希望'+needs[state.want],'實際遇到'+saw[state.result],impact[state.impact],build].join(' ／ ');
+      info.textContent='';if(send)send.textContent='確認送出';
+    };
+    function disable(){
+      for(const ctl of fields)ctl.disabled=locked||sent||!!ticket;
+      if(send)send.disabled=locked||sent;
+      if(hist)hist.disabled=locked;back.disabled=locked;
+    }
+    async function submit(){
+      if(locked||sent||!valid())return;
+      locked=true;disable();info.textContent='正在確認身分與回報結果…';
+      try{
+        const a=await who();
+        if(!ticket)ticket={id:crypto.randomUUID(),uid:a.v.uid};
+        if(ticket.uid!==a.v.uid)throw Error();
+        const id=ticket.id;
+        const obj={fb_id:id,kind:'report',topic:'辦案 SOP',message:preview.textContent,created_by:a.me,app:build,detail:{tab:phases[state.step]}};
+        let result;
+        if(ticket.tried){
+          const found=await mine(a,id);
+          if(found.length)result=found;
+        }
+        if(!result){ticket.tried=true;result=await data(a,{select:'fb_id,status'},obj)}
+        if(result?.length!==1||result[0]?.fb_id!==id||!Object.hasOwn(status,result[0].status))throw Error();
+        sent=true;info.textContent='已收到回報 '+safeId(id)+'。目前為「'+status[result[0].status]+'」，可到「我的回報」查看回覆。';
+        send.textContent='已送出';
+      }catch{
+        if(valid()){
+          info.textContent='尚未確認收件。請先查「我的回報」，或複製摘要交主管。系統不會自動重送。';
+          send.textContent='核對後重試';
+        }
+      }finally{locked=false;disable()}
+    }
+    const method=el(body,'details');el(method,'summary','回報後由誰處理？');
+    el(method,'p','主管到「地政士作業台 → 回報紀錄」查辦案 SOP，先重現與分類，再交主責查原件或交維護人員修正。處理人填原因、修改處、版本及重測結果。請原回報人確認，仍有落差選「修正後仍有問題」。此處不會自動變更案件。');
+    refresh();disable();
+    if(sent)info.textContent='已送出，請查「我的回報」。';
+  }
+  draw()
+},function practice23({el,btn,body,foot,reset,back,checks,steps,content,change,marks,opt,home,issue}){
+ const lessons=content.outward,roles={CEO:'執行長',MANAGER:'主管',SENIOR:'地政士／資深助理',ACCOUNTING:'會計',OPS:'一般助理',STAFF:'一般人員'};
+ function levels(){
+  reset('工作權限與進階條件');change(17);
+  el(body,'p',(Object.hasOwn(roles,opt.code)?'目前職級　'+roles[opt.code]+'。':'')+'練習只使用虛構資料。通過練習不會自動開通正式權限。','s-note');
+  const levels=[
+   ['全體在職同仁','新增案件練習、分坪練習、官網試算、辦案助手查文件及機關、審查教學、遺產稅試算。先能說明步驟與疑點。'],
+   ['案件承辦職務','一般助理、會計、地政士／資深助理、主管、執行長可用案件入口與核對單複製、列印。先能查重、核對原件、說明差異及交接。實案仍依指派與系統授權。'],
+   ['正式分坪','限執行長、主管、地政士／資深助理。先依圖建標準層、逐戶核對車位、試配公設，比對總表並交第二人核圖。'],
+   ['主管、執行長','案件管理裡的在辦案件日期盤點。確認人員、期限起算文件與逾期原因，安排追蹤。'],
+   ['執行長專用','土地效益評估與經營試算只限執行長本人在指定電腦開啟。無法由練習取得。']
+  ];
+  for(const [title,desc] of levels){const r=el(body,'div','','s-row');el(r,'h3',title);el(r,'p',desc)}
+  el(body,'p','若職務與權限不符，請向主管說明工作、已完成的練習和需要的功能，由主管核對身分及分工，執行長確認職務設定。請勿借用帳號。');
+  btn(body,'練習分坪',()=>allocation(0),'s-main');back();
+ }
+ function allocation(i=0){
+  reset(['分坪練習　核圖','分坪練習　試配公設','分坪練習　檢查差異'][i]);change(15);steps(i,3,'虛構兩戶，不連正式資料');
+  let completed=false;
+  const line=el(body,'p','練習棟只有兩戶。甲戶專有面積 60 平方公尺、乙戶 40 平方公尺，另有 10 平方公尺共同使用部分。','s-note');
+  if(!i){
+   el(body,'p','先比對樓層、戶別、面積單位及車位清冊。這張練習圖的車位 P1 只註記在乙戶。');
+   const fig=el(body,'div','','s23-plan');el(fig,'div','甲戶　60 ㎡');el(fig,'div','乙戶　40 ㎡');el(fig,'small','共同使用　10 ㎡　／　車位 P1 另核');
+   checks(['已核對甲、乙戶與圖面單位','已核對車位 P1，未重複計入 10 ㎡ 公設'],'fp23-','先看圖');
+   const b=btn(body,'開始試配　→',()=>allocation(1),'s-main');
+   const ready=()=>{b.disabled=!['fp23-0','fp23-1'].every(k=>marks.has(k))};ready();body.querySelector('.s-list').onchange=ready;
+  }else if(i===1){
+   el(body,'p','僅本題假設按兩戶專有面積比例分配。輸入兩戶各自分到的公設面積，單位為平方公尺。');
+   const row=el(body,'div','','s-grid'),inputs=['甲戶','乙戶'].map(name=>{const l=el(row,'label',name+'分攤（㎡）');const x=el(l,'input');x.inputMode='decimal';x.autocomplete='off';x.maxLength=8;return x});
+   const note=el(body,'p');note.setAttribute('role','status');
+   btn(body,'核對試配',()=>{
+     const [a,b]=inputs.map(x=>/^\d+(?:\.\d+)?$/.test(x.value.trim())?Number(x.value):NaN);
+     completed=a===6&&b===4;next.disabled=!completed;note.className=completed?'s-note':'s-warn';
+     note.textContent=!Number.isFinite(a+b)?'請先填好兩個面積數字。':a+b!==10?'合計要等於 10 平方公尺，再核一次。':!completed?'總數有對上。再核對兩戶和 60 比 40 的比例。':'正確。甲戶分到 6，乙戶分到 4，合計 10 平方公尺。';
+   },'s-main');
+   const next=btn(body,'檢查差異　→',()=>{if(completed)allocation(2)});next.disabled=true;
+   for(const x of inputs)x.oninput=()=>{next.disabled=true;completed=false;note.textContent=''};
+  }else{
+   quiz('如果原表寫 11 平方公尺，接下來怎麼做？',['把差額全補給乙戶','保留差異，找第二人核對原圖和清冊'],1,'確認版本、分配約定及停車空間的登記方式。試配不能代替核圖，不要自行把差額湊平。',levels,'看正式分坪資格');
+  }
+  if(i>0)btn(foot,'‹ 上一步',()=>allocation(i-1));back();
+ }
+ function quiz(question,choices,answer,why,done,label){
+   const q=el(body,'div','','s-sim');el(q,'h3',question);const note=el(q,'p');note.setAttribute('role','status');
+   const next=btn(body,label,done,'s-main');next.disabled=true;
+   choices.forEach((s,k)=>btn(q,s,()=>{
+    const ok=k===answer;next.disabled=!ok;note.className=ok?'s-note':'s-warn';note.textContent=(ok?'正確。':'再核對一次。')+why;
+    next.scrollIntoView({block:'nearest'})
+   },'s-choice'));q.append(note);
+ }
+ function taxes(i=0){
+  const item=lessons[i];reset(item.title);change(16);steps(i,lessons.length,'官網實作');
+  const s=el(body,'select');s.setAttribute('aria-label','選擇試算練習');
+  lessons.forEach((l,j)=>el(s,'option',l.title).value=j);s.value=i;s.onchange=()=>taxes(+s.value);
+  el(body,'p','另開官網，用虛構數字操作後切回來作答。勿輸入客戶資料，也不要開重購連結、下載、複製或傳送。','s-note');
+  const link=el(body,'a','開啟房地合一稅與賣屋實拿試算 ↗');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';
+  checks(item.steps,'tax'+i+'-','操作步驟');el(body,'p',item.warning,'s-warn');
+  const ref=el(body,'a','財政部　房地合一稅計算說明 ↗');ref.href='https://www.etax.nat.gov.tw/etwmain/tax-info/understanding/tax-q-and-a/national/individual-income-tax/house-tax-and-land-tax-consolidation-question/bD1Kz5A';ref.rel='noopener noreferrer';ref.target='_blank';
+  quiz(item.question,item.choices,item.correct,item.why,i===lessons.length-1?home:()=>taxes(i+1),i===lessons.length-1?'完成並回教學首頁':'下一題　→');back();
+ }
+ return {levels,allocation,taxes}
+});
 const hgPrep22=(function makeGuide(evidence,css){
  let session=null;
  const {types,sources,extra}=evidence, known=k=>Object.prototype.hasOwnProperty.call(types,k);
@@ -21446,8 +21760,32 @@ async function hgAux9(mode,endpoint,publicKey,roster){
     const topic=Object.hasOwn(map,flow)?map[flow]:['estate'];
     const help=document.createElement('iframe');help.title='公司辦案助手';help.style.cssText='width:100%;height:100%;border:0;background:white';
     help.setAttribute('sandbox','allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox');
-    help.srcdoc=hgWire23(hgHelper9(topic));hgBind23(help,()=>!!(live&&!dead&&alive()&&prep.isConnected&&help.isConnected));
-    root.style.padding='0';root.style.display='flex';root.style.flexDirection='column';help.style.minHeight='0';help.style.flex='1';const prep=document.createElement('button');prep.textContent='下一步　逐項核對應備文件　→';prep.id='hg-prep-open';prep.style.cssText='background:#065e55;color:white;padding:12px;font:700 16px system-ui;min-height:48px;border:0;cursor:pointer';prep.onclick=()=>hgPrep22.open({label:'公司辦案助手',valid:()=>!!(live&&!dead&&alive()&&prep.isConnected)});root.replaceChildren(prep,help);live=true;
+    help.srcdoc=hgWire23((function assistant(text,code){
+ if(['CEO','MANAGER','SENIOR','ACCOUNTING','OPS'].includes(code))return text;
+ const start=text.indexOf("host.querySelector('[data-copy]').onclick=");
+ const end=text.indexOf('window.print()};',start);
+ if(start<0||end<start)throw Error();
+ return text.slice(0,start)+
+   "for(const x of host.querySelectorAll('[data-copy],[data-print]')){x.disabled=true;x.textContent+=' · 需案件權限'}host.querySelector('span').textContent='可繼續查詢。核對單輸出限案件承辦職務，請先與主管核對分工。';"+text.slice(end+'window.print()};'.length);
+})(hgHelper9(topic),code));hgBind23(help,()=>!!(live&&!dead&&alive()&&prep.isConnected&&help.isConnected));
+    root.style.padding='0';root.style.display='flex';root.style.flexDirection='column';help.style.minHeight='0';help.style.flex='1';const prep=document.createElement('button');prep.textContent='下一步　逐項核對應備文件　→';prep.id='hg-prep-open';prep.style.cssText='background:#065e55;color:white;padding:12px;font:700 16px system-ui;min-height:48px;border:0;cursor:pointer';prep.onclick=()=>hgPrep22.open({label:'公司辦案助手',valid:()=>!!(live&&!dead&&alive()&&prep.isConnected)});
+    const strip=document.createElement('div');strip.className='s23-strip s23-helpbar';
+    const permitted=['CEO','MANAGER','SENIOR','ACCOUNTING','OPS'].includes(code);
+    const valid23=()=>!!(live&&!dead&&alive()&&prep.isConnected&&help.isConnected);
+    const study23=mode23=>s23Open({valid:valid23,code,mode:mode23,mayCase:permitted&&hgParent9(),related:hgParent9(),
+      endpoint,key:publicKey,access:permitted?()=>hgAccount9(true):null,
+      go(key){
+        if(!valid23())return;
+        if(key==='case'&&permitted&&hgParent9()){send({kind:'s23-case'});return}
+        if(key==='inherit'&&hgParent9()){send({kind:'s23-inherit'});return}
+        if(key==='estate')hgPrep22.open({prefill:'繼承',label:'繼承教學・請確認登記原因',valid:valid23});
+        else prep.click()
+      }});
+    for(const [label,m] of [['新手教學與 SOP','home'],['工作權限','rights'],['回報問題','report']]){
+      const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.s23=m;b.onclick=()=>study23(m);strip.append(b)
+    }
+    root.replaceChildren(strip,prep,help);live=true;
+    if(/^s23-(start|report|home|rights|allocation|taxes)$/.test(flow))study23(flow.slice(4));
     window.addEventListener('message',e=>{if(e.source===help.contentWindow&&e.data==='hg-helper-exit'){
       if(hgParent9())send({kind:'hg-helper-exit-9'});else if(window.history.length>1)history.back();else location.replace('/mainmanagement/')
     }})
@@ -21494,6 +21832,9 @@ function hgShowTotals9(root,n,date){
  add('p','原案日期先保留原用途，只有能確認起算依據的項目才會排入期限。統計可能重疊。已由承辦手動確認的日期不重計為自動帶入。資料僅供核對，不會改寫原件。','margin:15px 0;color:#496878');
  if(n.unassigned)add('p','請主管先到案件管理核對承辦分派。無法對應承辦的案件不會送進個人提醒。','color:#944610;background:#fff6e1;padding:12px');
  const back=add('a','開啟案件進度 →','color:#0b655e;font-weight:700');back.href='/case/index.html?progress=1';
+ if(hgParent9()&&window.frameElement?.closest('#s23-companion')){
+    back.target='_blank';back.rel='noopener noreferrer';back.textContent='在新視窗開啟案件進度 ↗';
+ }
  root.replaceChildren(bar)
 }
 
@@ -22069,6 +22410,92 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
 .hg7 .dg button.hg91-adopt{margin:4px 0 8px;border:1px solid #86b4a9;background:#e5f4ed;color:#0e5953;padding:8px 12px;border-radius:8px;font-weight:650;font-size:14px}
 .hg7 .dg .hg9-needs{padding:10px;margin:8px 0;border-radius:9px}.hg7 .dg .hg9-needs button{margin:6px 6px 0 0}.hg7 .dg .hg9-origin{color:#016455;font-weight:600}.hg7 .dgline .dg-alert{padding:7px;border-radius:5px}
 </style>
+<style id="s23-ui">#s23-coach .s23-plan{display:grid;grid-template-columns:3fr 2fr;border:2px solid #183e52;border-radius:9px;overflow:hidden;background:#eff7f6}
+#s23-coach .s23-plan div{padding:26px 5px;text-align:center;color:#174f48;font-weight:700}
+#s23-coach .s23-plan div+div{border-left:2px solid #183e52;background:#e6eff8;color:#213f64}
+#s23-coach .s23-plan small{grid-column:1/-1;padding:9px;text-align:center;border-top:2px solid #183e52;background:#fff9ee}
+#s23-coach .s-grid label input{display:block;background:#fff;border:1px solid #719093;border-radius:8px;font-size:18px;width:100%;max-width:none;min-height:42px;color:#172e41;padding:7px}
+
+#s23-coach{position:fixed;inset:0;box-sizing:border-box;padding:0;margin:auto;width:min(720px,96vw);height:fit-content;max-height:94vh;max-height:94dvh;border:0;border-radius:18px;overflow:hidden;color:#162f45;background:#fff;box-shadow:0 25px 90px #0c273940;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif;text-align:left}
+#s23-coach[open]{display:flex;flex-direction:column}
+#s23-coach::backdrop,#s23-companion::backdrop{background:#1028429e}
+#s23-coach *{box-sizing:border-box;line-height:1.55;white-space:normal;letter-spacing:0;word-break:normal;overflow-wrap:anywhere}
+#s23-coach :where(p,h2,h3,h4,ul,ol){margin:0}
+#s23-coach .s-bar,#s23-coach .s-foot,#s23-coach .s-actions,.s23-strip,#s23-intro{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#s23-coach .s-bar,#s23-coach .s-foot{padding:12px 22px;justify-content:space-between;border:0;flex:none}
+#s23-coach .s-bar{background:#16334b;color:#fff;flex-wrap:nowrap}
+#s23-coach .s-bar strong{font-size:17px}
+#s23-coach .s-foot{border-top:1px solid #dce5e6;background:#f8fafb}
+#s23-coach .s-body{padding:22px;overflow:auto;overscroll-behavior:contain;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#s23-coach h2{font-size:clamp(20px,4vw,26px);font-weight:750;line-height:1.36;outline:none;color:#152f43}
+#s23-coach h3{font-size:16px;font-weight:bold;margin:0;color:#14564f}
+#s23-coach p{font-size:15px;color:#365065}
+#s23-coach small{font-size:13px;color:#465f70;display:block}
+#s23-coach .s-note{background:#eaf5f2;border-radius:10px;color:#185951;padding:12px 14px}
+#s23-coach .s-warn{background:#fff5e5;color:#784519;border-left:3px solid #c98b35;padding:10px 14px}
+#s23-coach button,#s23-coach select,.s23-strip button,#s23-intro button,#s23-side{cursor:pointer;font:650 15px/1.5 system-ui,"Microsoft JhengHei",sans-serif;border:1px solid #ccdce1;background:#fff;border-radius:9px;color:#174a57;min-height:42px;padding:8px 14px;white-space:normal;text-align:center;box-shadow:none}
+#s23-coach select{width:100%;min-width:0;text-align:left;margin-top:5px}
+#s23-coach a{color:#075d58;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+#s23-coach .s-main,#s23-intro .s-main,.s23-strip .s-main{background:#09665d;color:white;border-color:#09665d}
+#s23-coach .s-quiet{border-color:transparent;background:transparent;padding-inline:6px}
+#s23-coach .s-bar button{background:transparent;border-color:#ffffff55;color:white;min-height:38px;padding:6px 12px}
+#s23-coach button:not(:disabled):hover,#s23-intro button:hover,.s23-strip button:hover{box-shadow:inset 0 0 0 2px #61bcb1}
+#s23-coach button:disabled{opacity:.56;cursor:default}
+#s23-coach :is(button,select,a,summary):focus-visible,.s23-strip button:focus-visible,#s23-intro button:focus-visible,#s23-side:focus-visible{outline:3px solid #e1ac50;outline-offset:2px}
+#s23-coach .s-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#s23-coach .s-grid button{padding:14px;text-align:left;font-size:17px;display:grid;gap:3px;color:#173b4a}
+#s23-coach .s-grid button small{font-weight:400}
+#s23-coach .s-steps{display:flex;align-items:center;gap:5px}
+#s23-coach .s-steps i{border-radius:4px;background:#dae4ea;height:5px;flex:1}
+#s23-coach .s-steps i.on{background:#087669}
+#s23-coach .s-row{padding:12px 0;border-bottom:1px solid #dde6e8}
+#s23-coach .s-row:first-child{padding-top:0}
+#s23-coach .s-row:last-child{padding-bottom:0;border:0}
+#s23-coach .s-sim{display:grid;gap:10px;padding:16px;background:#f2f6fa;border:1px solid #dbe5ed;border-radius:12px}
+#s23-coach .s-choice{display:flex;align-items:center;gap:10px;text-align:left}
+#s23-coach .s-choice span{font-size:13px;color:#5c7588}
+#s23-coach b{font-weight:700}
+#s23-coach .s-flex{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+#s23-coach .s-list{display:grid;gap:6px}
+#s23-coach .s-list label{display:flex;align-items:start;gap:10px;padding:8px 10px;background:#f4f7fa;border-radius:8px;cursor:pointer;text-align:left}
+#s23-coach input[type=checkbox]{width:19px;height:19px;flex:0 0 19px;margin-top:2px;accent-color:#09665d}
+#s23-coach .s-list label:has(input:checked){background:#e5f3ee}
+#s23-coach details{border:1px solid #d4e1e8;border-radius:9px;padding:9px 13px}
+#s23-coach summary{font-weight:700;cursor:pointer;list-style:revert}
+#s23-coach details p{padding-top:8px}
+.s23-strip,#s23-intro{font:15px/1.5 system-ui,sans-serif;color:#18374c;background:#edf6f5;border:1px solid #c8e3df;border-radius:12px;margin:0 0 14px;padding:10px 14px;display:flex;justify-content:flex-end;align-items:center}
+.s23-strip>span,#s23-intro>div{margin-right:auto}
+.s23-strip>span{font-weight:650}
+.s23-strip button,#s23-intro button{padding:7px 12px;font-size:14px}
+.s23-strip.s23-helpbar{border-radius:0;margin:0;padding:6px 12px;border:0;border-bottom:1px solid #c8e3df;flex:none}
+#s23-intro b{font-size:16px}
+#s23-intro span{font-size:14px;color:#436170;display:block;margin-top:2px}
+#s23-side{width:100%;background:transparent;border:0;text-align:left;color:#f6db9a;display:flex;gap:12px;align-items:center;padding:11px 16px}
+#s23-side:hover{background:#ffffff15}
+#s23-companion{position:fixed;inset:0;background:white;color:#18374c;padding:0;width:min(1400px,97vw);height:95vh;height:95dvh;margin:auto;max-width:100vw;max-height:100dvh;border:none;border-radius:14px;overflow:hidden}
+#s23-companion[open]{display:flex;flex-direction:column}
+#s23-companion>div{display:flex;justify-content:space-between;align-items:center;gap:10px;flex:none;padding:8px 16px;border-bottom:1px solid #d7e2ea}
+#s23-companion>iframe{width:100%;min-width:0;min-height:0;flex:1;display:block;border:0}
+@media(max-width:580px){
+#s23-coach,#s23-companion{border-radius:0;width:100vw;height:100vh;height:100dvh;max-width:100vw;max-height:100dvh}
+#s23-coach .s-body{padding:16px;gap:12px;flex:1;align-content:start}
+#s23-coach .s-bar,#s23-coach .s-foot{padding:10px 14px}
+#s23-coach .s-foot{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#s23-coach .s-grid{grid-template-columns:1fr;gap:8px}
+#s23-coach .s-grid button{padding:10px 13px;font-size:16px}
+#s23-coach button,#s23-coach select{padding:8px 10px}
+#s23-coach select{font-size:16px}
+#s23-intro{justify-content:flex-start;gap:6px;padding:10px 12px}
+#s23-intro>div{width:100%}
+#s23-intro button,.s23-strip button{flex:1 0 auto}
+.s23-strip{padding:8px;gap:6px}
+.s23-strip>span{display:none}
+#s23-companion>div{padding:8px}
+#s23-companion .btn{padding:6px;font-size:14px}
+}
+@media print{.s23-strip,#s23-coach,#s23-intro,#s23-side{display:none!important}}
+
+.s23-phase{cursor:pointer;color:#0a5f58;text-decoration:underline;font:700 15px/1.6 system-ui;min-height:40px}</style>
 </head>
 <body class="p-2 md:p-4 bg-gray-100">
 <div id="startup-notice" style="margin:24px;padding:20px;background:#fff;border:1px solid #cbd5e1;font-family:sans-serif">正在載入案件表單…<noscript>請啟用瀏覽器 JavaScript 後重新開啟。</noscript></div>
@@ -22725,6 +23152,10 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
     <button type="button" class="ce-check-jump" @click="ceGo('ce-review')"><i class="fas fa-list-check"></i>待核對 {{ceChecks.length}}</button>
   </nav>
 </header>
+<div class="s23-strip no-print"><span>{{ ceState.kind==='error' ? '先核對同步狀態' : currentCaseIndex < 0 && !form.sopDraftRef ? '新案先查重，再核對承辦與文件' : '核對同案，再追蹤下一步' }}</span>
+    <button type="button" data-testid="s23-open" class="s-main" @click="s23Case('home')">新手教學與 SOP</button>
+    <button type="button" @click="s23Case('report')" data-testid="s23-report">回報問題</button>
+</div>
 <div class="ce-layout">
 <aside class="ce-side no-print" aria-label="本案工具">
   <div class="ce-side-wrap">
@@ -23378,7 +23809,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
                 <div v-for="(step, idx) in currentRoadmapSteps" :key="stepKey(step)" :id="'sop-' + (step.id || idx)" class="station" :class="step.type">
                     <div class="station-dot"></div>
                     <div class="station-card">
-                        <div class="station-title"><span>{{ step.title }}</span></div><button v-if="step.short" type="button" style="width:100%;display:block;white-space:normal;line-height:1.45;border-radius:9px;background:#07685c;color:white;font-size:15px;font-weight:700;padding:11px 9px;margin:8px 0;cursor:pointer;border:none;min-height:44px" class="no-print" :data-prepare-phase="step.id" @click="hgPrepEdit22(step)">下一步・核對{{step.short}}文件</button>
+                        <div class="station-title"><span>{{ step.title }}</span></div><button type="button" v-if="step.short && roadmapType==='house' && step.id && step.id.startsWith('house-')" class="no-print s23-phase" @click="s23Case('phase',step.id)">這一步怎麼做？</button><button v-if="step.short" type="button" style="width:100%;display:block;white-space:normal;line-height:1.45;border-radius:9px;background:#07685c;color:white;font-size:15px;font-weight:700;padding:11px 9px;margin:8px 0;cursor:pointer;border:none;min-height:44px" class="no-print" :data-prepare-phase="step.id" @click="hgPrepEdit22(step)">下一步・核對{{step.short}}文件</button>
                         <div v-if="step.timing" class="sop-timing">{{ step.timing }}</div>
                         <div class="sop-tree" :class="{'has-branches': step.branches && step.branches.length}">
                             <div class="sop-main">
@@ -27642,6 +28073,38 @@ function hgPrepBoard22(){
  if(!valid())return alert('本案身分、資料版本或登記原因待核。請先回案件進度重新讀取。');
  hgPrep22.open({type,valid,label:prog.draft?.type?'案型試選　／　未存檔':'案件進度　／　本案核對',hint:'本次看清單，不會變更原本的收件狀態、黃紅案或分工。'})
 }
+function s23Case(mode,phase){
+  const saved=form.value,idx=currentCaseIndex.value,rt=roadmapType.value;
+  const user23=name=>window.firebase?.apps?.find(a=>a.name===name)?.auth?.()?.currentUser;
+  const account23=user23('hg-shared');let portal23=user23('[DEFAULT]');
+  const ok=()=>!!(account23&&user23('hg-shared')===account23&&(!portal23||portal23===user23('[DEFAULT]'))&&!document.getElementById('hg-case-login')&&form.value===saved&&idx===currentCaseIndex.value&&rt===roadmapType.value);
+  if(!ok())return alert('請先確認登入狀態，再開啟教學。');
+  const i=['sign','tax','loan','guarantee','transfer','payoff','handover'].findIndex(s=>phase==='house-'+s);
+  const status=ceState.value,first=ceChecks.value[0],isNew=idx<0&&!saved.sopDraftRef;
+  const warn=['busy','error'].includes(status.kind)||ceBlocked.value;
+  const [hint,action,target]=warn?[status.text+'，保留畫面並先核對同步。','回原畫面','return']:
+    first&&first.key==='title'&&isNew&&!v53Dirty.value&&!v49PendingQuote.value?['先確認同一案還沒建檔。','到案件總庫查重','table']:
+    first?['待核對　'+first.label,'帶我到欄位',first.target]:
+    status.kind==='warn'||isNew?['請比對原件及承辦後再存檔。','找存檔按鈕','save']:['核對本案的進度及文件。','到辦案流程','ce-flow'];
+  s23Open({case:true,mode:i<0&&mode==='phase'?'home':mode,index:i,step:i>=0?[4,5,6,6,7,7,8][i]:warn?2:isNew?0:3,
+    valid:ok,endpoint:SUPABASE_ENDPOINT,key:SUPABASE_KEY,access:async()=>{const a=await hgAccount9(true);if(!ok()||a.v!==account23)throw Error();portal23=a.u;return a},house:rt==='house',hint,action,target,
+    go(key){
+      if(!ok())return;
+      if(key==='return')return;
+      if(key==='new'||key==='save'){
+        const x=document.querySelector(key==='new'?'[data-testid=ce-new]':'#ce-save');
+        if(x){x.focus();x.scrollIntoView({block:'center'});x.classList.add('ce-arrived');setTimeout(()=>x.classList.remove('ce-arrived'),2200)}return
+      }
+      if(key==='table')return ceFindCase();
+      if(key==='progress')return prog.opening();
+      if(key==='prep')return hgPrepEdit22();
+      if(key.startsWith('phase:')){
+        const s=currentRoadmapSteps.value.find(x=>x.id==='house-'+key.slice(6));
+        return s?hgPrepEdit22(s):ceGo('ce-flow');
+      }
+      ceGo(key)
+    }});
+}
 function hgPrepEdit22(step,field){
  const subject=form.value, index=currentCaseIndex.value, row=ceRow.value, id=row?._caseId, raw=row?._form_json;
  const existing=!!(index>=0||subject.sopDraftRef);
@@ -28435,7 +28898,7 @@ function allowExit(){
 
 
            return {
-               hgPrepEdit22,hgPrepBoard22,prog,ceFilters,ceFilterCount,ceSections,ceState,ceTitle,ceCaseLabel,ceChecks,ceMore,ceAll,ceActive,ceBlocked,ceClosed,ceDates,cePayment,cePayments,ceSave,ceGo,ceCloseMenu,ceMenuAction,ceLeave,ceFindCase,ceLinkHint,ceOpen,
+               s23Case,hgPrepEdit22,hgPrepBoard22,prog,ceFilters,ceFilterCount,ceSections,ceState,ceTitle,ceCaseLabel,ceChecks,ceMore,ceAll,ceActive,ceBlocked,ceClosed,ceDates,cePayment,cePayments,ceSave,ceGo,ceCloseMenu,ceMenuAction,ceLeave,ceFindCase,ceLinkHint,ceOpen,
                ceStaffChange,
                ceDiffSummary,cePickVersion,ceRemoveContact,
                v44FilingKinds,v44FilterYear,v44FilterAgent,v44FilterKind,v44AvailableYears,v44AllNoDate,v44FilteredAnnual,v44YearSummary,v44ScrivenerSummary,v44MonthSummary,
