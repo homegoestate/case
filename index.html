@@ -20360,7 +20360,7 @@ const memo23=(()=>{
    val(row,'案名 地址 地建號 簽約日 結案時間 代償 代償日 排撥 排撥日期 貸款狀況 貸款不足額 案件燈號 燈號 履保編號 貸款銀行+承辦 _quoteId'),
    val(f,'contractDate depositDate sealDate taxDate handoverDate closingDate disbursementDate transferDate payoffDate buyerBank ledgerService ledgerStatus ledgerReceipt ledgerCompleted escrowProvider escrowIdPrefix escrowIdSuffix buyerBankAmount totalPrice paymentContract paymentSeal paymentTax paymentBalance paymentHandover docSellerDeed docSellerID docSellerSeal docBuyerID docBuyerSeal'),
    val(reg,'type checks docs fixLog feePlan'),(f.v44Filings||[]).map(v=>val(v,'status kind date receipt fixDate due completed completedDate sentDate correctionDue')),w.due,w.plan||{},w.deadlines8,
-   (w.review6?.items||[]).map(v=>val(v,'id level step due owner next money basis back')),payments(row).map(x=>[x.id,x.state])];
+   (w.review6?.items||[]).map(v=>val(v,'id level step due owner next money basis back'))];
   return JSON.stringify(stable(record));
  }
  function assess(r,row,rows,t,now,idx){
@@ -20380,9 +20380,14 @@ const memo23=(()=>{
   const signature=basis(row,r.c),today=now.slice(0,10);
   t.signature=signature;
   t.help=old?.state==='卡關請主管協助';
+  // 未核通知獨立列出。完成正式核帳後，其他欄位未變即沿用既有回覆。
   if(!old||pending.length)return;
   const then=String(old.at).replace(' ','T').slice(0,16),day=then.slice(0,10);
-  const changed=old.basis!==signature||old.duplicate!==!!dup;
+  let priorBasis=old.basis;
+  if(priorBasis!==signature&&typeof priorBasis==='string'){
+   try{const prior=JSON.parse(priorBasis);if(Array.isArray(prior)&&prior.length===JSON.parse(signature).length+1&&Array.isArray(prior.at(-1)))priorBasis=JSON.stringify(prior.slice(0,-1))}catch{}
+  }
+  const changed=priorBasis!==signature||old.duplicate!==!!dup;
   const due=old.next&&old.next<=now||t.deadlines?.some(d=>d>day&&d<=today)||old.alarm&&old.alarm<=today&&old.alarm>day||r.items.some(i=>i.due&&i.due>then&&i.due<=now);
   const anomaly=(!old.watch&&t.watch)||r.c.fixing&&!old.fixing||r.overdue.some(v=>!old.lateKeys?.includes(v.key)&&v.due>day);
   if(changed||due||anomaly||then>now||!codes.includes(old.state)){
@@ -20394,7 +20399,7 @@ const memo23=(()=>{
   t.action=old.by+' · '+old.state+(old.next?' · '+old.next.replace('T',' ')+' 再核':' · 目前免重問');
   if(t.help)t.action='主管協助 · '+t.action;
  }
- const companies=[['第一建經','https://www.first1.com.tw/'],['僑馥建經','https://www.ctop.tw/'],['安信建經','https://www.an-sin.com.tw/escrow?type=services'],['國保建經','https://www.globalescrow.com.tw/'],['合泰建經','https://www.hou-tai.com.tw/index.aspx']];
+ const companies=[['第一建經','https://www.first1.com.tw/'],['僑馥建經','https://www.ctop.tw/'],['安信建經','https://www.an-sin.com.tw/escrow?type=services'],['國保建經','https://www.globalescrow.com.tw/'],['合泰建經','https://www.hou-tai.com.tw/inquiries.aspx']];
  const mask=s=>s.replace(/[A-Z][12]\d{8}/gi,'〔證號已遮〕').replace(/https?:\/\/[^\s，。]+/gi,'〔連結已遮〕').replace(/\d{3,6}[- ]\d{7,11}|\d{2,5}(?:[- ]\d{3,6}){2,4}|\d{9,22}/g,v=>'••••'+digits(v).slice(-4));
  function parse(raw){
   const s=clean(raw).replace(/[\t ]+/g,' '),numbers=[...new Set((s.match(/(?<!\d)(?:\d{12,18}|\d{3,6}[- ]\d{7,11}|\d{3,5}(?:[- ]\d{3,6}){2,4})(?!\d)/g)||[]).map(digits).filter(n=>/^\d{12,18}$/.test(n)))];
@@ -20404,10 +20409,10 @@ const memo23=(()=>{
   }).filter(n=>Number.isSafeInteger(n)&&n>0&&n<1e10);
   const m=s.match(/(?<!\d)(20\d\d|1\d\d)[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})(?!\d)/);
   const date=m?[+m[1]+(m[1].length===3?1911:0),m[2].padStart(2,'0'),m[3].padStart(2,'0')].join('-'):'';
-  const invalidDate=!!m&&!C().ymd(date);
-  const name=companies.find(([n])=>s.includes(n.slice(0,2)))?.[0]||'';
+  const invalidDate=!!m&&(!C().ymd(date)||[...s.matchAll(/(?<!\d)(20\d\d|1\d\d)[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})(?!\d)/g)].length>1);
+  const name=companies.find(([n])=>s.includes(n)||s.includes(n.slice(0,2)+'建築經理'))?.[0]||'';
   const kind=['訂金','簽約','用印','完稅','尾款','交屋','貸款'].find(x=>s.includes(x))||'其他';
-  const stop=/撤銷|轉帳失敗|退回|未能|請於|未完成|試算|預告|尚無|負數|[-－]\s*[0-9,]+元|驗證碼|密碼|一次性|OTP|匯出|轉出|撥出|退款|出帳|退匯|取消|沖正|更正|預計|預定|將於|尚未|未入|未收|待入|待匯|應付|請匯|餘額不足|失敗|扣款|扣帳|支出|提領|匯款申請|待確認|尚待/i.test(s);
+  const stop=/入帳失敗|非入帳|未成功|非已入|待入款|不會入帳|不入帳|入帳前|尚無款|撤銷|轉帳失敗|退回|未能|請於|未完成|試算|預告|尚無|負數|[-－]\s*[0-9,]+元|驗證碼|密碼|一次性|OTP|匯出|轉出|撥出|退款|出帳|退匯|取消|沖正|更正|預計|預定|將於|尚未|未入|未收|待入|待匯|應付|請匯|餘額不足|失敗|扣款|扣帳|支出|提領|匯款申請|待確認|尚待/i.test(s);
   const ok=!stop&&/入帳|存入|匯入|已收訖|已收到|已收款|入金|入賬|收妥/.test(s);
   return {name,kind,ok,stop,numbers,invalidDate,amount:price.length===1?price[0]:0,date:C().ymd(date)?date:'',preview:mask(s),count:price.length}
  }
@@ -20415,7 +20420,7 @@ const memo23=(()=>{
   const p=parse(raw);
   const deny=msg=>({...p,matched:false,msg});
   if(!raw)return deny('請貼上單筆通知。');
-  if(p.invalidDate)return deny('通知日期不合法，請先查正式明細。');
+  if(p.invalidDate)return deny('日期無效或有多個日期，請貼上單筆入帳明細。');
   if(!p.ok)return deny('未確認為入帳通知，或含驗證碼、沖正、出帳、未入帳等字樣，停止帶入。');
   if(p.numbers.length!==1)return deny('需有一組完整履保編號，請改貼官方單筆明細。');
   const [no]=p.numbers,found=owners(rows,no);
@@ -20441,7 +20446,7 @@ const memo23=(()=>{
    if(!hold&&(!C().ymd(d.day)||d.day>today))fail('核實日期不能空白或晚於今天。');
    const last=report(row).at(-1);
    if(last&&ctx.held&&last.state===d.state&&last.note===note&&last.next===(hold?d.next:'')&&last.day===(hold?'':d.day))fail('這一筆回覆已經記錄。');
-   Object.assign(rec,{state:d.state,day:hold?'':d.day,next:hold?d.next:'',basis:ctx.signature,alarm:ctx.alarm||'',duplicate:!!ctx.duplicateFund,watch:ctx.watch,fixing:c.fixing,lateKeys:c.items.filter(x=>x.isLate).map(x=>x.key),issues:ctx.reasons.slice(0,14)});
+   Object.assign(rec,{state:d.state,day:hold?'':d.day,next:hold?d.next:'',basis:ctx.signature,alarm:ctx.alarm||'',duplicate:!!ctx.duplicateFund,watch:!!(ctx.watch||c.fixing||c.block||c.items.some(x=>x.isLate)),fixing:c.fixing,lateKeys:c.items.filter(x=>x.isLate).map(x=>x.key),issues:ctx.reasons.slice(0,14)});
    w.answer23=[...report(row),rec];action='初篩回覆 · '+rec.state;
   }else if(d.op==='fund23'){
    if(!c.id||c.block)fail('本案無法對應履保。');
@@ -20552,7 +20557,7 @@ function screen(r,row,now,F,D){
  const label=urgent&&!r.flagged&&!tasks.length?'期限／補正':scanLabel[bucket];
  return {bucket,scope,label,order:order[bucket],first,agreed,nextDate:[...near,...deadlineSoon].sort(byTime)[0]?.date||'',need:['follow','past','repair'].includes(scope),near:!!(near.length||deadlineSoon.length),reasons:uniqueText(reasons),action:uniqueText(action).join('。')||'維持原追蹤，無須另填覆核表',info:uniqueText(info),emptyClose,termMissing,
   untyped:c.type==='待確認',noSchedule:!dates.length,blocked:!!c.block||r.invalid,
-  alarm:[...dates.map(x=>x.date),...goals.map(x=>x.date),...c.items.map(v=>v.due),f.disbursementDate,f.payoffDate,row['代償日'],row['排撥日期']].filter(x=>C.ymd(x)&&x>today).sort()[0]||'',
+  alarm:[...dates.map(x=>x.date),...goals.map(x=>x.date),...c.items.map(v=>v.due),f.disbursementDate,f.payoffDate,row['代償日'],row['排撥日期']].map(x=>C.ymd(x)?x:F?.parseDate?.(String(x??''))).filter(x=>C.ymd(x)&&x>today).sort()[0]||'',
   deadlines:goals.map(v=>v.date),countDays:past.length,changed:row._lastAction==='取消結案'};
 }
 function screenBoard(list,rows,now,F,D){const acct23=memo23.index(rows);
@@ -22630,6 +22635,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
 .m23-metrics div{border:1px solid #d9e5e5;background:white;border-radius:9px;padding:10px}
 .m23 article,.m23 blockquote{padding:10px 12px;background:white;border-radius:8px;margin:7px 0}
 .m23 label{display:block;font-weight:600;margin-top:10px}.hp .hr6 .m23 input[type=checkbox]{display:inline-block;width:18px;height:18px;min-height:16px;vertical-align:middle}.m23 .m23-hold,.hp .m23 .m23-hold{background:#fff4db;border:1px solid #eccd96;border-radius:9px;color:#78451b;padding:9px}
+.m23 .m23-toolbar button[aria-pressed=true]{background:#11695f;color:white;border-color:#11695f}
+.m23 textarea,.m23 select,.m23 input:not([type=checkbox]){box-sizing:border-box;max-width:100%;border-radius:7px;padding:9px;font-size:16px}
+.m23 textarea{width:100%;min-height:4.5em}
 .m23 button:focus-visible,.m23 a:focus-visible{outline:3px solid #287abb;outline-offset:2px}
 @media(max-width:600px){.m23-pane{padding:10px}.m23-toolbar>*{flex:1 0 auto}.m23 button{min-height:44px}.m23-metrics{grid-template-columns:1fr 1fr}}
 }
@@ -23238,6 +23246,9 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
     <div class="m23" v-if="!prog.badSync&&!prog.roleWarning&&!prog.loading&&!prog.pending&&!prog.changes&&!prog.error">
      <div class="m23-toolbar">
       <button v-for="tab in [['cash','貼上履保通知'],['fees','報價與收據'],...(prog.person.manager?[['team','團隊負荷與支援']]:[])]" :aria-pressed="prog.s23.panel===tab[0]" @click="prog.panel23(tab[0])">{{tab[1]}}</button>
+      <div v-if="prog.person.manager&&prog.ask23.review">
+       <button class="m23-hold" :aria-pressed="prog.r6filter==='needs'&&prog.scanFor==='*manager*'" @click="prog.queue23('*manager*')">主管先核 {{prog.ask23.review}} 件</button>
+      </div>
       <button @click="prog.scanPick('answered')">已回覆 {{prog.r6.acc.replied}}</button>
       <button v-if="prog.r6.acc.help" class="m23-hold" @click="prog.scanPick('help')">請主管協助 {{prog.r6.acc.help}}</button>
       <button v-if="prog.r6.acc.fund" class="m23-hold" @click="prog.scanPick('fund')">履保待核帳 {{prog.r6.acc.fund}}</button>
@@ -23254,7 +23265,9 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
        <b>{{prog.match23.kind}} · {{prog.fmt23(prog.match23.amount)}} · {{prog.match23.date||'需補日期'}}</b>
        <button class="m23-ok" @click="prog.transfer23" :disabled="prog.running">核對本案後再記錄 →</button>
       </div>
-      <details><summary>手機與線上查詢怎麼用</summary><p>iPhone 在「訊息」長按該則訊息複製，回到此頁貼上。建經平台請按上方官方入口，用本人獲授權的帳號查詢後複製單筆明細。不需要交出手機權限或登入密碼。</p><p>重號、缺碼、多筆金額或非入帳通知不會自動套案。無法比對時請查正式明細並核對背表。</p></details>
+      <details><summary>手機與線上查詢怎麼用</summary><p>iPhone 可在「捷徑 → 自動化 → 訊息」限定發訊者與「入帳」字樣，選擇「打開 URL」並使用下方固定網址。手機只開啟核對頁，登入後再貼單筆通知。請勿把簡訊、專戶或密碼放進網址。</p>
+       <div class="m23-toolbar"><a href="./index.html?progress=1&amp;queue=review6&amp;escrow=1&amp;rv=hg23c" target="_blank" rel="noopener noreferrer">履保快速入口 · 長按可複製連結</a></div>
+<p>iPhone 在「訊息」長按該則訊息複製，回到此頁貼上。建經平台請按上方官方入口，用本人獲授權的帳號查詢後複製單筆明細。不需要交出手機權限或登入密碼。</p><p>重號、缺碼、多筆金額或非入帳通知不會自動套案。無法比對時請查正式明細並核對背表。</p></details>
      </div>
      <div class="m23-pane" v-if="prog.s23.panel==='fees'">
       <div class="m23-title"><b>同案對帳</b><button @click="prog.pull23" :disabled="prog.s23.active">刷新單據</button></div>
@@ -23268,12 +23281,18 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
      <div class="m23-pane" v-if="prog.person.manager&&prog.s23.panel==='team'">
       <div class="m23-title"><b>團隊負荷與支援</b><button @click="prog.pull23" :disabled="prog.s23.active">更新行程</button></div>
       <p>{{prog.s23.hr}} · 在職名冊與核准行程取自員工管理。共辦會列在每位承辦名下，建議回報只算一人。行程可能只占部分時段，請核實代理安排。</p>
+      <div class="m23-title"><b>待確認 {{prog.ask23.n}} 件 · {{prog.ask23.batches}} 組詢問</b><span>承辦 {{prog.ask23.staff}} 件　主管先核 {{prog.ask23.review}} 件</span></div>
+      <div class="m23-toolbar" v-if="prog.ask23.n">
+       <button class="m23-hold" v-if="prog.ask23.review" @click="prog.queue23('*manager*')">查看主管先核</button>
+       <button v-for="p in prog.ask23.byOwner" :key="p.key" :aria-pressed="prog.scanFor===p.key&&prog.r6filter==='needs'" @click="prog.queue23(p.key)">{{prog.showName(p.key)}} 回報 {{p.n}} 件</button>
+      </div>
+      <p>上列依建議窗口每案只算一次。下方列出所有參與案件，含共辦及有承辦但需主管先核的案件。</p>
       <div class="m23-grid"><button v-for="p in prog.roster23" @click="prog.team23(p)" :key="p.id" :class="{'m23-hold':p.help||p.away||!p.id}">
         <b>{{p.label}}　{{p.n}} 案 <small v-if="p.away">今日有行程</small></b>
-        <span>建議回報 {{p.count}}　黃紅 {{p.flag}}　七日內 {{p.soon}}</span>
+        <span>{{p.id?'建議回報 '+p.count:'主管分派'}}　黃紅 {{p.flag}}　七日內 {{p.soon}}</span>
         <span>原案逾期／補正 {{p.stage}}　求援 {{p.help}}</span><strong>{{p.focus}} →</strong>
       </button></div>
-      <p>點選姓名查看參與案件。分派仍由主管在原案確認，這些件數無法代表績效。</p>
+      <p>點選下方人員卡查看參與案件。分派仍由主管在原案確認，這些件數無法代表績效。</p>
      </div>
      <div class="m23-meta">已回覆暫免重問 {{prog.r6.acc.held}} 件　·　變動或到期再核 {{prog.r6.acc.woken}} 件　·　履保重號 {{prog.r6.acc.duplicateFund}} 件
       <button v-if="prog.r6.acc.duplicateFund" @click="prog.scanPick('dup')">查重號</button>
@@ -23420,6 +23439,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
    <div class="m23 m23-pane" v-if="prog.flag23&&!prog.draft">
     <div class="m23-title"><b>承辦回覆</b><span>{{prog.flag23.held?'已留存，暫免再問':prog.flag23.woken?'需要重新核對':'同案留存'}}</span></div>
     <div class="m23-toolbar">
+     <button class="m23-ok" v-if="prog.next23" @click="prog.reply23(prog.next23)">核對清單下一案 · #{{prog.next23.c.number}}</button>
      <button v-if="prog.allow23&&!prog.flag23.pendingFund?.length" class="m23-ok" @click="prog.draft23('answer23')">{{prog.flag23.history?.length?'追加回覆':'直接回覆'}}</button>
      <button v-if="prog.allow23&&!prog.selected.block&&!prog.flag23.duplicateFund" @click="prog.draft23('fund23')">＋ 履保通知</button>
      <button v-if="!prog.selected.block" @click="prog.sideLink('flow','docs')">作業台</button>
@@ -29054,7 +29074,8 @@ function allowExit(){
     if(!person.manager&&!b.me)fail('無法唯一對應在職名冊。請由主管核對承辦身分。');
    }catch(e){fail(safeText(e,'身分或案件載入未完成，請從 ERP 重新登入。'))}
    finally{b.loading=false}
-   if(b.person?.manager&&new URL(location.href).searchParams.get('team')==='1'){b.r6open=true;b.r6filter='needs';panel23('team')}
+   if(b.person&&!id&&new URL(location.href).searchParams.get('escrow')==='1'){b.r6open=true;panel23('cash')}
+   else if(b.person?.manager&&new URL(location.href).searchParams.get('team')==='1'){b.r6open=true;b.r6filter='needs';panel23('team')}
    if(b.person&&id){
      try{const [c]=checkRead(id);await pick(c)}catch(e){fail(safeText(e,'無法開啟指定案件。'))}
    }
@@ -29068,7 +29089,8 @@ function allowExit(){
      b.draft=null;b.base='';
    }
    if(current()&&!current().id){b.pending=false;resetActive();if(drawer()?.open)drawer().close()}
-   clear23();
+   if(state23.raw&&!confirm('重新整理會清除還沒記錄的履保通知，確定繼續？'))return;
+   const restorePanel=state23.panel,priorUser=b.person.key;clear23();
    const prior=b.active,preserve=b.dirty?JSON.stringify({...b.draft}):'',oldRow=pinned,priorKey=b.draft?.key;
    if(b.dirty&&!confirm('重新讀取最新內容，會另列出這次尚未存入的補件修改，供您比對。繼續？'))return;
    b.loading=true;b.message='';b.error='';
@@ -29092,6 +29114,7 @@ function allowExit(){
     }
    }catch(e){fail(safeText(e,'暫時無法重新載入，請稍後再試。'))}
    finally{b.loading=false;jumpError()}
+   if(restorePanel&&b.person?.key===priorUser&&b.on&&!b.error&&!b.pending&&!b.changes)panel23(restorePanel)
  }
  function pin(c){pinned=v44StableJson(cases.value[c.idx]);versionAtOpen=caseRev.value;}
  async function pick(c,taskKey='',mode=''){
@@ -29255,13 +29278,13 @@ function allowExit(){
  }
  async function pull23(){
   if(!b.person||!b.on||demo||b.roleWarning||b.badSync||b.changes||b.pending||state23.active)return;
-  const person=b.person,serial=++serial23,ok=()=>b.person?.key===person.key&&b.on&&serial===serial23;
+  const focus=state23.panel,person=b.person,serial=++serial23,ok=()=>b.person?.key===person.key&&b.on&&serial===serial23;
   const subset=groups.value.filter(g=>!g.block&&uniqueID(g.id));
   Object.assign(state23,{active:true,hr:'讀取中',finance:'讀取中',ledger:{},away:[]});
   try{
    if((await timed(verifyIdentity())).key!==person.key||!ok())throw Error();
    await Promise.all([ (async()=>{
-    if(!person.manager||!ok())return;
+    if(!person.manager||!ok()||focus==='fees')return;
     try{
      const val=(await timed(firebase.apps.find(x=>x.name==='hg-shared').database().ref('leaveBoard').get())).val();
      if(!ok())return;
@@ -29269,6 +29292,7 @@ function allowExit(){
      state23.away=[...new Set(list.map(x=>C.directory(roster.value).resolve(x.empName)).filter(Boolean))];state23.hr=val?'已讀取今日核准行程':'今日行程無資料';
     }catch{if(ok())state23.hr='無法讀取行程，請查員工管理'}
    })(),(async()=>{
+    if(focus==='team')return;
     try{
      const headers={apikey:SUPABASE_KEY,Authorization:'Bearer '+await window.hgCaseToken(),Accept:'application/json'};
      const get=async path=>{if(!ok())throw Error();const r=await timed(fetch(SUPABASE_PROJECT_URL+'/rest/v1/'+path+'&limit=1000',{headers,cache:'no-store'}));if(!r.ok)throw Error();return r.json()};
@@ -29289,9 +29313,38 @@ function allowExit(){
  }
  function panel23(k){
   if(!b.person||k==='team'&&!b.person.manager)return;
-  if(state23.panel===k){state23.panel='';state23.raw='';return}
+  if(state23.raw&&state23.panel!==k&&!confirm('離開會清除還沒記錄的履保通知，確定繼續？'))return;
+  serial23++;state23.active=false;
+  if(state23.panel===k){state23.panel='';state23.raw='';if(k==='fees'&&b.r6filter==='fees')b.scanPick('needs');return}
+  if(k!=='fees'&&b.r6filter==='fees')b.scanPick('needs');
   state23.raw='';state23.panel=k;if(k==='team'||k==='fees')pull23()
  }
+ // 詢問依建議窗口與相同內容彙整。原案分工及承辦存檔維持逐案核實。
+ function question23(r) {
+  const t=r.scan;
+  return [r.c.who.join('、')||'待主管分派',r.flagged?r.level+'案　'+r.label:t.label,
+   t.reasons.join('、'),r.overdue.length?'待查　'+r.overdue.map(x=>x.name).join('、'):'',
+   !r.c.id&&t.agreed?'原表日期 '+t.agreed:'',t.action].filter(Boolean).join('　')
+ }
+ const ask23=computed(()=>{
+  const list=r6.value.ranked.filter(r=>r.scan.need);
+  const totals=new Map(),batches=new Set();
+  for(const r of list){
+   const key=r.scan.contact||'*manager*';
+   totals.set(key,1+(totals.get(key)||0));batches.add(JSON.stringify([key,question23(r)]))
+  }
+  const review=totals.get('*manager*')||0;
+  const byOwner=Array.from(totals,([key,n])=>({key,n})).filter(x=>x.key!=='*manager*').sort((a,b)=>b.n-a.n);
+  return {n:list.length,review,staff:list.length-review,batches:batches.size,byOwner}
+ });
+ function queue23(key){
+  if(!b.person?.manager)return;
+  b.scanPick('needs');b.scanFor=key;
+  Vue.nextTick(()=>document.getElementById('m23-results')?.scrollIntoView({block:'start'}))
+ }
+ const next23=computed(()=>flag23.value?.held&&b.person&&b.r6open&&!b.draft&&!b.pending&&!b.running?
+   b.r6rows.find(r=>r.scan?.need&&r.scan.writable&&r.c.key!==b.active&&
+    (b.person.manager||!r.scan.managerOnly&&r.c.staffs.includes(b.me))):null);
  const roster23=computed(()=>{
   if(!b.person?.manager)return [];
   const list=r6.value.ranked;
@@ -29319,7 +29372,7 @@ function allowExit(){
   if(!c||!c.id||c.block||!quotes||!receipts||!legacy||[quotes,receipts,legacy].some(x=>x.error||x.more))return null;
   return {q:quotes.list.length+legacy.list.length,r:receipts.list.filter(x=>x.final).length,amount:receipts.list.filter(x=>x.final).reduce((v,x)=>v+x.amount,0),draft:receipts.list.filter(x=>!x.final).length,bad:[quotes,receipts,legacy].reduce((v,x)=>v+(x.skipped||0),0),due:plan23(cases.value[c.idx])}
  });
- Object.assign(b,{s23:state23,member23:'',m23:M23,flag23,allow23,cashMatch23,match23,reply23,draft23,transfer23,panel23,pull23,roster23,finance23,roll23,team23,links23,
+ Object.assign(b,{s23:state23,member23:'',m23:M23,flag23,allow23,cashMatch23,match23,reply23,draft23,transfer23,panel23,pull23,roster23,finance23,roll23,team23,links23,ask23,queue23,next23,
   fmt23:n=>Number.isSafeInteger(n)?n.toLocaleString('zh-TW')+' 元':'待核',
   prime23(){const p=match23.value;b.draft.checked=false;b.draft.day=p.date||''},
   line23(c){const m=status23(c,state23.ledger);if(!m)return '';return ['報價 '+(m.quoted+m.legacy),'定稿 '+m.count,'收據實收 '+b.fmt23(m.paid),m.draft?'草稿 '+m.draft:'',m.bad?'關聯待核':m.gap===null?'未設定應收':m.gap<0?'溢額待核 '+b.fmt23(-m.gap):'待收 '+b.fmt23(m.gap)].filter(Boolean).join(' · ')}
@@ -29339,9 +29392,7 @@ function allowExit(){
     const t=r.scan,key=b.person.manager?t.contact||'':'';
     if(!sets.has(key))sets.set(key,new Map());
     const pack=sets.get(key),id='#'+(r.c.number||'編號待核');
-    const txt=[r.c.who.join('、')||'待主管分派',r.flagged?r.level+'案　'+r.label:t.label,
-     t.reasons.join('、'),r.overdue.length?'待查　'+r.overdue.map(x=>x.name).join('、'):'',
-     !r.c.id&&t.agreed?'原表日期 '+t.agreed:'',t.action].filter(Boolean).join('　');
+    const txt=question23(r);
     if(!pack.has(txt))pack.set(txt,[]);
     pack.get(txt).push(id);
    }
