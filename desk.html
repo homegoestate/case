@@ -798,6 +798,31 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
 @media(max-width:1260px){.carry-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){#carry-case{padding:12px}.carry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.carry-top strong,.carry-top span{display:block}.carry-meta{grid-template-columns:1fr}#carry-case #carry-toggle,#carry-case #carry-apply{width:100%;text-align:center}.carry-picks label{gap:7px}.carry-picks small{line-height:1.4}.carry-diff>div{display:grid;grid-template-columns:1fr}}
 
+
+@media screen{
+#desk .g23{padding:12px 15px;color:#1b3c50;background:#f1f8f7;border:1px solid #c9e3dd;border-radius:12px;font-size:14px;line-height:1.65;margin:12px 0;overflow-wrap:anywhere}
+#desk .g23-help{max-width:1430px;margin:14px auto;padding:16px}
+#desk .g23 header,#desk .g23-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px}
+#desk .g23 header{justify-content:space-between;font-size:16px}#desk .g23-links{margin:8px 0 2px}
+#desk .g23 button,#desk .g23 a,#desk button.clip23{font:inherit;font-size:14px;cursor:pointer;line-height:1.5;color:#264858;background:white;border:1px solid #c2d6d8;border-radius:8px;font-weight:600;padding:8px 13px;min-height:39px;text-decoration:none}
+#desk .g23 button.g23-primary,#desk .g23 button[aria-pressed=true],#desk .g23 a{color:#fff;background:#145f58;border-color:#145f58}
+#desk .g23 button:hover,#desk .g23 a:hover{box-shadow:0 0 0 2px #44a09655}#desk .g23 small{letter-spacing:.03em;color:#516976;font-size:13px;margin-right:12px}
+#desk .g23 button:disabled{opacity:.5;cursor:default}#desk .g23 button:focus-visible,#desk .g23 a:focus-visible{outline:3px solid #287abb;outline-offset:2px}
+#desk .g23-tour{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:center;margin:14px 0}
+#desk .g23-msg{padding:6px 10px;margin-top:7px;background:#fff;border-left:3px solid #dcad57}
+#desk .g23-demo{padding:18px 22px;background:white;border:1px solid #cbdddf;border-radius:12px;box-shadow:0 4px 16px #1545500c}
+#desk .g23-demo b{display:block;margin:14px 0;font-size:18px}
+#desk .g23-demo span{display:inline-block;background:#e2f2ed;color:#12655c;padding:6px 12px;border-radius:8px}
+#desk .g23-bar{margin-top:18px;background:#e3edf1;height:4px}#desk .g23-bar i{display:block;background:#1d796b;height:4px}
+@media(prefers-reduced-motion:no-preference){#desk .g23-demo span{animation:demo23 .55s .3s both}@keyframes demo23{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}}
+#desk .fbx-in>*{flex-shrink:0}#desk .g23 video,#desk .v23{display:block;width:min(100%,640px);max-height:280px;margin:10px 0;background:#112634;border-radius:8px}
+#desk .g23-float{position:fixed;right:18px;bottom:16px;background:#112e43;color:white;z-index:100000;box-shadow:0 8px 30px #0923393b;border-radius:12px;padding:14px}
+#desk .g23-float button{margin-left:9px;border-radius:6px;padding:8px 12px;border:0;font-weight:bold;cursor:pointer}
+#desk .g23-float button:first-of-type{background:#a52d25;color:white}
+#desk .g23 input[type=checkbox]{width:17px;height:17px;display:inline;vertical-align:middle}
+@media(max-width:660px){#desk .g23-tour{grid-template-columns:1fr}#desk .g23-links>*{flex:1 0 auto;text-align:center}#desk .g23-help{margin:8px}#desk .g23 button{min-height:43px}}
+}
+
 </style></head>
 <body>
 <div id="desk" v-cloak>
@@ -806,6 +831,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
     <span class="muted" style="color:#cbd5e1">選一件案件，補登記資料、產生地政士表單、開收據；資料與背表共用</span>
     <div class="links">
       <span v-if="operator">已登入：{{ operator }}　<a href="#" @click.prevent="signOut">登出</a></span>
+      <a href="#" @click.prevent="tour23" :aria-expanded="learn23.open">新手導覽</a>
       <a href="#" @click.prevent="openFeedback()" data-testid="desk-fb-link">意見回報{{ fbBadge ? '（' + fbBadge + ' 則新回覆）' : '' }}</a>
       <a href="#" :class="{on: view === 'feedback'}" @click.prevent="openFbView" data-testid="desk-fb-view-link">回報紀錄{{ fbOpenCount ? '（待處理 ' + fbOpenCount + '）' : '' }}</a>
       <a href="#" :class="{on: view === 'today'}" @click.prevent="view = 'today'" data-testid="desk-today-link">今天要處理</a>
@@ -816,6 +842,17 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
     </div>
   </div>
 
+  <section class="g23 g23-help" id="guide23" v-if="learn23.open" aria-label="作業台導覽">
+   <header><b>第一次辦案 · 六步導覽</b><button @click="tour23">關閉教學</button></header>
+   <div class="g23-links"><button v-for="(s,i) in learn23.steps" :aria-pressed="learn23.index===i" @click="step23(i)">{{i+1}}　{{s[0]}}</button></div>
+   <div class="g23-tour">
+    <div><small>示範資料 · 不會寫入案件</small><h3>{{stepNow23[1]}}</h3><p>{{stepNow23[2]}}</p>
+     <div class="g23-links"><button class="g23-primary" @click="play23">{{learn23.playing?'暫停':'播放示範'}}</button><button @click="step23(learn23.index-1)" :disabled="learn23.index===0">上一步</button><button @click="step23(learn23.index+1)" :disabled="learn23.index===5">下一步</button></div>
+    </div>
+    <div class="g23-demo" :key="learn23.index"><small>HomeGo　/　{{stepNow23[3]}}</small><b>{{stepNow23[4]}}</b><span>✓　{{stepNow23[5]}}</span><div class="g23-bar"><i :style="{width:((learn23.index+1)*100/6)+'%'}"></i></div></div>
+   </div>
+   <button @click="jump23(stepNow23[6])">{{sel||stepNow23[6]==='feedback'?'前往此步驟':'先選案件'}} →</button>
+  </section>
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="draftOld" class="d16-whatsnew" data-testid="d28-old">這台電腦還有 {{ draftOld }} 件<b>舊版留下的未存檔草稿</b>（含客戶資料），滿 3 天會自動清除。要留的請點開案件按「恢復」後存檔：<button v-for="c in draftRows" :key="c._caseId || c['編號']" type="button" class="btn sm" @click="openCase(c)">{{ c['編號'] }} {{ c['案名'] }}</button> <button type="button" class="btn sm" @click="draftDropAll" data-testid="d28-drop-all">全部清除</button></div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
@@ -960,6 +997,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
         <div v-for="r in fbReportsView" :key="r.fb_id" class="fbr" data-testid="desk-fb-report">
           <div><span class="tag" :class="fbStCls(r)">{{ r._local ? '尚未送出' : (FB_ST[r.status] || r.status) }}</span> <b>{{ r.topic }}</b>
             <span class="muted">　{{ fbTime(r.created_at) }}｜{{ r.created_by || '—' }}{{ r.case_no ? '｜案件 ' + r.case_no : '' }}</span></div>
+          <div v-if="r.app==='HomeGo Screen 1'&&r.detail?.video">
+           <button class="clip23" @click="show23(r)" :disabled="!!clip23.reading">查看操作錄影</button>
+           <template v-if="clip23.playing===r.fb_id"><video v-if="clip23.play" :src="clip23.play" class="v23" controls playsinline></video>
+            <span role="status">{{clip23.notice}}</span> <button class="clip23" @click="closePlay23">收起</button>
+            <button class="clip23" v-if="clip23.self" @click="remove23(r)">移除我的影片</button>
+           </template>
+          </div>
           <div class="fbr-m">{{ r.message }}</div>
           <div v-if="fbCtx(r)" class="muted">自動附上：{{ fbCtx(r) }}</div>
           <div v-if="r.reply" class="fbr-reply"><b>回覆（{{ r.updated_by || '—' }} {{ fbTime(r.updated_at) }}）：</b>{{ r.reply }}</div>
@@ -1083,6 +1127,19 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
             <div><b>最後修改</b>{{ sel.row._updatedBy || '—' }} {{ sel.row._updatedAt || '' }}</div>
             <div><b>未收代書費</b><a href="#" class="linkbtn" @click.prevent="openReceiptsTab" data-testid="d13-head-unpaid">{{ !caseFee.due ? '未設定應收' : caseFee.unpaid ? money(caseFee.unpaid) + ' 元' : '已收齊' }}</a></div>
           </div>
+          <section class="g23 g23-actions" aria-label="本案下一步">
+           <header><div><small>本案下一步</small><b>{{guide23[0]}}</b></div><button class="g23-primary" @click="jump23(guide23[2])">{{guide23[1]}} →</button></header>
+           <div class="g23-links">
+            <a id="desk-answer23" :href="link23" @click="guardProgressExit">回覆與履保 ↗</a>
+            <button @click="jump23('flow')">收件</button><button @click="jump23('files')">文件</button>
+            <button @click="openCaseQuote" :disabled="dirty||saving||!!sel.blocked||!!fileTargetError">同案報價</button>
+            <button @click="jump23('receipts')">對帳與收據</button>
+            <button @click="tour23">操作導覽</button><button @click="openFeedback()">錄影回報</button>
+           </div>
+           <div v-if="trail23?.last" class="g23-msg"><b>{{trail23.last.state}}</b>　{{trail23.last.by}} · {{trail23.last.at}}　{{trail23.last.note}} <span v-if="trail23.last.next">／ 下次確認 {{trail23.last.next.replace('T',' ')}}</span></div>
+           <div class="g23-msg" v-for="e in trail23?.events||[]" :key="e.id"><b>履保 · {{e.state}}</b>　{{e.day}} · {{e.kind}}　{{money(e.amount)}} 元　{{e.by}}</div>
+           <small v-if="trail23?.events?.length">履保為交易價金，事務所收費另查收據。點「回覆與履保」查看原訊與核對依據。</small>
+          </section>
           <div class="d12-steps" data-testid="d12-steps">
             <div v-for="s in caseTrack.steps" :key="s.name" :class="s.cls"><i>{{ s.cls === 'done' ? '✓' : s.cls === 'warn' ? '!' : '' }}</i>{{ s.name }}<small>{{ s.label || ' ' }}</small></div>
           </div>
@@ -1782,19 +1839,36 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
       </template>
     </div>
   </div>
-  <div v-if="fbx.open" class="fbx" @click.self="fbx.open = false" data-testid="desk-fb-dialog">
+  <div v-if="clip23.recording" class="g23-float" role="status">錄製中 · {{clip23.seconds}} 秒<button @click="stop23()">停止並預覽</button><button @click="stop23(true)">取消錄影</button></div>
+  <div v-if="fbx.open" class="fbx" @click.self="closeFeedback23" data-testid="desk-fb-dialog">
     <div class="fbx-in" role="dialog" aria-label="意見回報">
       <h2>意見回報</h2>
-      <div class="muted">哪裡讀錯、哪裡太慢或不好用、希望多什麼功能，都可以寫。回報存在公司雲端，楊總和 Claude 會依回報改善；處理進度在「回報紀錄」。</div>
+      <div class="muted">哪裡讀錯、哪裡太慢或不好用、希望多什麼功能，都可以寫。文字回報會進入公司共用紀錄。請至「回報紀錄」查看進度。</div>
       <label class="muted">類別<select v-model="fbx.topic" data-testid="desk-fb-topic"><option v-for="t in FB_TOPICS" :key="t" :value="t">{{ t }}</option></select></label>
       <textarea v-model="fbx.msg" rows="5" maxlength="2000" placeholder="例如：照片帶入時，住址的「臺」常被讀成「台」；或：希望一次帶入多件案件" aria-label="回報內容" data-testid="desk-fb-msg"></textarea>
-      <label class="muted chk"><input type="checkbox" v-model="fbx.attach" data-testid="desk-fb-attach"> <span>附上這次操作的紀錄（檔案種類、頁數、秒數、哪些欄位被修改；不含原檔與客戶資料）</span></label>
+      <section class="g23">
+       <b>附上操作錄影</b>
+       <p>只錄製必要分頁，先隱藏姓名、地址、證號、帳號及通知。網頁錄影不收音，最長 35 秒。手機可先錄影，再選取 4 MB 內的 MP4 或 WebM。</p>
+       <div class="g23-links" v-if="!clip23.preview">
+        <button @click="record23" :disabled="fbx.busy||clip23.waiting" class="g23-primary">{{clip23.waiting?'請選分頁':'開始螢幕錄影'}}</button>
+        <button @click="$refs.upload23.click()" :disabled="fbx.busy||clip23.waiting">選擇短片</button>
+        <input ref="upload23" type="file" accept="video/mp4,video/webm,.mp4,.webm" hidden @change="file23">
+       </div>
+       <template v-if="clip23.preview">
+        <video controls playsinline preload="metadata" :src="clip23.preview" @loadedmetadata="clip23.ready=true" @error="clip23.ready=false;clip23.consent=false;clip23.err='此瀏覽器無法預覽，請改選可播放的短片。'"></video>
+        <small>錄影時原案 {{clip23.caseNo||'未選案'}}。檔案可能有聲音，請先完整預覽。</small>
+        <label><input type="checkbox" v-model="clip23.consent" :disabled="fbx.busy||!clip23.ready"> 我已預覽並確認不含客戶個資，同意上傳，影片限本人和指定執行長查看。</label>
+        <button @click="clearClip23" :disabled="fbx.busy">捨棄短片</button>
+       </template>
+       <p role="alert" v-if="clip23.err">{{clip23.err}}</p>
+      </section>
+      <label class="muted chk"><input type="checkbox" v-model="fbx.attach" :disabled="!!clip23.preview" data-testid="desk-fb-attach"> <span>附上這次操作的紀錄（檔案種類、頁數、秒數、哪些欄位被修改；不含原檔與客戶資料）</span></label>
       <div v-if="fbx.attach && fbx.ctxText" class="note" style="margin:0" data-testid="desk-fb-ctx">會附上：{{ fbx.ctxText }}</div>
       <div class="note" style="margin:0">請不要寫客戶的身分證字號、電話等個資。{{ sel ? '會自動附上案件編號 ' + (sel.row['編號'] || '（未編號）') + '。' : '' }}</div>
       <div class="row">
-        <button type="button" class="btn primary" @click="submitFeedback" :disabled="fbx.busy || !fbx.msg.trim()" data-testid="desk-fb-send">{{ fbx.busy ? '送出中…' : '送出' }}</button>
-        <button type="button" class="btn" @click="fbx.open = false">{{ fbx.done ? '關閉' : '取消' }}</button>
-        <button type="button" class="linkbtn" @click="fbx.open = false; openFbView()">看回報紀錄與處理進度{{ fbBadge ? '（' + fbBadge + ' 則新回覆）' : '' }}</button>
+        <button type="button" class="btn primary" @click="submitFeedback" :disabled="fbx.busy||clip23.waiting||(clip23.preview?!clip23.consent||!clip23.ready:!fbx.msg.trim())" data-testid="desk-fb-send">{{ fbx.busy ? '送出中…' : '送出' }}</button>
+        <button type="button" class="btn" @click="closeFeedback23" :disabled="fbx.busy">{{ fbx.done ? '關閉' : '取消' }}</button>
+        <button type="button" class="linkbtn" @click="closeFeedback23(); if(!fbx.open) openFbView()">看回報紀錄與處理進度{{ fbBadge ? '（' + fbBadge + ' 則新回覆）' : '' }}</button>
       </div>
       <div v-if="fbx.done" class="okc" data-testid="desk-fb-done">{{ fbx.done }}</div>
     </div>
@@ -4003,12 +4077,15 @@ const HGReview=(()=>{
         return c;
       };
       const openFeedback = topic => {
+        if(clip23.recording||clip23.waiting||fbx.value.busy)return;
+        clearClip23();stopTour23();
         const ctx = fbContext(), inCase = view.value === 'case' && !!sel.value;
         const auto = topic || (inCase && ck.value.open ? '合約辨識' : inCase && tab.value === 'forms' && (imp.value.docs.length || ctx.import) ? '謄本帶入'
           : view.value === 'roster' || (inCase && tab.value === 'reply') ? '客戶名冊與回覆' : inCase && (tab.value === 'files' || tab.value === 'receipts') ? '文件與收據' : inCase ? '登記表單與產生表單' : '其他');
         fbx.value = { open: true, topic: auto, msg: '', attach: true, busy: false, done: '', ctx, ctxText: HF() ? HF().contextText(ctx) : '' };
       };
       const submitFeedback = async () => {
+        if(clip23.preview)return submit23();
         const x = fbx.value; if (x.busy || !trim(x.msg)) return;
         x.busy = true;
         try {
@@ -4051,7 +4128,7 @@ const HGReview=(()=>{
         event.preventDefault();
         if (!confirmLeave()) return;
         leavingProgress = true;
-        location.assign(progressHref.value);
+        location.assign(event.currentTarget?.id==='desk-answer23'?link23.value:progressHref.value);
       };
       const progressTarget = computed(() => {
         if (view.value !== 'case' || (tab.value !== 'flow'&&!(tab.value==='forms'&&progressTask.value==='linked')) || !sel.value || !w.value || !progressTask.value) return null;
@@ -4465,10 +4542,163 @@ const HGReview=(()=>{
       Object.assign(dr,{pending:drPending,needId:drNeedId,reveal(){dr.mask=!dr.mask;if(!dr.mask)dr.revealed=true},open:drOpen,close:drClose,read:drPick,select:drSelect,save:drSave,allowed:drAllowed,clear:drClear,jump:drJump,paint:drPaint,labels:HGReview.labels,
         n:computed(()=>drChosen.value.length),display:(k,x)=>!x?'—':!dr.mask?x:k==='ledgerId'?x.slice(0,2)+'••••••'+x.slice(-2):k==='ledgerBirth'?x.slice(0,4)+'-••-••':k==='ledgerHome'?x.slice(0,5)+'…':x});
 
+      // 工作導引保持在同一案；教學只走示例，不觸發正式表單。
+      const learn23=reactive({open:false,index:0,playing:false,steps:[
+       ['核對原案','選擇案件','從左欄輸入案號或案名。選案後，先核對標的及承辦，再進入作業。','選擇案件','示例 A01 · 示範住宅','確認案號與標的','search'],
+       ['收件檢核','先補必改','先看必改，再看待核和未收。先查紙本或文件夾，確認已收到才改狀態。','收件檢核','待核 1 項 · 印鑑證明','核對正本與日期','flow'],
+       ['履保動態','查對專戶','點「回覆與履保」，貼上簡訊或官方明細。比對完整編號後先留待核帳，另查專戶再記錄結果。','履保通知','示例入帳 50,000 元','待核帳 → 對照專戶','fund'],
+       ['同案對帳','分開兩筆錢','在同案開報價及收據。收到買賣價金和收到事務所費用是兩個程序，收據草稿不計實收。','報價與收據','範例服務費 3,000 元','查同案定稿收據','receipts'],
+       ['回覆進度','留一次紀錄','按「回覆與履保」。填已核實和依據，或選追蹤中、改期、請主管協助並指定再核時間。回到原案前確認已讀回。','承辦回覆','已改期 · 週五再核','確認留存','fund'],
+       ['操作卡住','錄影回報','按「意見回報」，先切到不含個資的示例。錄製、停止、預覽後再送出。到回報紀錄看處理進度。','意見回報','錄影預覽 · 未送出','確認範圍再上傳','feedback']
+      ]});
+      let demoTimer23=0;
+      function stopTour23(){clearInterval(demoTimer23);learn23.playing=false}
+      function step23(i){stopTour23();learn23.index=i;learn23.open=true}
+      function play23(){
+       if(learn23.playing)return stopTour23();
+       if(learn23.index===learn23.steps.length-1)learn23.index=0;
+       learn23.playing=true;demoTimer23=setInterval(()=>{if(learn23.index+1<learn23.steps.length)learn23.index++;else stopTour23()},6200)
+      }
+      function tour23(){stopTour23();learn23.open=!learn23.open;if(learn23.open)Vue.nextTick(()=>document.getElementById('guide23')?.scrollIntoView({block:'nearest'}))}
+      const stepNow23=computed(()=>learn23.steps[learn23.index]);
+      const guide23=computed(()=>{
+       if(sel.value?.blocked||fileTargetError.value)return ['原案識別待核','請回案件總覽比對原始資料','fund'];
+       if(dirty.value)return ['有修改尚未儲存','請先核對內容，再按本案存檔。','save'];
+       const a=caseTrack.value.deadlines?.find(d=>d.cls==='over'||d.cls==='soon');
+       if(a)return [a.name+' · '+a.text,'先查原件與申報進度','online'];
+       if(flowErr.value)return ['送件前先檢查 '+flowErr.value+' 項必改','核對必改、待確認和未收清單','flow'];
+       if(caseFee.value?.unpaid)return ['核對收據與費用','請核實服務費、代收項目與定稿紀錄','receipts'];
+       return ['確認本案進度','核對原始時程與最近一次回報','fund']
+      });
+      function jump23(k){
+       stopTour23();
+       if(k==='feedback'){openFeedback();return}
+       if(k==='search'||!sel.value){const field=document.querySelector('#desk input[placeholder*="搜尋編號"]');field?.focus();field?.scrollIntoView({block:'center'});return}
+       if(k==='save'){document.querySelector('[data-testid="desk-save"]')?.focus();return}
+       if(k==='fund'){document.getElementById('desk-answer23')?.click();return}
+       if(k==='receipts')openReceiptsTab();else if(k==='files')openFilesTab();else tab.value=k;
+       Vue.nextTick(()=>{const el=document.querySelector('[data-testid="desk-tab-'+k+'"]');el?.scrollIntoView({block:'center'});el?.focus()})
+      }
+      const trail23=ref(null);
+      let change23=0;
+      watch(()=>sel.value?.row,async row=>{
+       const seq=++change23;trail23.value=null;
+       if(!row||!row._hgWork||!row._caseId||duplicateCaseIds.value.has(row._caseId))return;
+       try{
+        const p=await drAuth();
+        if(seq!==change23||!p.active()||!p.allowed(row))return;
+        const data=row._hgWork,events=Array.isArray(data.fund23)?data.fund23:[],resolved=new Set(events.map(x=>x.target).filter(Boolean));
+        trail23.value={last:data.answer23?.at(-1),events:events.slice().reverse().filter(x=>!resolved.has(x.id)).slice(0,8)};
+       }catch{trail23.value=null}
+      });
+      const link23=computed(()=>progressHref.value+'&queue=review6&rv=hg23b');
+      // 影片不上傳到案件附件，也不進共用回報文字或本機離線重送佇列。
+      const clip23=reactive({recording:false,waiting:false,preview:'',ready:false,consent:false,err:'',seconds:0,caseNo:'',play:'',playing:'',reading:'',notice:'',self:false});
+      const max23=4194304;
+      let media23,rec23,timeout23,timer23,blob23,job23=0,id23='',scope23=null;
+      const shared23=()=>window.firebase?.apps?.find(a=>a.name==='hg-shared')?.auth()?.currentUser?.uid||'';
+      const revoke23=url=>{if(url)URL.revokeObjectURL(url)};
+      function closePlay23(){revoke23(clip23.play);Object.assign(clip23,{play:'',playing:'',self:false,reading:'',notice:''})}
+      function clearClip23(){
+       job23++;clearTimeout(timeout23);clearInterval(timer23);
+       if(rec23?.state==='recording'){rec23.onstop=null;rec23.stop()}
+       media23?.getTracks().forEach(t=>t.stop());media23=null;rec23=null;blob23=null;id23='';scope23=null;
+       revoke23(clip23.preview);Object.assign(clip23,{preview:'',ready:false,recording:false,consent:false,waiting:false,seconds:0,err:'',caseNo:''})
+      }
+      function bind23(){
+       clearClip23();
+       scope23={uid:shared23(),case_id:sel.value?.caseId||'',case_no:trim(sel.value?.row?.['編號']),tab:fbx.value.ctx?.tab||'',device:fbx.value.ctx?.device||''};
+       clip23.caseNo=scope23.case_no;id23=crypto.randomUUID();return job23
+      }
+      async function preview23(file,job){
+       if(job!==job23)return;
+       if(!file||!file.size||file.size>max23){clearClip23();clip23.err='請選擇 4 MB 以內的短片。';return}
+       const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer());if(job!==job23)return;
+       const mime=bytes.length>=12&&bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163?'video/webm':String.fromCharCode(...bytes.slice(4,8))==='ftyp'?'video/mp4':'';
+       if(!mime){clearClip23();clip23.err='請使用 MP4 或 WebM 影片。';return}
+       blob23=file.slice(0,file.size,mime);clip23.preview=URL.createObjectURL(blob23);clip23.consent=false;clip23.err='';fbx.value.attach=false
+      }
+      function stop23(cancel=false){
+       if(cancel){clearClip23();fbx.value.open=true;return}
+       clearInterval(timer23);clearTimeout(timeout23);
+       if(rec23?.state==='recording')rec23.stop();
+       media23?.getTracks().forEach(t=>t.stop())
+      }
+      async function record23(){
+       if(clip23.waiting||clip23.recording||fbx.value.busy)return;
+       if(!navigator.mediaDevices?.getDisplayMedia||!window.MediaRecorder){clip23.err='此瀏覽器無法直接錄影。請用手機或電腦的螢幕錄影，再選擇短片。';return}
+       const job=bind23();clip23.waiting=true;
+       try{
+        const stream=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:1152},frameRate:{ideal:8,max:12}},audio:false,preferCurrentTab:true,monitorTypeSurfaces:'exclude'});
+        if(job!==job23){stream.getTracks().forEach(t=>t.stop());return}
+        media23=stream;
+        const track=stream.getVideoTracks()[0];if(!track||track.getSettings?.()?.displaySurface==='monitor')throw Error();
+        const type=['video/webm;codecs=vp8','video/webm','video/mp4'].find(v=>MediaRecorder.isTypeSupported(v));const parts=[];let n=0;
+        const rec=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:580000});rec23=rec;
+        rec.ondataavailable=e=>{if(job!==job23)return;if(e.data.size){parts.push(e.data);n+=e.data.size;if(n>max23-220000)stop23()}};
+        rec.onerror=()=>{if(job===job23){stop23(true);clip23.err='錄影失敗，未上傳。請改選短片。'}};
+        rec.onstop=async()=>{
+         if(job!==job23)return;
+         clearInterval(timer23);clearTimeout(timeout23);stream.getTracks().forEach(t=>t.stop());rec23=null;media23=null;
+         clip23.recording=false;fbx.value.open=true;await preview23(new Blob(parts,{type:rec.mimeType}),job)
+        };
+        track.addEventListener('ended',()=>{if(job===job23)stop23()});
+        rec.start(600);clip23.recording=true;clip23.waiting=false;fbx.value.open=false;
+        timer23=setInterval(()=>clip23.seconds++,1000);timeout23=setTimeout(()=>stop23(),35000)
+       }catch{if(job===job23){clearClip23();clip23.err='已取消或無法錄製。請選單一分頁或視窗，亦可改用現有短片。'}}
+      }
+      async function file23(e){
+       const f=e.target.files?.[0];e.target.value='';if(!f||fbx.value.busy)return;
+       try{await preview23(f,bind23())}catch{clearClip23();clip23.err='無法預覽，未上傳。'}
+      }
+      const b6423=f=>new Promise((ok,bad)=>{const reader=new FileReader();reader.onload=()=>ok(String(reader.result).split(',')[1]);reader.onerror=bad;reader.readAsDataURL(f)});
+      async function submit23(){
+       const x=fbx.value,job=job23,id=id23;
+       if(!blob23||!clip23.ready||!clip23.consent||x.busy)return;
+       x.busy=true;clip23.err='';
+       try{
+        if(!scope23?.uid||scope23.uid!==shared23())throw Error();
+        const a=await drAuth();if(!a.active()||scope23.uid!==shared23())throw Error();
+        const report={topic:x.topic,message:trim(x.msg)||'操作錄影，請協助查看。',consent:true,tab:scope23.tab,device:scope23.device,case_id:scope23.case_id,case_no:scope23.case_no,created_by:a.name};
+        const content=await b6423(blob23);if(job!==job23||!a.active()||!clip23.consent)return;
+        const got=await api(SUPABASE+'/rest/v1/rpc/hg_submit_desk_video_v1',{method:'POST',body:JSON.stringify({p_id:id,p_report:report,p_mime:blob23.type,p_content:content})});
+        if(got!==id||job!==job23||!a.active())throw Error();
+        const fresh=await api(SUPABASE+'/rest/v1/hg_desk_video_v1?select=fb_id&fb_id=eq.'+id);
+        if(fresh?.length!==1||fresh[0].fb_id!==id||job!==job23||!a.active())throw Error();
+        clearClip23();x.msg='';x.done='影片與回報已儲存並讀回。請至回報紀錄查看。';fbLoad(true)
+       }catch{if(job===job23)clip23.err='沒有取得完整回執。請先看回報紀錄，重試時本次影片會沿用同一編號。'}finally{x.busy=false}
+      }
+      async function show23(r){
+       if(clip23.reading)return;closePlay23();const id=r.fb_id;clip23.reading=id;
+       try{
+        if(!/^[0-9a-f-]{36}$/i.test(id))throw Error();
+        const a=await drAuth();if(!a.active())throw Error();
+        const [v]=await api(SUPABASE+'/rest/v1/hg_desk_video_v1?select=fb_id,author_uid,mime,content&fb_id=eq.'+id);
+        if(!v||v.fb_id!==id||!a.active()||!['video/webm','video/mp4'].includes(v.mime)||clip23.reading!==id)throw Error();
+        const bytes=Uint8Array.from(atob(v.content),x=>x.charCodeAt(0));if(bytes.length>max23)throw Error();
+        clip23.play=URL.createObjectURL(new Blob([bytes],{type:v.mime}));clip23.playing=id;clip23.self=v.author_uid===shared23()
+       }catch{clip23.notice='僅回報人及指定執行長可看。若已移除，仍會保留文字。';clip23.playing=id}finally{clip23.reading=''}
+      }
+      async function remove23(r){
+       if(!clip23.self||r.fb_id!==clip23.playing||!confirm('確定永久移除自己上傳的影片？文字回報仍保留。'))return;
+       try{
+        const out=await api(SUPABASE+'/rest/v1/hg_desk_video_v1?fb_id=eq.'+r.fb_id+'&select=fb_id',{method:'DELETE',headers:{Prefer:'return=representation'}});
+        if(out?.length!==1||out[0].fb_id!==r.fb_id)throw Error();closePlay23();clip23.playing=r.fb_id;clip23.notice='影片已移除。'
+       }catch{clip23.notice='無法確認移除，請重新查詢。'}
+      }
+      function closeFeedback23(){
+       if(fbx.value.busy||clip23.waiting)return;
+       if(clip23.preview&&!confirm('尚未送出的影片將移除，確定關閉？'))return;
+       clearClip23();fbx.value.open=false
+      }
+      watch(view,()=>closePlay23());
+      const clearPrivate23=()=>{stopTour23();clearClip23();closePlay23();trail23.value=null};
+      window.addEventListener('pagehide',clearPrivate23);
+      onMounted(()=>{const shared=window.firebase?.apps?.find(a=>a.name==='hg-shared');if(shared){let previous=shared23();shared.auth().onAuthStateChanged(u=>{if(previous&&u?.uid!==previous)clearPrivate23();previous=u?.uid||''})}});
       const signOut = () => { if (confirmLeave()) window.hgCaseSignOut(); };
       window.addEventListener('beforeunload', e => {
         const confirmed = leavingProgress; leavingProgress = false;
-        if ((!confirmed && dirty.value) || fl.value.busy || saving.value) { e.preventDefault(); e.returnValue = ''; }
+        if (clip23.recording||clip23.preview||fbx.value.busy||(!confirmed && dirty.value) || fl.value.busy || saving.value) { e.preventDefault(); e.returnValue = ''; }
       });
       onMounted(async () => {
         await loadCases();
@@ -4518,6 +4748,7 @@ const HGReview=(()=>{
         FILE_KINDS, KIND_NAME, fl, filesShown, filesSum, wmPreview, fsz, loadFiles, openFilesTab, onCaseFiles, viewFile, closeView, setFileKind, voidFile,
         ck, cc, ccDirty, canOcr, canReview, ckSum, ckGreenCount, ckOkCount, moneyHint, ckCur, ckSame, ckTouch, hlStyle, openContractOcr, closeContractOcr, ckReadRest, pickRegion, showPickPage, pickStart, pickMove, pickEnd, okAllGreen, applyContract, reviewContract,
         FIRMS, NEED_LABEL, REPLY_STAGES, rp, replyTargets, replyTarget, replyNeeds, replyTodo, mailtoHref, smsHref, copyReply, regenReply,
+        learn23,stepNow23,guide23,trail23,link23,stopTour23,step23,play23,tour23,jump23,clip23,record23,stop23,clearClip23,file23,closePlay23,show23,remove23,closeFeedback23,
         FB_TOPICS, FB_ST, fbState, fbv, fbx, fbReports, fbReportsView, fbOpenCount, fbBadge, fbStats, impHot, hc, hco, fbStCls, fbTime, fbCtx, fbLoad, fbRetry, fbEdit, fbSaveEdit, fbExport, openFeedback, submitFeedback, openFbView };
     }
   }).component('roc-date', HGFlowUI.RocDate).mount('#desk');

@@ -20325,6 +20325,147 @@ function describe(c,row,now){
    unseen:items.some(x=>!x.seen)||!!(source&&!items.length)||invalid,unrated:!flagged&&!s?.log.length};
 }
 // 初篩只讀取可見案件。標記風險、完成或修改原表仍走既有核對流程。
+// 同案回覆只記核對依據，案件主檔、應辦期限、收件與黃紅案保留各自的核准程序。
+const memo23=(()=>{
+ const C=()=>root.HGProgress,plain=x=>!!x&&typeof x==='object'&&!Array.isArray(x),clean=x=>String(x??'').normalize('NFKC').trim(),digits=x=>clean(x).replace(/[\s-]/g,'');
+ const fail=message=>{throw Object.assign(Error(message),{progress:true})};
+ const stable=x=>Array.isArray(x)?x.map(stable):plain(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+ const val=(x,keys)=>keys.split(' ').map(k=>x?.[k]??'');
+ const legacyKey=row=>JSON.stringify([row['客戶姓名(買/賣方)'],row['地址'],row['簽約日'],row['地建號'],row['案名']].map(clean));
+ const sameCase=(a,b)=>a._caseId?b._caseId===a._caseId:!b._caseId&&legacyKey(a)===legacyKey(b);
+ const unique=(r,rows)=>!!(r._caseId||clean(r['客戶姓名(買/賣方)'])&&clean(r['簽約日']))&&rows.filter(x=>sameCase(r,x)).length===1;
+ const acct=row=>{const f=C().meta(row)||{},a=digits(row['履保編號']),b=digits(clean(f.escrowIdPrefix)+clean(f.escrowIdSuffix));return a&&b&&a!==b?'':a||b};
+ const owners=(rows,no)=>rows.filter(x=>{const m=C().meta(x)||{};return digits(x['履保編號'])===no||digits(clean(m.escrowIdPrefix)+clean(m.escrowIdSuffix))===no});
+ function index(rows){
+  const numbers=new Map();
+  for(const row of rows){
+   const f=C().meta(row)||{};
+   for(const no of new Set([digits(row['履保編號']),digits(clean(f.escrowIdPrefix)+clean(f.escrowIdSuffix))])){
+    if(no&&/^\d{12,18}$/.test(no))numbers.set(no,1+(numbers.get(no)||0));
+   }
+  }
+  return numbers
+ }
+ const payments=row=>Array.isArray(row._hgWork?.fund23)?row._hgWork.fund23:[];
+ const report=row=>Array.isArray(row._hgWork?.answer23)?row._hgWork.answer23:[];
+ const validLog=row=>{
+  const w=row._hgWork;
+  return !w||plain(w)&&(!w.v||w.v===1)&&(!w.history||Array.isArray(w.history))&&['answer23','fund23'].every(k=>w[k]==null||Array.isArray(w[k])&&w[k].every(x=>plain(x)&&typeof x.at==='string'&&x.by&&x.id))
+ };
+ const codes=['已核實','追蹤中','已改期','卡關請主管協助'];
+ function basis(row,c){
+  const f=C().meta(row)||{},w=row._hgWork||{},reg=f.v50Reg||{};
+  const who=c.who.slice().sort(),files=c.files.map(x=>[x.key,x.status,x.due,x.owner,x.note]).sort((x,y)=>String(x[0]).localeCompare(String(y[0])));
+  const record=[2,c.id||legacyKey(row),who,c.block,c.type,c.stage,files,
+   val(row,'案名 地址 地建號 簽約日 結案時間 代償 代償日 排撥 排撥日期 貸款狀況 貸款不足額 案件燈號 燈號 履保編號 貸款銀行+承辦 _quoteId'),
+   val(f,'contractDate depositDate sealDate taxDate handoverDate closingDate disbursementDate transferDate payoffDate buyerBank ledgerService ledgerStatus ledgerReceipt ledgerCompleted escrowProvider escrowIdPrefix escrowIdSuffix buyerBankAmount totalPrice paymentContract paymentSeal paymentTax paymentBalance paymentHandover docSellerDeed docSellerID docSellerSeal docBuyerID docBuyerSeal'),
+   val(reg,'type checks docs fixLog feePlan'),(f.v44Filings||[]).map(v=>val(v,'status kind date receipt fixDate due completed completedDate sentDate correctionDue')),w.due,w.plan||{},w.deadlines8,
+   (w.review6?.items||[]).map(v=>val(v,'id level step due owner next money basis back')),payments(row).map(x=>[x.id,x.state])];
+  return JSON.stringify(stable(record));
+ }
+ function assess(r,row,rows,t,now,idx){
+  const old=report(row).at(-1),cash=payments(row),done=new Set(cash.filter(x=>x.target).map(x=>x.target)),pending=cash.filter(x=>x.state==='待核帳'&&!done.has(x.id));
+  const dup=idx.get(acct(row))>1;
+  const good=validLog(row)&&!r.invalid&&(r.c.id?!r.c.block:unique(row,rows));
+  const manager=!!(t.emptyClose||!r.c.staffs.length||r.overdue.some(x=>x.ownerReview));
+  const wake=(reason,action)=>{
+   if(!t.need&&!r.flagged){t.bucket='repair';t.order=3;t.label='待再核'}
+   t.need=true;t.reasons.unshift(reason);if(action)t.action=action;
+  };
+  t.history=report(row).slice().reverse();t.cash=cash.slice().reverse();t.pendingFund=pending;t.duplicateFund=!!dup;t.managerOnly=manager;t.writable=good;
+  t.watch=!!(r.c.fixing||r.overdue.length||r.invalid||r.c.block);
+  if(dup){t.info.unshift('履保編號重複，禁止自動歸案');wake('同一履保編號對應多筆原案','請比對契約、原案及專戶，核實前不登錄入帳。')}
+  if(!good){wake('資料或識別資訊無法唯一核對','主管先查原件及版本，暫停新增回覆');return}
+  if(pending.length)wake('履保通知 '+pending.length+' 筆待核帳','請先查原專戶，再確認入帳或排除。');
+  const signature=basis(row,r.c),today=now.slice(0,10);
+  t.signature=signature;
+  t.help=old?.state==='卡關請主管協助';
+  if(!old||pending.length)return;
+  const then=String(old.at).replace(' ','T').slice(0,16),day=then.slice(0,10);
+  const changed=old.basis!==signature||old.duplicate!==!!dup;
+  const due=old.next&&old.next<=now||t.deadlines?.some(d=>d>day&&d<=today)||old.alarm&&old.alarm<=today&&old.alarm>day||r.items.some(i=>i.due&&i.due>then&&i.due<=now);
+  const anomaly=(!old.watch&&t.watch)||r.c.fixing&&!old.fixing||r.overdue.some(v=>!old.lateKeys?.includes(v.key)&&v.due>day);
+  if(changed||due||anomaly||then>now||!codes.includes(old.state)){
+   t.woken=true;wake(changed?'核對後資料有變動':due?'已到下次核對時間或原定期限':'有新異常或紀錄待核','依上次回覆核對本次變動，毋須重填原案。');return
+  }
+  t.wait=old.state!=='已核實';
+  t.held=true;t.need=false;t.watch=false;t.near=false;
+  if(!r.flagged){t.bucket='answered';t.label=t.wait?'已回覆 · 追蹤中':'已核實';t.order=5}
+  t.action=old.by+' · '+old.state+(old.next?' · '+old.next.replace('T',' ')+' 再核':' · 目前免重問');
+  if(t.help)t.action='主管協助 · '+t.action;
+ }
+ const companies=[['第一建經','https://www.first1.com.tw/'],['僑馥建經','https://www.ctop.tw/'],['安信建經','https://www.an-sin.com.tw/escrow?type=services'],['國保建經','https://www.globalescrow.com.tw/'],['合泰建經','https://www.hou-tai.com.tw/index.aspx']];
+ const mask=s=>s.replace(/[A-Z][12]\d{8}/gi,'〔證號已遮〕').replace(/https?:\/\/[^\s，。]+/gi,'〔連結已遮〕').replace(/\d{3,6}[- ]\d{7,11}|\d{2,5}(?:[- ]\d{3,6}){2,4}|\d{9,22}/g,v=>'••••'+digits(v).slice(-4));
+ function parse(raw){
+  const s=clean(raw).replace(/[\t ]+/g,' '),numbers=[...new Set((s.match(/(?<!\d)(?:\d{12,18}|\d{3,6}[- ]\d{7,11}|\d{3,5}(?:[- ]\d{3,6}){2,4})(?!\d)/g)||[]).map(digits).filter(n=>/^\d{12,18}$/.test(n)))];
+  const currencyText=s.replace(/(?<!\d)(20\d\d|1\d\d)[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})(?!\d)/g,'〈日期〉').replace(/\d{1,2}:\d{2}(:\d{2})?/g,'〈時間〉');
+  const price=Array.from(currencyText.matchAll(/(?:新[台臺]幣|[台臺]幣|NT\$|TWD|金額[ :]*|入帳[ :]*|存入[ :]*|匯入[ :]*|\$)\s*([\d,]+(?:\.\d+)?)\s*(萬)?(?:元)?|(?<![\d,.])([\d,]+(?:\.\d+)?)\s*(萬)?元/gi),x=>{
+   const v=x[1]||x[3];return /^(?:\d{1,10}|\d{1,3}(?:,\d{3}){1,3})(?:\.\d+)?$/.test(v)?Number(v.replaceAll(',',''))*(x[2]||x[4]?10000:1):NaN;
+  }).filter(n=>Number.isSafeInteger(n)&&n>0&&n<1e10);
+  const m=s.match(/(?<!\d)(20\d\d|1\d\d)[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})(?!\d)/);
+  const date=m?[+m[1]+(m[1].length===3?1911:0),m[2].padStart(2,'0'),m[3].padStart(2,'0')].join('-'):'';
+  const invalidDate=!!m&&!C().ymd(date);
+  const name=companies.find(([n])=>s.includes(n.slice(0,2)))?.[0]||'';
+  const kind=['訂金','簽約','用印','完稅','尾款','交屋','貸款'].find(x=>s.includes(x))||'其他';
+  const stop=/撤銷|轉帳失敗|退回|未能|請於|未完成|試算|預告|尚無|負數|[-－]\s*[0-9,]+元|驗證碼|密碼|一次性|OTP|匯出|轉出|撥出|退款|出帳|退匯|取消|沖正|更正|預計|預定|將於|尚未|未入|未收|待入|待匯|應付|請匯|餘額不足|失敗|扣款|扣帳|支出|提領|匯款申請|待確認|尚待/i.test(s);
+  const ok=!stop&&/入帳|存入|匯入|已收訖|已收到|已收款|入金|入賬|收妥/.test(s);
+  return {name,kind,ok,stop,numbers,invalidDate,amount:price.length===1?price[0]:0,date:C().ymd(date)?date:'',preview:mask(s),count:price.length}
+ }
+ function preview(raw,rows,allowed){
+  const p=parse(raw);
+  const deny=msg=>({...p,matched:false,msg});
+  if(!raw)return deny('請貼上單筆通知。');
+  if(p.invalidDate)return deny('通知日期不合法，請先查正式明細。');
+  if(!p.ok)return deny('未確認為入帳通知，或含驗證碼、沖正、出帳、未入帳等字樣，停止帶入。');
+  if(p.numbers.length!==1)return deny('需有一組完整履保編號，請改貼官方單筆明細。');
+  const [no]=p.numbers,found=owners(rows,no);
+  if(found.length!==1||acct(found[0])!==no)return deny('無法唯一對應履保專戶，請核對原表，不可用姓名、金額或末碼配對。');
+  const row=found[0],g=allowed.find(c=>c.idx===rows.indexOf(row)&&c.id&&c.id===row._caseId&&!c.block);
+  if(!g)return deny('沒有可核對的在辦案件，請由主管檢查。');
+  if(p.count!==1)return deny('金額不明或有多筆金額，請只貼一筆入帳明細。');
+  return {...p,matched:true,group:g,msg:'對應 #'+g.number+' '+g.title+' · 末四碼 '+no.slice(-4)}
+ }
+ function add(row,c,d,who,me,stamp,rows,ctx){
+  const now=stamp.replace(' ','T').slice(0,16),today=now.slice(0,10);
+  if(!who?.employee||!ctx?.writable||!unique(row,rows)||clean(row['結案時間'])||row._archived||!who.manager&&(ctx.managerOnly||!me||!c.staffs.includes(me)))fail('限本案承辦或主管核對，請重新整理。');
+  const next=JSON.parse(JSON.stringify(row)),w=next._hgWork||{v:1,plan:{},history:[]},note=clean(d.note);
+  if(!validLog(row)||ctx.signature!==basis(row,c))fail('本案資料已變動，請重新核對。');
+  if(note.length>240||/驗證碼|密碼|[a-z][12]\d{8}|09\d{8}/i.test(note))fail('依據限 240 字，請刪除個資與驗證資訊。');
+  const rec={id:root.crypto.randomUUID(),at:stamp,by:who.employee,note};
+  let action;
+  if(d.op==='answer23'){
+   if(ctx.pendingFund.length)fail('請先逐筆核對履保通知。');
+   if(!codes.includes(d.state)||note.length<2)fail('請選擇結果並填寫核對依據或下一步。');
+   const hold=d.state!=='已核實';
+   if(hold&&(!validTime(d.next)||d.next<=now))fail('請指定未來的再確認時間。');
+   if(!hold&&(!C().ymd(d.day)||d.day>today))fail('核實日期不能空白或晚於今天。');
+   const last=report(row).at(-1);
+   if(last&&ctx.held&&last.state===d.state&&last.note===note&&last.next===(hold?d.next:'')&&last.day===(hold?'':d.day))fail('這一筆回覆已經記錄。');
+   Object.assign(rec,{state:d.state,day:hold?'':d.day,next:hold?d.next:'',basis:ctx.signature,alarm:ctx.alarm||'',duplicate:!!ctx.duplicateFund,watch:ctx.watch,fixing:c.fixing,lateKeys:c.items.filter(x=>x.isLate).map(x=>x.key),issues:ctx.reasons.slice(0,14)});
+   w.answer23=[...report(row),rec];action='初篩回覆 · '+rec.state;
+  }else if(d.op==='fund23'){
+   if(!c.id||c.block)fail('本案無法對應履保。');
+   const p=preview(d.raw,rows,[c]);
+   if(!p.matched||!d.checked||!C().ymd(d.day)||d.day>today||p.date&&d.day!==p.date||!['簡訊','官方平台'].includes(d.from))fail('請核對來源、履保編號、金額及入帳日期。');
+   const events=payments(row);
+   if(events.some(x=>!x.target&&x.amount===p.amount&&x.day===d.day&&!events.some(k=>k.target===x.id&&k.state==='已排除')))fail('同案同日同額已有紀錄，請先查原專戶與既有紀錄，勿重複登錄。');
+   Object.assign(rec,{day:d.day,from:d.from,provider:p.name||'待核建經公司',kind:p.kind,amount:p.amount,account:p.numbers[0],last:p.numbers[0].slice(-4),source:p.preview.slice(0,700),state:'待核帳'});
+   w.fund23=[...events,rec];action='履保通知待核帳';
+  }else if(d.op==='proof23'){
+   const prev=ctx.pendingFund.find(x=>x.id===d.target);
+   if(!prev||!['已核實入帳','已排除'].includes(d.state)||note.length<3||!d.checked)fail('請先查官方明細，再填核對結果及依據。');
+   if(d.state==='已核實入帳'&&(ctx.duplicateFund||!acct(row)||acct(row)!==prev.account))fail('履保資料有變動，請先核對。');
+   Object.assign(rec,{state:d.state,target:prev.id,amount:prev.amount,kind:prev.kind,day:prev.day});
+   w.fund23=[...payments(row),rec];action='履保 · '+rec.state;
+  }else fail('請重新選擇核對方式。');
+  w.history=[...(w.history||[]),{key:d.op,doc:action,by:rec.by,at:stamp,from:'案件核對',to:action,owner:rec.by,date:rec.next||rec.day,note}];
+  const log=typeof row._auditTrail==='string'?(row._auditTrail.trim()?JSON.parse(row._auditTrail):[]):next._auditTrail||[];
+  if(!Array.isArray(log))fail('原案歷程異常，請主管確認。');
+  log.push({time:stamp,operator:rec.by,role:who.role,action,changedFields:['_hgWork'],note:action,caseName:c.title});
+  return Object.assign(next,{_hgWork:w,_auditTrail:JSON.stringify(log),_updatedBy:rec.by,_updatedAt:stamp,_updatedRole:who.role,_lastAction:action,_updateCount:(parseInt(next._updateCount,10)||0)+1});
+ }
+ return {index,assess,add,preview,parse,sameCase,unique,legacyKey,acct,companies,codes,report,payments};
+})();
 const scanLabel={attention:'已列管',follow:'追件逾期',past:'約定日已過',repair:'資料待核',soon:'七日內提醒',quiet:'暫無近期提示'};
 const uniqueText=a=>[...new Set(a.filter(Boolean))];
 function screen(r,row,now,F,D){
@@ -20411,22 +20552,26 @@ function screen(r,row,now,F,D){
  const label=urgent&&!r.flagged&&!tasks.length?'期限／補正':scanLabel[bucket];
  return {bucket,scope,label,order:order[bucket],first,agreed,nextDate:[...near,...deadlineSoon].sort(byTime)[0]?.date||'',need:['follow','past','repair'].includes(scope),near:!!(near.length||deadlineSoon.length),reasons:uniqueText(reasons),action:uniqueText(action).join('。')||'維持原追蹤，無須另填覆核表',info:uniqueText(info),emptyClose,termMissing,
   untyped:c.type==='待確認',noSchedule:!dates.length,blocked:!!c.block||r.invalid,
-  countDays:past.length,changed:row._lastAction==='取消結案'};
+  alarm:[...dates.map(x=>x.date),...goals.map(x=>x.date),...c.items.map(v=>v.due),f.disbursementDate,f.payoffDate,row['代償日'],row['排撥日期']].filter(x=>C.ymd(x)&&x>today).sort()[0]||'',
+  deadlines:goals.map(v=>v.date),countDays:past.length,changed:row._lastAction==='取消結案'};
 }
-function screenBoard(list,rows,now,F,D){
- const acc={total:list.length,attention:0,follow:0,past:0,repair:0,soon:0,quiet:0,need:0,near:0,untyped:0,noSchedule:0,emptyClose:0,termMissing:0};
+function screenBoard(list,rows,now,F,D){const acct23=memo23.index(rows);
+ const acc={total:list.length,held:0,answered:0,replied:0,help:0,fund:0,duplicateFund:0,woken:0,attention:0,follow:0,past:0,repair:0,soon:0,quiet:0,need:0,near:0,untyped:0,noSchedule:0,emptyClose:0,termMissing:0};
  for(const r of list){
   let t;
-  try{t=screen(r,rows[r.c.idx],now,F,D)}
+  try{t=screen(r,rows[r.c.idx],now,F,D);memo23.assess(r,rows[r.c.idx],rows,t,now,acct23)}
   catch{t={bucket:'repair',label:'讀取待核',order:3,first:'9999-12-31',reasons:['部分欄位無法解析'],action:'先核對原表，不自動判定',info:[],need:true,blocked:true}}
   r.scan=t;acc[t.bucket]++;
+  if(t.history?.length)acc.replied++;
+  if(t.pendingFund?.length)acc.fund++;
+  for(const k of ['held','help','woken','duplicateFund'])if(t[k])acc[k]++;
   for(const k of ['need','near','untyped','noSchedule','emptyClose','termMissing'])if(t[k])acc[k]++;
  }
  const ranked=list.slice().sort((a,b)=>a.scan.order-b.scan.order||Number(b.level==='紅')-Number(a.level==='紅')||
   Number(b.late)-Number(a.late)||Number(b.pending)-Number(a.pending)||
   (a.scan.nextDate||'9999').localeCompare(b.scan.nextDate||'9999')||a.scan.first.localeCompare(b.scan.first)||a.c.idx-b.c.idx);
  // 只建議一位核對窗口，不修改承辦或任何分工。彙整聯繫時優先沿用已指定的追件人。
- const pool=ranked.filter(r=>r.scan.need||r.flagged||r.scan.near), tally=new Map();
+ const pool=ranked.filter(r=>r.scan.need||r.flagged&&!r.scan.held||r.scan.near), tally=new Map();
  for(const r of pool){
   const t=r.scan,owners=uniqueText(r.overdue.map(x=>x.owner)),people=r.c.staffs||[];
   const check=r.invalid||r.flagged||t.emptyClose||!people.length||r.overdue.some(x=>x.ownerReview);
@@ -20453,6 +20598,7 @@ function board(groups,rows,now,manager,F,D){
  const priority=list.filter(x=>x.signals||x.invalid).sort((a,b)=>Number(!!b.overdue.length)-Number(!!a.overdue.length)||
   (a.overdue[0]?.due||'').localeCompare(b.overdue[0]?.due||'')||Number(!!b.c.fixing)-Number(!!a.c.fixing));
  const {ranked,acc}=screenBoard(list,rows,now,F,D);
+ for(let i=priority.length-1;i>=0;i--)if(priority[i].scan.held)priority.splice(i,1);
  return {list,flags,history,priority,ranked,acc,counts:{red,yellow:flags.length-red,pending:flags.filter(x=>x.pending).length,unseen:flags.filter(x=>x.unseen).length,
   review:flags.filter(x=>x.review).length,unrated:list.filter(x=>x.unrated).length,archived:history.length,blocked:list.filter(x=>x.c.block||x.invalid).length}};
 }
@@ -20517,7 +20663,7 @@ function apply(row,c,d,who,me,stamp){
  trail.push({time:stamp,operator:entry.by,role:entry.role,action,changedFields:['_hgWork'],note:label,caseName:c.title});
  return Object.assign(next,{_hgWork:w,_updatedAt:stamp,_updatedBy:entry.by,_updatedRole:entry.role,_lastAction:action,_updateCount:(parseInt(next._updateCount,10)||0)+1,_auditTrail:JSON.stringify(trail)});
 }
-root.HGReview6={types,actions,nameFor,atMinute,validTime,route,describe,board,apply};
+root.HGReview6={memo23,types,actions,nameFor,atMinute,validTime,route,describe,board,apply};
 })(window);
 </script>
 <script>/* HG-CASE-TERM91-20261219 */
@@ -22470,6 +22616,24 @@ const api={suggest,hints,autoDue,s,uuid,idOK,today,ymd,short,day,snapshot,filter
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGProgress=api;
 })(typeof window!=='undefined'?window:globalThis);
 </script>
+<style id="m23style">@media screen{
+.m23{font-size:14px;color:#193e51;line-height:1.6;overflow-wrap:anywhere}
+.m23-pane{border:1px solid #c8dedc;border-radius:12px;background:#f7fbfa;margin:10px 0;padding:14px}
+.m23-title,.m23-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.m23-title{justify-content:space-between;font-size:16px}.m23-title span,.m23-meta{font-size:13px;color:#536879}
+.m23 button,.hp .m23 button,.m23 a{font:inherit;font-size:14px;line-height:1.5;font-weight:600;min-height:39px;cursor:pointer;border-radius:8px;border:1px solid #c3d6d6;color:#205068;background:white;padding:8px 12px;text-decoration:none;box-sizing:border-box}
+.m23 button:hover,.m23 a:hover,.m23 button.m23-ok,.m23 button[aria-pressed=true],.hp .m23 button.m23-ok,.hp .m23 button[aria-pressed=true]{background:#11695f;color:white;border-color:#11695f}
+.m23 button:disabled{opacity:.55;cursor:default}.m23 small{font-size:13px}
+.m23-grid,.m23-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;margin-top:10px}
+.m23-grid button{text-align:left}.m23-grid button span,.m23-metrics b,.m23-grid button strong{display:block}
+.m23-grid b,.m23-metrics b{font-size:17px}.m23-grid button span{font-weight:400;font-size:13px}
+.m23-metrics div{border:1px solid #d9e5e5;background:white;border-radius:9px;padding:10px}
+.m23 article,.m23 blockquote{padding:10px 12px;background:white;border-radius:8px;margin:7px 0}
+.m23 label{display:block;font-weight:600;margin-top:10px}.hp .hr6 .m23 input[type=checkbox]{display:inline-block;width:18px;height:18px;min-height:16px;vertical-align:middle}.m23 .m23-hold,.hp .m23 .m23-hold{background:#fff4db;border:1px solid #eccd96;border-radius:9px;color:#78451b;padding:9px}
+.m23 button:focus-visible,.m23 a:focus-visible{outline:3px solid #287abb;outline-offset:2px}
+@media(max-width:600px){.m23-pane{padding:10px}.m23-toolbar>*{flex:1 0 auto}.m23 button{min-height:44px}.m23-metrics{grid-template-columns:1fr 1fr}}
+}
+</style>
 <style id="hs7style">
 @media screen{
 .hp .hs7-box,.hp .hs7-case{padding:12px 14px;background:#f3f8f8;border-radius:12px;margin-top:10px;border:1px solid #d8e6e7}
@@ -23062,7 +23226,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
      <div class="hs7-stats" aria-label="初篩結果">
       <button v-for="v in [['follow','追件／期限'],['past','約定日已過'],['repair','資料待核'],['soon','僅近期提醒'],['quiet','暫無近期提示']]" :key="v[0]" :aria-pressed="prog.r6open&&prog.r6filter===v[0]" @click="prog.scanPick(v[0])"><span>{{v[1]}}</span><b>{{prog.r6.acc[v[0]]}}</b></button>
      </div>
-     <p>每案只列一次，另有 {{prog.r6.acc.attention}} 件已列管。{{prog.r6.acc.noSchedule}} 件未填四項時程，沒有提醒仍須依原件判斷。</p>
+     <p>每案只列一次，另有 {{prog.r6.acc.attention}} 件已列管、{{prog.r6.acc.answered}} 件已回覆待追蹤或已核實。{{prog.r6.acc.noSchedule}} 件未填四項時程，沒有提醒仍須依原件判斷。</p>
      <details><summary>查看初篩範圍和資料缺口</summary>
       <p>「七日內」包含同時有其他待辦的案件。「僅近期提醒」只計沒有其他提示的案件。已閱仍列管。</p>
       <p>依收件清單、補正、原表約定時程、可核算的申報期限及覆核紀錄判斷。無法由空白推知已收、已付款、已結案或法律責任。</p>
@@ -23071,9 +23235,55 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
       <p>案件同時有多個提示時，先列既有黃紅案、追件或期限，再列已過約定、資料待核、七日內提醒。所有已登錄黃紅案均保留，未核實的訊號不改燈號。</p>
      </details>
     </div>
+    <div class="m23" v-if="!prog.badSync&&!prog.roleWarning&&!prog.loading&&!prog.pending&&!prog.changes&&!prog.error">
+     <div class="m23-toolbar">
+      <button v-for="tab in [['cash','貼上履保通知'],['fees','報價與收據'],...(prog.person.manager?[['team','團隊負荷與支援']]:[])]" :aria-pressed="prog.s23.panel===tab[0]" @click="prog.panel23(tab[0])">{{tab[1]}}</button>
+      <button @click="prog.scanPick('answered')">已回覆 {{prog.r6.acc.replied}}</button>
+      <button v-if="prog.r6.acc.help" class="m23-hold" @click="prog.scanPick('help')">請主管協助 {{prog.r6.acc.help}}</button>
+      <button v-if="prog.r6.acc.fund" class="m23-hold" @click="prog.scanPick('fund')">履保待核帳 {{prog.r6.acc.fund}}</button>
+     </div>
+     <div v-if="prog.s23.panel==='cash'" class="m23-pane">
+      <div class="m23-title"><b>核對履保入帳通知</b><button @click="prog.panel23('cash')">清除並關閉</button></div>
+      <p>從手機簡訊或官方網頁複製單筆通知，需含完整專戶編號、入帳字樣和金額。請勿貼驗證碼或密碼。確認前只在本頁解析。</p>
+      <div class="m23-toolbar"><button v-for="k in ['簡訊','官方平台']" @click="prog.s23.from=k" :aria-pressed="prog.s23.from===k">{{k}}</button>
+       <a v-for="v in prog.m23.companies" :href="v[1]" target="_blank" rel="noopener noreferrer">{{v[0]}} ↗</a>
+      </div>
+      <textarea rows="3" v-model="prog.s23.raw" maxlength="700" aria-label="單筆履保通知" autocomplete="off" placeholder="貼上原通知，金額單位為新臺幣元"></textarea>
+      <p aria-live="polite"><b>{{prog.match23.msg}}</b></p>
+      <div class="m23-toolbar" v-if="prog.match23.matched">
+       <b>{{prog.match23.kind}} · {{prog.fmt23(prog.match23.amount)}} · {{prog.match23.date||'需補日期'}}</b>
+       <button class="m23-ok" @click="prog.transfer23" :disabled="prog.running">核對本案後再記錄 →</button>
+      </div>
+      <details><summary>手機與線上查詢怎麼用</summary><p>iPhone 在「訊息」長按該則訊息複製，回到此頁貼上。建經平台請按上方官方入口，用本人獲授權的帳號查詢後複製單筆明細。不需要交出手機權限或登入密碼。</p><p>重號、缺碼、多筆金額或非入帳通知不會自動套案。無法比對時請查正式明細並核對背表。</p></details>
+     </div>
+     <div class="m23-pane" v-if="prog.s23.panel==='fees'">
+      <div class="m23-title"><b>同案對帳</b><button @click="prog.pull23" :disabled="prog.s23.active">刷新單據</button></div>
+      <p>{{prog.s23.finance}} · 僅採同一識別碼。定稿收據實收與履保專戶分列。未關聯、作廢及測試單不計。</p>
+      <template v-if="prog.s23.finance.startsWith('已核對')">
+       <div class="m23-metrics"><div>已連結報價<b>{{prog.roll23.quotes}} 張</b></div><div>定稿收據<b>{{prog.roll23.docs}} 張 · {{prog.roll23.linked}} 案</b></div><div>收據實收合計<b>{{prog.fmt23(prog.roll23.money)}}</b></div><div>草稿<b>{{prog.roll23.drafts}} 張</b></div></div>
+       <div class="m23-toolbar"><button @click="prog.scanPick('fees')">待對帳 {{prog.roll23.check}} 件</button><button @click="prog.scanPick('allCases')">逐案查看</button><span>未能關聯 {{prog.roll23.missing}} 件</span></div>
+       <p>待對帳包括草稿、關聯衝突、已收但未登記應收及金額落差。請核對收據明細與代收款，實收不等於營收。</p>
+      </template>
+     </div>
+     <div class="m23-pane" v-if="prog.person.manager&&prog.s23.panel==='team'">
+      <div class="m23-title"><b>團隊負荷與支援</b><button @click="prog.pull23" :disabled="prog.s23.active">更新行程</button></div>
+      <p>{{prog.s23.hr}} · 在職名冊與核准行程取自員工管理。共辦會列在每位承辦名下，建議回報只算一人。行程可能只占部分時段，請核實代理安排。</p>
+      <div class="m23-grid"><button v-for="p in prog.roster23" @click="prog.team23(p)" :key="p.id" :class="{'m23-hold':p.help||p.away||!p.id}">
+        <b>{{p.label}}　{{p.n}} 案 <small v-if="p.away">今日有行程</small></b>
+        <span>建議回報 {{p.count}}　黃紅 {{p.flag}}　七日內 {{p.soon}}</span>
+        <span>原案逾期／補正 {{p.stage}}　求援 {{p.help}}</span><strong>{{p.focus}} →</strong>
+      </button></div>
+      <p>點選姓名查看參與案件。分派仍由主管在原案確認，這些件數無法代表績效。</p>
+     </div>
+     <div class="m23-meta">已回覆暫免重問 {{prog.r6.acc.held}} 件　·　變動或到期再核 {{prog.r6.acc.woken}} 件　·　履保重號 {{prog.r6.acc.duplicateFund}} 件
+      <button v-if="prog.r6.acc.duplicateFund" @click="prog.scanPick('dup')">查重號</button>
+      <button v-if="prog.r6.acc.woken" @click="prog.scanPick('woken')">查看再核</button>
+     </div>
+    </div>
     <p v-if="prog.r6.counts.archived">另有已結案或封存標記 {{prog.r6.counts.archived}} 件。</p>
     <template v-if="prog.r6open">
-     <div class="hr6-tools">
+     <p v-if="prog.member23"><b>參與案件 · {{prog.member23==='*'?'待分派':prog.showName(prog.member23)}}</b> <button class="hp-link" @click="prog.scanPick('allCases')">回全部</button></p>
+     <div class="hr6-tools" id="m23-results">
       <button v-for="f in prog.r6filters" :key="f[0]" :aria-pressed="prog.r6filter===f[0]" @click="prog.scanPick(f[0])">{{f[1]}}</button>
       <input type="search" aria-label="搜尋覆核清單" v-model.trim="prog.r6q" @input="prog.scanCopy=false" placeholder="案號、案名、承辦或異常">
      </div>
@@ -23089,7 +23299,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
        </select>
       </label>
       <span>顯示 {{prog.r6rows.length}} 件</span>
-      <button @click="prog.scanCopy=!prog.scanCopy" v-if="prog.r6rows.length&&prog.r6filter!=='quiet'&&!prog.error&&!prog.roleWarning&&!prog.badSync&&!prog.changes&&!prog.pending&&!prog.running">{{prog.scanCopy?'收起核對單':'產生內部核對單'}}</button>
+      <button @click="prog.scanCopy=!prog.scanCopy" v-if="prog.r6rows.length&&!['quiet','answered','fees','help','dup'].includes(prog.r6filter)&&!prog.error&&!prog.roleWarning&&!prog.badSync&&!prog.changes&&!prog.pending&&!prog.running">{{prog.scanCopy?'收起核對單':'產生內部核對單'}}</button>
      </div>
      <div v-if="prog.scanExport"><p>僅供內部核對，依目前篩選產生，沒有發送。共辦案請由一人回報。交辦前，先按建議窗口篩選，避免跨人轉傳。</p><textarea readonly rows="6" :value="prog.scanExport" aria-label="內部核對單" @focus="$event.target.select()"></textarea></div>
      <p v-if="prog.scanMode">先查原件，再回報有落差的地方。選「全部初篩」可看所有案件。<span v-if="prog.person.manager">建議窗口優先採用單一已指定的追件人，否則從原承辦中選共辦待辦較多者彙整。僅供聯絡，不更改分工。</span></p>
@@ -23115,9 +23325,13 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
        </div>
        <div><b v-if="r.pending" class="hr6-warn">待執行長決定</b><p v-if="r.flagged">{{r.review?'待主管覆核':'主管已覆核'}} · {{r.unseen?'執行長未閱':'執行長已閱'}}</p>
        <b class="hs7-task" v-if="prog.person.manager&&r.scan&&r.scan.contact!==undefined">建議窗口 · {{prog.scanContact(r)}}</b>
+       <p v-if="prog.s23.panel==='fees'&&r.scan">{{prog.line23(r.c)}}</p>
+       <p v-if="r.scan?.help" class="hr6-warn">已請主管協助</p>
        <p class="hs7-task" v-if="r.scan">{{r.scan.action}}</p>
        <p v-if="r.c.block">{{r.c.block}}</p></div>
-       <button v-if="!r.c.closed" type="button" class="hp-button" @click="prog.pick(r.c)" :disabled="prog.running">{{r.c.block||r.invalid?'查看待核原因':r.flagged?'檢視與處理':'核對與登錄'}} →</button>
+       <div class="m23" v-if="!r.c.closed">
+        <button class="m23-ok" v-if="r.scan?.writable&&r.scan.need&&!r.scan.pendingFund?.length&&(prog.person.manager||!r.scan.managerOnly&&r.c.staffs.includes(prog.me))" @click="prog.reply23(r)" :disabled="prog.running||prog.pending||prog.badSync||prog.changes||prog.roleWarning">直接回覆</button>
+        <button type="button" class="hp-button" @click="prog.pick(r.c)" :disabled="prog.running">{{r.c.block||r.invalid?'查看待核原因':r.flagged?'檢視與處理':'核對與登錄'}} →</button></div>
       </div>
      </div>
      <div v-else-if="!prog.loading&&prog.r6filter==='all'&&!prog.r6q&&prog.r6.priority.length" class="hr6-empty"><p>目前沒有已登錄的黃紅案。原案另有 {{prog.r6.priority.length}} 件建議先核對。</p><button class="hp-link" @click="prog.r6filter='priority'">查看需要核對的案件 →</button></div>
@@ -23201,7 +23415,32 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
     <p><b>{{prog.r6item.scan.action}}</b></p>
     <p v-if="prog.r6item.scan.agreed">原表簽約／受託日　{{prog.r6item.scan.agreed}}</p>
     <p v-if="prog.selected.who.length>1&&prog.selected.staffs.length===1">目前名冊僅對應 {{prog.showName(prog.selected.staffs[0])}}，請先確認現任主辦。</p>
-    <p v-if="prog.selected.block">此筆只讀。缺碼須先核實原件，請勿為補碼直接新增同一案。</p>
+    <p v-if="prog.selected.block">原表鎖定。缺碼案可在唯一核對後留存回覆，不代補識別碼。</p>
+   </div>
+   <div class="m23 m23-pane" v-if="prog.flag23&&!prog.draft">
+    <div class="m23-title"><b>承辦回覆</b><span>{{prog.flag23.held?'已留存，暫免再問':prog.flag23.woken?'需要重新核對':'同案留存'}}</span></div>
+    <div class="m23-toolbar">
+     <button v-if="prog.allow23&&!prog.flag23.pendingFund?.length" class="m23-ok" @click="prog.draft23('answer23')">{{prog.flag23.history?.length?'追加回覆':'直接回覆'}}</button>
+     <button v-if="prog.allow23&&!prog.selected.block&&!prog.flag23.duplicateFund" @click="prog.draft23('fund23')">＋ 履保通知</button>
+     <button v-if="!prog.selected.block" @click="prog.sideLink('flow','docs')">作業台</button>
+     <button v-if="!prog.selected.block" @click="prog.sideLink('quotation')">報價</button>
+     <button v-if="!prog.selected.block" @click="prog.sideLink('receipts')">收據</button>
+    </div>
+    <p v-if="prog.links23">報價 {{prog.links23.q}} 張　·　定稿收據 {{prog.links23.r}} 張，實收 {{prog.fmt23(prog.links23.amount)}}　·　草稿 {{prog.links23.draft}} 張　·　作業台應收 {{prog.fmt23(prog.links23.due)}}<b v-if="prog.links23.bad">　另有 {{prog.links23.bad}} 張待查</b></p>
+    <p v-else-if="!prog.selected.block">單據尚未核實，請查同案報價及收據。</p>
+    <p v-if="prog.flag23.managerOnly">此案請由主管核對原始狀態及承辦。</p>
+    <p v-if="prog.flag23.duplicateFund" class="hr6-warn">履保編號重複。暫停套案與確認入帳。</p>
+    <div v-for="p in prog.flag23.pendingFund" :key="p.id" class="m23-hold">
+     <b>待核帳 · {{p.day}} {{p.kind}} {{prog.fmt23(p.amount)}}</b>
+     <p>{{p.provider}} · {{p.from}} · {{p.source}}</p>
+     <button v-if="prog.allow23" @click="prog.draft23('proof23',p.id)">查過專戶後回覆</button>
+    </div>
+    <details v-if="prog.flag23.history?.length" open><summary>歷次回覆 {{prog.flag23.history.length}} 筆</summary>
+     <article v-for="x in prog.flag23.history" :key="x.id"><b>{{x.state}} · {{x.by}}</b> {{x.at}}<p>{{x.note}}　{{x.next?'再核 '+x.next.replace('T',' '):'核實日 '+x.day}}</p><small>{{x.issues?.join(' · ')}}</small></article>
+    </details>
+    <details v-if="prog.flag23.cash?.length"><summary>履保通知與核帳歷程 {{prog.flag23.cash.length}} 筆</summary>
+     <article v-for="x in prog.flag23.cash" :key="x.id"><b>{{x.state}} · {{x.day}} {{x.kind}} {{prog.fmt23(x.amount)}}</b><p>{{x.source}} {{x.note}}</p><small>{{x.at}} · {{x.by}} {{x.provider}} {{x.from}}</small></article>
+    </details>
    </div>
    <p v-if="prog.r6item.source">原單{{prog.r6item.source}}燈仍保留，解除本項不會改寫原單。</p>
    <p v-if="prog.r6item.signals">原案提示　{{prog.r6item.signals}}</p>
@@ -23229,10 +23468,42 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
     </div>
     <div class="hr6-tools" v-if="prog.r6allowed">
      <button @click="prog.start6('set')" v-if="prog.r6item.items.length<prog.r6types.length">＋ 登錄異常</button>
-     <button @click="prog.start6('clear')" v-if="!prog.r6item.flagged">本次核對無異常</button>
+     <button @click="prog.start6('clear')" v-if="!prog.r6item.flagged&&!prog.flag23.need&&!prog.flag23.held">本次核對無異常</button>
     </div>
     <p v-else-if="!prog.selected.block&&!prog.r6item.invalid">請由本案承辦或主管操作。名冊、同步或期限尚待核對時暫停寫入。</p>
    </template>
+   <div v-else-if="prog.draft.memo" class="m23 m23-pane" id="m23-form">
+    <div class="m23-title"><b>{{prog.draft.op==='answer23'?'回覆本次核對':prog.draft.op==='fund23'?'記錄履保通知':'核實履保入帳'}} · #{{prog.selected.number}}</b></div>
+    <template v-if="prog.draft.op==='answer23'">
+     <p>{{prog.flag23.reasons?.join('、')}}</p><p v-if="prog.r6item.overdue.length">{{prog.r6item.overdue.map(x=>x.name).join('、')}}</p>
+     <p v-if="prog.flag23.history?.length">上次 · {{prog.flag23.history[0].note}}</p>
+     <div class="m23-toolbar"><button v-for="s in prog.m23.codes" @click="prog.draft.state=s" :aria-pressed="prog.draft.state===s">{{s}}</button></div>
+     <label v-if="prog.draft.state==='已核實'">核實日期<input type="date" v-model="prog.draft.day" :max="prog.date"></label>
+     <label v-else>下次確認時間（台北時間）<input type="datetime-local" v-model="prog.draft.next"></label>
+     <p>原約定與正式期限仍保留。資料變動、期限到或新增異常才再核，卡關會列入主管協助。</p>
+    </template>
+    <template v-if="prog.draft.op==='fund23'">
+     <label>來源<select v-model="prog.draft.from"><option>簡訊</option><option>官方平台</option></select></label>
+     <label>單筆原訊<textarea v-model="prog.draft.raw" @input="prog.prime23" rows="3" maxlength="700" autocomplete="off" placeholder="完整履保編號、日期、入帳金額。勿貼密碼或驗證碼"></textarea></label>
+     <p role="status">{{prog.match23.matched&&!prog.cashMatch23?'通知與目前案件不同，請勿登錄。':prog.match23.msg}}</p>
+     <div v-if="prog.cashMatch23"><b>{{prog.match23.kind}}　{{prog.fmt23(prog.match23.amount)}}</b>
+      <label>通知所列入帳日期<input type="date" v-model="prog.draft.day" :disabled="!!prog.match23.date" :max="prog.date"></label>
+      <p>同案保存下列文字，請先確認無多餘個資。</p><blockquote>{{prog.match23.preview}}</blockquote>
+      <label><input type="checkbox" v-model="prog.draft.checked"> 已對照案名、專戶及金額，先列待核帳</label>
+     </div>
+    </template>
+    <template v-if="prog.draft.op==='proof23'">
+     <p v-for="p in prog.flag23.pendingFund.filter(x=>x.id===prog.draft.target)">{{p.day}} · {{p.kind}} {{prog.fmt23(p.amount)}}　{{p.source}}</p>
+     <div class="m23-toolbar"><button v-for="s in ['已核實入帳','已排除']" @click="prog.draft.state=s" :aria-pressed="prog.draft.state===s">{{s}}</button></div>
+     <label><input type="checkbox" v-model="prog.draft.checked"> 已另查建經或銀行的正式明細</label>
+    </template>
+    <label v-if="prog.draft.op!=='fund23'">依據、處理結果或下一步（必填）<textarea rows="2" v-model.trim="prog.draft.note" maxlength="240" placeholder="例如，已核原件，存於本案文件夾。勿填完整帳號或個資。"></textarea></label>
+    <p>只追加本案紀錄，不自動核收、入帳、撥款、解除黃紅案、結案或通知客戶。</p>
+    <div class="m23-toolbar">
+     <button class="m23-ok" :disabled="!prog.allow23||prog.draft.op==='fund23'&&(!prog.cashMatch23||!prog.draft.checked)" @click="prog.save6">確認留存</button>
+     <button @click="prog.stopEdit" :disabled="prog.running">取消</button>
+    </div>
+   </div>
    <div v-else-if="prog.draft.r6" class="hr6-form" id="hr6-form">
     <b>{{prog.r6actions[prog.draft.op]}}　{{prog.r6title(prog.draft.id)}}</b>
     <template v-if="prog.draft.op==='set'">
@@ -28574,7 +28845,7 @@ function withBuilderGuide(F){
  function clearAuth(){hgCoaching.clear();for(const off of watchers.splice(0))off();}
  function lock(){
    window.dispatchEvent(new Event('hg-locked-9'));if(drawer()?.open)drawer().close();
-   authEpoch++;seq++;clearAuth();b.scanWho='';b.scanFor='';b.scanCopy=false;b.r6q='';b.r6open=false;b.person=null;b.docs={};b.active='';b.draft=null;b.base='';b.previous='';b.reviewLast='';b.q='';b.message='';
+   authEpoch++;seq++;clear23();b.member23='';clearAuth();b.scanWho='';b.scanFor='';b.scanCopy=false;b.r6q='';b.r6open=false;b.person=null;b.docs={};b.active='';b.draft=null;b.base='';b.previous='';b.reviewLast='';b.q='';b.message='';
    fail('登入身分或權限已變更。請從 ERP 重新開啟。');
  }
  async function verifyIdentity(){
@@ -28748,7 +29019,7 @@ function allowExit(){
  function hide(){
    if(!allowExit()||b.loading)return;
    resetActive();if(drawer()?.open)drawer().close();
-   if(tbody()?.open)tbody().close();b.scanWho='';b.scanFor='';b.scanCopy=false;b.r6q='';b.r6open=false;b.on=false;b.person=null;b.source=null;clearAuth();b.error='';b.message='';b.changes=false;
+   if(tbody()?.open)tbody().close();clear23();b.member23='';b.scanWho='';b.scanFor='';b.scanCopy=false;b.r6q='';b.r6open=false;b.on=false;b.person=null;b.source=null;clearAuth();b.error='';b.message='';b.changes=false;
    document.documentElement.classList.remove('hp-open');
    if(location.protocol!=='file:'&&new URL(location.href).searchParams.get('progress')==='1'){
     const u=new URL(location.href);for(const k of ['progress','case','queue'])u.searchParams.delete(k);history.replaceState(null,'',u.pathname+u.search+u.hash);
@@ -28778,11 +29049,12 @@ function allowExit(){
     if(!demo&&v52Hr.value.state!=='ok')await timed(v52LoadRoster());
     if(!opts.fresh&&!await loadFromCloud())throw issue('載入案件失敗，請回背表查看同步提醒。');
     if(b.badSync)throw issue('請回背表確認同步或版本衝突。');
-    b.r6open=new URL(location.href).searchParams.get('queue')==='review6';b.r6q='';b.r6filter=b.r6open?'triage':'all';b.scanCopy=false;b.scanFor='';b.scanWho='';tick6();
+    b.r6open=new URL(location.href).searchParams.get('queue')==='review6';b.r6q='';b.r6filter=b.r6open?'triage':'all';b.scanCopy=false;b.scanFor='';b.scanWho='';b.member23='';tick6();
     b.person=person;hgCoaching.load(person);await Vue.nextTick();resetFilters();if(['suggested','unclear','type'].includes(new URL(location.href).searchParams.get('queue')))b.show=new URL(location.href).searchParams.get('queue');fresh();
     if(!person.manager&&!b.me)fail('無法唯一對應在職名冊。請由主管核對承辦身分。');
    }catch(e){fail(safeText(e,'身分或案件載入未完成，請從 ERP 重新登入。'))}
    finally{b.loading=false}
+   if(b.person?.manager&&new URL(location.href).searchParams.get('team')==='1'){b.r6open=true;b.r6filter='needs';panel23('team')}
    if(b.person&&id){
      try{const [c]=checkRead(id);await pick(c)}catch(e){fail(safeText(e,'無法開啟指定案件。'))}
    }
@@ -28795,6 +29067,8 @@ function allowExit(){
      if(b.dirty&&!confirm('重新讀取將捨棄尚未確認的覆核輸入。請先保留必要內容，讀取後核對歷程。要繼續嗎？'))return;
      b.draft=null;b.base='';
    }
+   if(current()&&!current().id){b.pending=false;resetActive();if(drawer()?.open)drawer().close()}
+   clear23();
    const prior=b.active,preserve=b.dirty?JSON.stringify({...b.draft}):'',oldRow=pinned,priorKey=b.draft?.key;
    if(b.dirty&&!confirm('重新讀取最新內容，會另列出這次尚未存入的補件修改，供您比對。繼續？'))return;
    b.loading=true;b.message='';b.error='';
@@ -28921,16 +29195,145 @@ function allowExit(){
   b.base=JSON.stringify(d);b.draft=d;
   Vue.nextTick(()=>document.getElementById('hr6-form')?.scrollIntoView({block:'nearest'}));
  }
+ const M23=R6.memo23;
+ const state23=reactive({panel:'',raw:'',from:'簡訊',hr:'',finance:'',away:[],ledger:{},active:false});
+ let serial23=0;
+ function clear23(){serial23++;Object.assign(state23,{panel:'',raw:'',hr:'',finance:'',away:[],ledger:{},active:false})}
+ const flag23=computed(()=>r6item.value?.scan);
+ const allow23=computed(()=>!!(b.person&&!b.running&&!b.changes&&!b.roleWarning&&!b.badSync&&!b.pending&&!clock8.edited&&current()&&flag23.value?.writable&&!r6item.value.invalid&&
+   (b.person.manager||!flag23.value.managerOnly&&b.me&&current().staffs.includes(b.me))));
+ const eligible23=computed(()=>groups.value.filter(c=>b.person?.manager||b.me&&c.staffs.includes(b.me)));
+ const match23=computed(()=>M23.preview(b.draft?.op==='fund23'?b.draft.raw:state23.raw,cases.value,eligible23.value));
+ const cashMatch23=computed(()=>match23.value.matched&&match23.value.group.key===current()?.key);
+ function draft23(op,target='',raw=''){
+  if(!allow23.value||b.draft)return;
+  const p=M23.parse(raw);
+  b.error='';b.message='';const d={r6:true,memo:true,op,target,from:state23.from,raw,day:op==='fund23'?p.date:C.today(),note:'',next:'',checked:false,state:op==='answer23'?'已核實':''};
+  b.draft=d;b.base=JSON.stringify({...d,raw:''});
+  Vue.nextTick(()=>document.getElementById('m23-form')?.scrollIntoView({block:'nearest'}));
+ }
+ async function reply23(r){
+  if(b.running||!b.person)return;
+  await pick(r.c);
+  if(current()?.key===r.c.key&&allow23.value&&!flag23.value.pendingFund.length)draft23('answer23');
+ }
+ async function transfer23(){
+  const p=match23.value;if(!p.matched||b.running||!b.person)return;
+  await pick(p.group);
+  if(current()?.key===p.group.key&&allow23.value){draft23('fund23','',state23.raw);state23.raw=''}
+ }
+ const plan23=(v)=>{
+  const num=x=>{const z=String(x??'').trim().replaceAll(',','');return /^\d{1,12}$/.test(z)?Number(z):null};
+  const f=C.meta(v)||{},p=f.v50Reg?.feePlan||{},x=num(p.buyer),y=num(p.seller);
+  return x===null&&y===null?null:(x||0)+(y||0);
+ };
+ const status23=(g,data)=>{
+  const m=data?.[g.id];
+  if(!g.id||g.block||!m)return null;
+  const due=plan23(cases.value[g.idx]),known=due!=null&&!m.bad;
+  return {...m,due,gap:known?due-m.paid:null};
+ };
+ function ledger23(gs,quotes,receipts,legacy){
+  const out=Object.create(null),seen=new Set();
+  for(const g of gs)out[g.id]={quoted:0,legacy:0,count:0,paid:0,draft:0,bad:0};
+  for(const list of [quotes,receipts,legacy])if(!Array.isArray(list)||list.length>=1000)throw Error();
+  for(const q of quotes){
+   const m=out[q.case_id];if(!m||q.test!==false||!q.id||q.archived!=null)continue;
+   if(q.id!==q.quote_id||!Number.isSafeInteger(q.version)||q.version<1||seen.has('q'+q.id)){m.bad++;continue}
+   m.quoted++;seen.add('q'+q.id)
+  }
+  for(const q of legacy)if(out[q.case_id]&&q.deleted===false&&q.status==='won')out[q.case_id].legacy++;
+  for(const x of receipts){
+   const m=out[x.case_id];if(!m||x.test!==false||x.status==='void')continue;
+   if(x.linked!==x.case_id||!x.receipt_id||seen.has('r'+x.receipt_id)){m.bad++;continue}
+   seen.add('r'+x.receipt_id);
+   if(x.status==='draft'&&x.latest_version===0){m.draft++;continue}
+   if(x.status!=='final'||!Number.isSafeInteger(x.latest_version)||x.latest_version<1||!Number.isSafeInteger(x.received)||x.received<0){m.bad++;continue}
+   m.paid+=x.received;m.count++;
+  }
+  return out
+ }
+ async function pull23(){
+  if(!b.person||!b.on||demo||b.roleWarning||b.badSync||b.changes||b.pending||state23.active)return;
+  const person=b.person,serial=++serial23,ok=()=>b.person?.key===person.key&&b.on&&serial===serial23;
+  const subset=groups.value.filter(g=>!g.block&&uniqueID(g.id));
+  Object.assign(state23,{active:true,hr:'讀取中',finance:'讀取中',ledger:{},away:[]});
+  try{
+   if((await timed(verifyIdentity())).key!==person.key||!ok())throw Error();
+   await Promise.all([ (async()=>{
+    if(!person.manager||!ok())return;
+    try{
+     const val=(await timed(firebase.apps.find(x=>x.name==='hg-shared').database().ref('leaveBoard').get())).val();
+     if(!ok())return;
+     const list=Object.values(val||{}).filter(x=>x&&x.empName&&x.date&&x.date<=b.date&&(x.endDate||x.date)>=b.date&&(!x.status||x.status==='approved')&&!/補登|加班/.test(x.type||''));
+     state23.away=[...new Set(list.map(x=>C.directory(roster.value).resolve(x.empName)).filter(Boolean))];state23.hr=val?'已讀取今日核准行程':'今日行程無資料';
+    }catch{if(ok())state23.hr='無法讀取行程，請查員工管理'}
+   })(),(async()=>{
+    try{
+     const headers={apikey:SUPABASE_KEY,Authorization:'Bearer '+await window.hgCaseToken(),Accept:'application/json'};
+     const get=async path=>{if(!ok())throw Error();const r=await timed(fetch(SUPABASE_PROJECT_URL+'/rest/v1/'+path+'&limit=1000',{headers,cache:'no-store'}));if(!r.ok)throw Error();return r.json()};
+     const data=Object.create(null);
+     for(let i=0;i<subset.length;i+=30){
+      const gs=subset.slice(i,i+30),ids='in.('+gs.map(g=>g.id).join(',')+')';
+      const [qs,rs,ls]=await Promise.all([
+       get('office_records?kind=eq.quotation&test=eq.false&data->meta->>caseId='+ids+'&data->>archived=is.null&select=id,test,version,case_id:data->meta->>caseId,quote_id:data->meta->>quoteId'),
+       get('case_receipts?test=eq.false&case_id='+ids+'&status=in.(draft,final)&select=case_id,receipt_id,test,status,received,latest_version,linked:data->extra->>caseId'),
+       get('case_quotes?case_id='+ids+'&deleted=eq.false&status=eq.won&select=case_id,deleted,status')
+      ]);
+      Object.assign(data,ledger23(gs,qs,rs,ls))
+     }
+     if(ok()){state23.ledger=data;state23.finance='已核對 '+eachTime()}
+    }catch{if(ok())state23.finance='單據未完整讀取，請重新整理'}
+   })()]);
+  }catch{if(ok()){state23.hr='尚未核對';state23.finance='登入待核，請重開總覽'}}finally{if(ok())state23.active=false}
+ }
+ function panel23(k){
+  if(!b.person||k==='team'&&!b.person.manager)return;
+  if(state23.panel===k){state23.panel='';state23.raw='';return}
+  state23.raw='';state23.panel=k;if(k==='team'||k==='fees')pull23()
+ }
+ const roster23=computed(()=>{
+  if(!b.person?.manager)return [];
+  const list=r6.value.ranked;
+  const stats=(p,rows)=>{
+   const own=rows.filter(x=>p?x.scan.contact===p.name:x.scan.contact==='');
+   const away=p&&state23.away.includes(p.name);
+   const hurry=rows.filter(x=>x.flagged||x.scan.woken||x.scan.need||x.scan.near||x.scan.help);
+   return {id:p?.name||'',label:p?.label||'待主管分派',away,n:rows.length,count:own.filter(x=>x.scan.need).length,flag:rows.filter(x=>x.flagged).length,
+    soon:rows.filter(x=>x.scan.near).length,help:rows.filter(x=>x.scan.help).length,stage:rows.filter(x=>x.c.fixing||x.overdue.length).length,
+    focus:!p?'確認承辦':away&&hurry.length?'先核對代理人':rows.some(x=>x.scan.help)?'需要支援':rows.some(x=>x.flagged)?'覆核異常':own.some(x=>x.scan.need)?'彙整回報':'維持追蹤'};
+  };
+  return [...b.people.map(p=>stats(p,list.filter(r=>r.c.staffs.includes(p.name)))),stats(null,list.filter(r=>!r.c.staffs.length))].filter(p=>p.id||p.n)
+ });
+ const finance23=computed(()=>r6.value.ranked.map(r=>({r,m:status23(r.c,state23.ledger)})));
+ const roll23=computed(()=>finance23.value.reduce((s,{m})=>{
+  if(!m){s.missing++;return s}
+  s.quotes+=m.quoted+m.legacy;s.docs+=m.count;s.linked+=m.count>0?1:0;s.money+=m.paid;s.drafts+=m.draft;
+  if(m.bad||m.gap!==null&&m.gap!==0||m.draft||m.count&&m.due===null)s.check++;
+  return s
+ },{quotes:0,docs:0,linked:0,money:0,drafts:0,check:0,missing:0}));
+ const outstanding23=r=>{const m=status23(r.c,state23.ledger);return !!m&&!!(m.bad||m.gap!==null&&m.gap!==0||m.draft||m.count&&m.due===null)};
+ function team23(p){b.scanPick('allCases');b.member23=p.id||'*';Vue.nextTick(()=>document.getElementById('m23-results')?.scrollIntoView({block:'nearest'}))}
+ const links23=computed(()=>{
+  const receipts=b.docs?.receipts,quotes=b.docs?.quotation,legacy=b.docs?.legacy,c=current();
+  if(!c||!c.id||c.block||!quotes||!receipts||!legacy||[quotes,receipts,legacy].some(x=>x.error||x.more))return null;
+  return {q:quotes.list.length+legacy.list.length,r:receipts.list.filter(x=>x.final).length,amount:receipts.list.filter(x=>x.final).reduce((v,x)=>v+x.amount,0),draft:receipts.list.filter(x=>!x.final).length,bad:[quotes,receipts,legacy].reduce((v,x)=>v+(x.skipped||0),0),due:plan23(cases.value[c.idx])}
+ });
+ Object.assign(b,{s23:state23,member23:'',m23:M23,flag23,allow23,cashMatch23,match23,reply23,draft23,transfer23,panel23,pull23,roster23,finance23,roll23,team23,links23,
+  fmt23:n=>Number.isSafeInteger(n)?n.toLocaleString('zh-TW')+' 元':'待核',
+  prime23(){const p=match23.value;b.draft.checked=false;b.draft.day=p.date||''},
+  line23(c){const m=status23(c,state23.ledger);if(!m)return '';return ['報價 '+(m.quoted+m.legacy),'定稿 '+m.count,'收據實收 '+b.fmt23(m.paid),m.draft?'草稿 '+m.draft:'',m.bad?'關聯待核':m.gap===null?'未設定應收':m.gap<0?'溢額待核 '+b.fmt23(-m.gap):'待收 '+b.fmt23(m.gap)].filter(Boolean).join(' · ')}
+ });
  const r6filters=[['all','全部黃紅案'],['pending','待執行長決定'],['unseen','執行長未閱'],['review','待主管覆核'],['late','回報到期'],['register','全部在辦／登錄']];
  Object.assign(b,{start6,save6,r6,r6item,r6subject,r6allowed,r6types:R6.types,r6actions:R6.actions,
-  scanWho:'',scanFor:'',scanCopy:false,scanMode:computed(()=>['triage','priority','near','needs','follow','past','repair','soon','quiet','allCases'].includes(b.r6filter)),
+  scanWho:'',scanFor:'',scanCopy:false,scanMode:computed(()=>['triage','priority','answered','dup','woken','fees','help','fund','near','needs','follow','past','repair','soon','quiet','allCases'].includes(b.r6filter)),
   scanPeople:computed(()=>[...new Set(r6.value.list.flatMap(x=>x.c.who||[]))].sort((a,z)=>a.localeCompare(z,'zh-TW'))),
   scanContact:r=>r.scan.contact?showName(r.scan.contact):'主管先核',
   scanContacts:computed(()=>[...new Set(r6.value.ranked.filter(r=>r.scan.contact).map(r=>r.scan.contact))]),
-  scanPick(k){b.r6filter=k;b.r6q='';b.scanFor='';b.scanWho='';b.scanCopy=false;b.r6open=true},
+  scanPick(k){b.member23='';b.r6filter=k;b.r6q='';b.scanFor='';b.scanWho='';b.scanCopy=false;b.r6open=true},
   scanExport:computed(()=>{
    if(!b.person||!b.on||!b.scanMode||!b.scanCopy||b.roleWarning||b.badSync||b.changes||b.pending||b.running||b.error)return '';
-   const tasks=b.r6rows.filter(r=>r.scan.need||r.flagged||r.scan.near),sets=new Map();
+   const tasks=b.r6rows.filter(r=>!r.scan.held&&(r.scan.need||r.flagged||r.scan.near)),sets=new Map();
    if(!tasks.length)return '此範圍無須另行回報。';
    for(const r of tasks){
     const t=r.scan,key=b.person.manager?t.contact||'':'';
@@ -28966,16 +29369,23 @@ function allowExit(){
   r6rows:computed(()=>{
    const k=b.r6filter,db=r6.value,q=b.r6q.trim().toLowerCase();
    let data;
-   if(k==='history')data=db.history;
+   if(k==='answered')data=db.ranked.filter(r=>r.scan.history?.length);
+   else if(k==='help')data=db.ranked.filter(r=>r.scan.help);
+   else if(k==='woken')data=db.ranked.filter(r=>r.scan.woken);
+   else if(k==='dup')data=db.ranked.filter(r=>r.scan.duplicateFund);
+   else if(k==='fund')data=db.ranked.filter(r=>r.scan.pendingFund?.length);
+   else if(k==='fees')data=db.ranked.filter(outstanding23);
+   else if(k==='history')data=db.history;
    else if(k==='priority')data=db.priority;
    else if(k==='register')data=db.list;
    else if(k==='all')data=db.flags;
    else if(k==='allCases')data=db.ranked;
-   else if(k==='triage')data=db.ranked.filter(r=>r.flagged||r.scan.need||r.scan.near);
+   else if(k==='triage')data=db.ranked.filter(r=>r.flagged||r.scan.need||r.scan.near||r.scan.help&&b.person?.manager);
    else if(k==='needs')data=db.ranked.filter(r=>r.scan.need);
    else if(k==='near')data=db.ranked.filter(r=>r.scan.near).sort((x,y)=>x.scan.nextDate.localeCompare(y.scan.nextDate));
    else if(['follow','past','repair','soon','quiet'].includes(k))data=db.ranked.filter(r=>r.scan.bucket===k);
    else data=db.flags.filter(r=>r[k]);
+   if(b.member23&&b.person?.manager)data=data.filter(r=>b.member23==='*'?!r.c.staffs.length:r.c.staffs.includes(b.member23));
    if(b.scanMode&&b.person?.manager&&b.scanWho)data=data.filter(r=>b.scanWho==='*none*'?!r.c.who.length:r.c.who.includes(b.scanWho));
    if(b.scanMode&&b.person?.manager&&b.scanFor)data=data.filter(r=>b.scanFor==='*manager*'?r.scan.contact==='':r.scan.contact===b.scanFor);
    return !q?data:data.filter(r=>[r.c.number,r.c.title,...(r.c.who||[]),r.label,r.owners,r.signals,r.c.block,r.scan?.label,...(r.scan?.reasons||[]),...(r.scan?.info||[]),...r.overdue.map(t=>t.name),...r.items.map(x=>x.owner)].join(' ').toLowerCase().includes(q));
@@ -28990,7 +29400,7 @@ function allowExit(){
  });
  async function save6(){
   const c=current(),captured=b.person?.key;
-  if(!b.draft?.r6||!r6allowed.value||!c||!captured)return;
+  if(!b.draft?.r6||!(b.draft.memo?allow23.value:r6allowed.value)||!c||!captured)return;
   const d=G53.clone(b.draft);
   let sent=false;b.error='';b.message='';b.busy=true;
   try{
@@ -29002,15 +29412,18 @@ function allowExit(){
     if(who.key!==captured)throw issue('登入身分已變更。');
     if(!demo){await timed(v52LoadRoster());ensureSet();checkReady();}
     const live=await readRows(),rows=live.payload;
-    const found=rows.filter(r=>r._caseId===c.id),baseline=v53Base.filter(r=>r._caseId===c.id);
-    if(!uniqueID(c.id)||found.length!==1||baseline.length!==1||!G53.same(found[0],baseline[0])||pinned!==v44StableJson(cases.value[c.idx])||!G53.same(found[0],cases.value[c.idx])||!C.uuid(versionAtOpen))throw issue(problem);
+    const original=cases.value[c.idx], match=x=>M23.sameCase(original,x);
+    const found=rows.filter(match),baseline=v53Base.filter(match);
+    if((!c.id&&!d.memo)||!M23.unique(original,cases.value)||found.length!==1||baseline.length!==1||!G53.same(found[0],baseline[0])||pinned!==v44StableJson(original)||!G53.same(found[0],original)||!C.uuid(versionAtOpen))throw issue(problem);
     const latest=C.snapshot([found[0]],roster.value,C.today(),F).groups[0];
-    if(!latest||latest.block||!G53.same(c.staffs,latest.staffs))throw issue(problem);
+    if(!latest||latest.block&&(!d.memo||c.id)||!G53.same(c.staffs,latest.staffs))throw issue(problem);
+    latest.idx=rows.indexOf(found[0]);
     ensureSet();checkReady();
     const ident=C.directory(roster.value);
     if(d.op==='set'&&(!d.owner||ident.resolve(d.owner)!==d.owner||!latest.staffs.includes(d.owner)&&d.owner!==ident.resolve(who.employee)))throw issue('請選擇名冊中有效的追件人。');
     const stamp=new Date().toLocaleString('sv-SE',{timeZone:'Asia/Taipei',hour12:false});
-    const next=R6.apply(found[0],latest,d,who,ident.resolve(who.employee),stamp);
+    const ctx=d.memo?R6.board([latest],rows,stamp.replace(' ','T').slice(0,16),false,F,due8).list[0].scan:null;
+    const next=d.memo?M23.add(found[0],latest,d,who,ident.resolve(who.employee),stamp,rows,ctx):R6.apply(found[0],latest,d,who,ident.resolve(who.employee),stamp);
     const data=rows.slice();data[rows.indexOf(found[0])]=next;
     const headers={apikey:SUPABASE_KEY,Authorization:'Bearer '+await window.hgCaseToken(),'Content-Type':'application/json',Prefer:'return=representation'};
     ensureSet();checkReady();sent=true;
@@ -29019,16 +29432,17 @@ function allowExit(){
     const receipt=await result.json();
     if(Array.isArray(receipt)&&receipt.length===0){sent=false;throw issue(problem)}
     if(!Array.isArray(receipt)||receipt.length!==1||receipt[0]?.id!==1)throw issue('缺少新版本。');
-    const read=await readRows(),back=read.payload.filter(x=>x._caseId===c.id);ensureSet();
+    const read=await readRows(),back=read.payload.filter(match);ensureSet();
     if(back.length!==1||!G53.same(back[0],next)||read.hg_revision===live.hg_revision)throw issue(problem);
     v44CloudBaseline=v44StableJson(read.payload);caseRev.value=read.hg_revision;
     v53Adopt(G53.clone(read.payload),read.payload);v53WriteGuard(read.payload);
     cloudCaseCount.value=read.payload.length;syncStatus.value='success';v53Missing.value=0;v53LoadError.value='';
     fresh();tick6();
-    const after=groups.value.find(x=>x.id===c.id);
-    if(!after||!G53.same(after.work.review6,next._hgWork.review6))throw issue(problem);
+    const after=groups.value.find(x=>x.idx===read.payload.indexOf(back[0]));
+    if(!after||!G53.same(after.work,next._hgWork))throw issue(problem);
+    b.active=after.key;state23.raw='';
     pin(after);selectTerm8(after);b.draft=null;b.base='';b.pending=false;
-    b.message=R6.actions[d.op]+' · 已儲存並讀回 '+eachTime();
+    b.message=(d.memo?next._lastAction:R6.actions[d.op])+' · 已儲存並讀回 '+eachTime();
     return null;
     }catch(e){return e}
    }));
@@ -29151,7 +29565,7 @@ function allowExit(){
  const validDoc=(id,receipt)=>typeof id==='string'&&(receipt?/^[a-zA-Z0-9-]{10,80}$/:/^[a-zA-Z0-9-]{4,60}$/).test(id)&&!/^TEST-/i.test(id);
  async function related(kind,id,quoteId){
   let url='';
-  if(kind==='receipts')url='case_receipts?test=eq.false&case_id=eq.'+encodeURIComponent(id)+'&status=in.(draft,final)&select=receipt_id,case_id,status,test,latest_version,linked:data->extra->>caseId,receipt_date,side&order=updated_at.desc,receipt_id.asc&limit=101';
+  if(kind==='receipts')url='case_receipts?test=eq.false&case_id=eq.'+encodeURIComponent(id)+'&status=in.(draft,final)&select=receipt_id,case_id,status,test,latest_version,linked:data->extra->>caseId,receipt_date,side,received&order=updated_at.desc,receipt_id.asc&limit=101';
   else if(kind==='quotation')url='office_records?kind=eq.quotation&test=eq.false&data->meta->>caseId=eq.'+encodeURIComponent(id)+'&data->>archived=is.null&select=id,test,version,case_id:data->meta->>caseId,quote_id:data->meta->>quoteId,quote_date:data->>quoteDate&order=updated_at.desc,id.asc&limit=101';
   else url='case_quotes?select=id,quote_no,status,case_id,deleted&deleted=eq.false&status=eq.won&'+(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(quoteId)?'or=(case_id.eq.'+id+',id.eq.'+quoteId+')':'case_id=eq.'+id)+'&limit=101';
   const r=await timed(fetch(SUPABASE_PROJECT_URL+'/rest/v1/'+url,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+await window.hgCaseToken(),Accept:'application/json'},cache:'no-store'}));
@@ -29172,7 +29586,8 @@ function allowExit(){
     ready.push({id:key,text:key,status:'第 '+x.version+' 版',date:x.quote_date});
    }else{
     if(x.linked!==id||!(x.status==='draft'&&x.latest_version===0||x.status==='final'&&Number.isSafeInteger(x.latest_version)&&x.latest_version>0)){skipped++;continue}
-    ready.push({id:key,text:key,status:x.status==='final'?'已定稿':'草稿',date:x.receipt_date});
+    if(x.status==='final'&&(!Number.isSafeInteger(x.received)||x.received<0)){skipped++;continue}
+    ready.push({id:key,text:key,final:x.status==='final',amount:x.received,status:x.status==='final'?'已定稿':'草稿',date:x.receipt_date});
    }
   }
   return {list:ready,skipped,more:all.length>100};
@@ -29211,7 +29626,7 @@ function allowExit(){
      drawer().scrollTop=0;return;
    }
    const q=new URLSearchParams({case:c.id,progress:'1',tab:kind==='files'?'files':kind==='online'?'online':kind==='fees'?'receipts':'flow'});
-   if(task)q.set('task',task);launchTab('desk.html?'+q);
+   if(task)q.set('task',task);launchTab('desk.html?rev=hg23b&'+q);
   }catch(e){fail(safeText(e,'請先核對本案的狀態。'));jumpError()}
  }
  function launchTab(url){
@@ -29253,7 +29668,7 @@ function allowExit(){
   window.addEventListener('hg-offline-return',e=>{if(demo&&b.on&&b.active===e.detail?.caseId){loadLinks(b.active);b.message='已回到同一案，報價與收據清單已更新。';jumpError()}});
   window.addEventListener('beforeunload',e=>{if(b.dirty||b.busy||clock8.edited){e.preventDefault();e.returnValue=''}});
   window.addEventListener('keydown',shortcut,true);
-  visibilityTimer=setInterval(()=>{if(!b.on||document.hidden||document.getElementById('hg-prep-22'))return;b.date=C.today();if(!b.person||b.running||b.draft||b.dirty||clock8.edited||demo||v53HasUnsaved())return;reload()},90000);
+  visibilityTimer=setInterval(()=>{if(!b.on||document.hidden||document.getElementById('hg-prep-22'))return;b.date=C.today();if(state23.raw||state23.active||!b.person||b.running||b.draft||b.dirty||clock8.edited||demo||v53HasUnsaved())return;reload()},90000);
  }
  onMounted(setup);
  return Object.assign(b,{opening,pick,hide,closeItem,stopEdit,edit,save,reload,resetFilters,sideLink,oldQuote,ceJump,backToBoard,goToEditor,
