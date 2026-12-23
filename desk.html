@@ -298,6 +298,7 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 })();
 </script>
 <script src="forms/vue.global.js"></script>
+<script src="forms/hg-case-reader26.js?v=20261223-r2"></script>
 <script src="forms/hg-forms-desk.js?v=carry-1219a"></script>
 <script src="forms/hg-reg-notes.js?v=d15"></script>
 <style>
@@ -2272,6 +2273,7 @@ const HGReview=(()=>{
   }
   async function fetchPayload() { return (await fetchCaseSnapshot()).payload; }
 
+  function hgStartDesk26(){
   createApp({
     components: { OnlineDesk: HGOnlineDesk.component, ImportEvidence: HGImportReview.evidenceComponent, 'hg-reg-notes': window.HGRegNotes?.component || { template: '<p class="muted">備註引用未載入，仍可直接編輯申請書備註。</p>' }, DeskTaxInputs: HGDeskTax.inputs,
       IntakeIdCard: HGIntakeUI.IdCard, IntakeKcku: HGIntakeUI.Kcku, FlowToday: HGFlowUI.Today, FlowInfer: HGFlowUI.Infer, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
@@ -4752,6 +4754,9 @@ const HGReview=(()=>{
         FB_TOPICS, FB_ST, fbState, fbv, fbx, fbReports, fbReportsView, fbOpenCount, fbBadge, fbStats, impHot, hc, hco, fbStCls, fbTime, fbCtx, fbLoad, fbRetry, fbEdit, fbSaveEdit, fbExport, openFeedback, submitFeedback, openFbView };
     }
   }).component('roc-date', HGFlowUI.RocDate).mount('#desk');
+  }
+  if(window.HGCaseEntry26)HGCaseEntry26.open({host:'#desk',endpoint:ENDPOINT,key:KEY,desk:true,start:hgStartDesk26,portalConfig:{"apiKey":"AIzaSyCSOS-36oQ6hTyhtD2vrez3QGvPdvwMOIw","authDomain":"mainmanagement-1f3d2.firebaseapp.com","databaseURL":"https://mainmanagement-1f3d2-default-rtdb.firebaseio.com","projectId":"mainmanagement-1f3d2","appId":"1:916729301354:web:11d81d965c2127b0a17d13"}});
+  else {const p=document.createElement('p');p.textContent='案件權限元件載入失敗，請重新整理。';document.body.prepend(p)}
 })();
 </script>
 </body>
