@@ -21119,7 +21119,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
   const old=document.activeElement,d=el(document.body,'dialog');d.id='s23-coach';d.setAttribute('aria-labelledby','s23-heading');
   function valid(){try{return !!(d.isConnected&&opt.valid())}catch{return false}}
   const bar=el(d,'div','','s-bar');
-  el(bar,'strong','HomeGo　辦案教學');
+  el(bar,'strong','HomeGo　工作練習');
   btn(bar,'關閉 ×',()=>end());
   const body=el(d,'div','','s-body'),foot=el(d,'div','','s-foot');
   const marks=new Set();let phase=opt.step||0;
@@ -21145,6 +21145,320 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
     const block=el(p,'details');el(block,'summary',title);el(block,'p',text);
   }
   const prac=practice({el,btn,body,foot,reset,back,checks,steps,content,change:n=>phase=n,marks,opt,home,issue});
+  const daily24=(function daily({el,btn,body,foot,reset,home,valid,issue,marks}) {
+  const paths = {
+    folder:'M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Zm0 3h18',
+    paper:'M5 3h10l4 4v14H5ZM14 3v5h5M8 12h8M8 16h6',
+    crop:'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M3 10h18v4H3Z',
+    book:'M6 3h14v18H6ZM3 7h4M3 12h4M3 17h4M11 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM9.5 16c0-4 7-4 7 0',
+    scan:'M4 7V4h4M16 4h4v3M20 17v3h-4M8 20H4v-3M8 7h8v10H8ZM2 12h20',
+    clock:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0ZM12 7v5l4 2',
+    chat:'M3 4h18v13H9l-5 4v-4H3ZM7 9h10M7 13h7',
+    check:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0ZM8 12l3 3 5-6'
+  };
+  function icon(root,name) {
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('class','d24-icon');path.setAttribute('d',paths[name]);
+    svg.appendChild(path);root.appendChild(svg);
+  }
+  const lessons=[
+    ['folder','把散頁放回資料夾','對編號，找出要先問的那張。'],
+    ['paper','照清單備文件','分清正本、影本，找出缺件。'],
+    ['crop','裁出進度畫面','只留下同仁需要看的那一行。'],
+    ['book','登記聯絡資料','看便條，打分機，再核對。'],
+    ['scan','補掃收據','比張數，找出模糊的那一張。'],
+    ['clock','來不及，先求援','排好先後，說清楚哪裡需要幫忙。']
+  ];
+  const key=i=>'daily24:'+i, count=()=>lessons.filter((_,i)=>marks.has(key(i))).length;
+  const pending=[], attempts=[];
+  const box=(root,cls)=>el(root,'div','','d24-'+cls);
+  function tap(root,label,fn,cls='') {
+    const b=btn(root,label,()=>{if(valid()&&b.isConnected)fn()},cls);
+    return b;
+  }
+  function nav(inLesson) {
+    if(inLesson)tap(foot,'‹ 選課',menu,'s-quiet d24-link');
+    tap(foot,'進階教學',home,'s-quiet d24-link');
+    tap(foot,'教學問題',issue,'s-quiet d24-link');
+  }
+  function label(root,kind,title,sub='') {
+    icon(root,kind);
+    const text=el(root,'span','','d24-text');
+    el(text,'b',title);
+    if(sub)el(text,'small',sub);
+  }
+  function menu() {
+    if(!valid())return;
+    reset('今天先練哪一件？');
+    const wrap=box(body,'wrap');
+    el(wrap,'p','本次已練完 '+count()+' / '+lessons.length+' 件。關閉教學後，進度會清除。');
+    const grid=box(wrap,'menu');
+    lessons.forEach(([kind,title,sub],i)=>{
+      const done=marks.has(key(i))&&!pending[i];
+      const tile=tap(grid,'',()=>resume(i),'d24-tile'+(done?' d24-done':''));
+      label(tile,done?'check':kind,title,sub);
+      el(tile,'span',pending[i]?'繼續':done?'重練':'練習','d24-tag');
+    });
+    el(wrap,'small','全程用虛構資料。練習不開通權限，正式作業請先取得主管授權。');
+    nav(false);
+  }
+  function resume(i) {
+    if(!valid())return;
+    if(pending[i])pending[i]();
+    else open(i);
+  }
+  function open(i) {
+    if(!valid())return;
+    const alt=(attempts[i]||0)%2===1;
+    attempts[i]=(attempts[i]||0)+1;
+    const [kind,title]=lessons[i];
+    const number=alt?'26':'17', other=alt?'62':'71';
+    const bill=alt?'電費單':'水費單', missing=alt?'水費單':'電費單';
+    const progress=alt?'待補件':'待複核', extension=alt?'403':'207';
+    const first=alt?2:1, second=3-first;
+    const due=alt?'14:30':'10:30', late=alt?'14:45':'10:45';
+    const plans=[
+      {
+        demo:['散頁 02','資料夾 02','編號一樣才放。沒有編號的先留著問。'],
+        action:'整理散頁',
+        result:['已放好 '+number+' 號散頁。','有一張沒有編號，請幫我確認放哪一夾。'],
+        stop:'全部都已歸檔。',why:'還有一張沒有編號。說出這件事，帶教同仁才能幫你確認。'
+      },
+      {
+        demo:['清單要影本','只裝影本','正本留在原處。缺影本時，先列出缺哪份。'],
+        action:'整理文件',
+        result:['已備好'+bill+'影本。','還缺'+missing+'影本，請協助補齊。'],
+        stop:'兩份影本都備齊了。',why:'另一份只有正本。請把缺少的影本說清楚。'
+      },
+      {
+        demo:['整個畫面','只留進度','先裁掉聯絡資料和其他訊息，再看一次有沒有多截。'],
+        action:'試著裁切',
+        result:['已裁出「'+progress+'」這一行。','還沒傳送，請確認內容和接收對象。'],
+        stop:'已經把畫面傳出去了。',why:'這裡只做了裁切，還要請同仁核對接收對象。'
+      },
+      {
+        demo:['便條寫 308','分機填 308','逐碼照打。中間的 0 也要保留。'],
+        action:'試打分機',
+        result:['已照便條填入分機 '+extension+'。','請核對這筆草稿再決定是否登錄。'],
+        stop:'已更新正式通訊錄。',why:'目前只有練習草稿，正式登錄要另經授權。'
+      },
+      {
+        demo:['原稿 2 張','預覽 2 張','先看有沒有少頁，再看每張字跡是否清楚。'],
+        action:'查看掃描預覽',
+        result:['已補掃，兩張預覽都清楚了。','請核對原稿和預覽，再確認存放位置。'],
+        stop:'原稿可以丟掉了。',why:'掃描結束仍要保留原稿，交給指定同仁核對。'
+      },
+      {
+        demo:['約好 9:00 交','預估 9:15 才好','一發現會逾時，就說明預計完成時間，請同仁支援。'],
+        action:'排工作順序',
+        result:['文件要在 '+due+' 交，我預計 '+late+' 才能完成。','請現在協助分工，我會再回報進度。'],
+        stop:'我已經自行延後交件時間。',why:'還沒取得同意，不能自行改時間。請現在說明落差並求援。'
+      }
+    ];
+    const plan=plans[i];
+    let phase=0, step=0, draft=0, digits='', removed=[false,false,false];
+    let area, note;
+    function paint() {
+      if(!valid())return;
+      reset(title);
+      const wrap=box(body,'wrap');
+      const line=box(wrap,'meta');
+      el(line,'b','第 '+(i+1)+' / '+lessons.length+' 件');
+      el(line,'span','模擬練習，沒有送出或存檔');
+      const track=box(wrap,'track');
+      ['看示範','動手做','練交接'].forEach((s,j)=>{
+        const n=el(track,'span',s,j===phase?'d24-now':j<phase?'d24-past':'');
+        if(j===phase)n.setAttribute('aria-current','step');
+      });
+      area=box(wrap,'area');
+      note=el(wrap,'p','','d24-error');note.setAttribute('role','alert');
+      if(phase===0)demo();
+      else if(phase===1)activity();
+      else handoff();
+      nav(true);
+    }
+    function warn(message) {
+      note.textContent=message;
+      note.scrollIntoView({block:'nearest'});
+    }
+    function go(n) {phase=n;paint()}
+    function advance() {step++;paint()}
+    function ask(text) {el(area,'h3',text,'d24-ask')}
+    function zone(kind,title,sub) {label(box(area,'zone'),kind,title,sub)}
+    function main(name,fn) {return tap(area,name,fn,'s-main d24-next')}
+    function object(root,name,sub,fn,cls='') {
+      const b=tap(root,'',fn,'d24-object '+cls);
+      el(b,'b',name);if(sub)el(b,'small',sub);
+      return b;
+    }
+    function demo() {
+      const [a,b,why]=plan.demo;
+      const sample=box(area,'sample');
+      label(box(sample,'example'),i===0?'paper':kind,a);
+      el(sample,'span','→','d24-arrow').setAttribute('aria-hidden','true');
+      label(box(sample,'example'),kind,b);
+      el(area,'p',why,'d24-teach');
+      main('換我'+plan.action,()=>go(1));
+      el(area,'small','只操作畫面裡的範例。正式作業請先取得主管授權。');
+    }
+    function activity() {
+      if(step===2) {
+        zone('check',[
+          number+' 號已歸夾，無編號的 1 張待確認。',
+          bill+'影本已裝袋，'+missing+'影本待補。',
+          '只留下「'+progress+'」，還沒傳送。',
+          '分機 '+extension+' 核對相符，仍是草稿。',
+          '兩張收據都在，字跡清楚。',
+          '已排好順序，現在就要請人支援。'
+        ][i]);
+        main('接著練交接',()=>go(2));
+        return;
+      }
+      [sortPapers,prepare,crop,contact,scan,schedule][i]();
+      tap(area,'再看一次示範',()=>go(0),'s-quiet d24-link');
+    }
+    function sortPapers() {
+      if(!step) {
+        zone('folder','資料夾 '+number,'等你放入 1 張散頁');
+        ask('點一下編號相同的散頁，放進資料夾。');
+      } else {
+        zone('folder','待確認','已放好 '+number+' 號。剩下的先看有沒有編號。');
+        ask('把看不出歸屬的那張放到「待確認」。');
+      }
+      const row=box(area,'objects');
+      const cards=alt?[number,'無編號',other]:[other,number,'無編號'];
+      for(const n of cards) {
+        if(step&&n===number)continue;
+        object(row,n,'散頁',()=>{
+          if(n===(step?'無編號':number))advance();
+          else warn(step?'這張有編號，可以另外歸夾。請找沒有編號的那張。':
+            n===other?'兩個數字的順序不同。再看一次資料夾上的 '+number+'。':'沒有編號的先留著問。先找 '+number+' 號。');
+        },'d24-sheet');
+      }
+    }
+    function prepare() {
+      zone('paper','交辦清單','水費單影本、電費單影本各 1 份。');
+      if(!step) {
+        ask('點一下桌上的影本，放進資料袋。');
+        const row=box(area,'objects');
+        const docs=[[bill,'影本'],[missing,'正本'],[bill,'正本']];
+        if(!alt)docs.reverse();
+        docs.forEach(([name,type])=>object(row,name,type,()=>type==='影本'?advance():
+          warn('這是正本，請留在原處。看看哪張下方寫著「影本」。'),'d24-sheet'));
+      } else {
+        ask('只剩'+missing+'正本，請安排這份缺件。');
+        const row=box(area,'list');
+        object(row,missing+'正本裝袋','',()=>warn('清單只收影本。先把缺的影本列為待補。'));
+        object(row,missing+'影本列為待補','',advance);
+      }
+    }
+    function crop() {
+      ask(step?'再裁掉多餘的一行。':'點每行旁的「裁掉」，只留下進度。');
+      const frame=box(area,'frame');
+      const lines=alt?['其他備註　範例','進度　'+progress,'聯絡人　範例乙']:['聯絡人　範例甲','進度　'+progress,'其他備註　範例'];
+      lines.forEach((text,n)=>{
+        if(removed[n])return;
+        const row=box(frame,'line');el(row,'b',text);
+        const b=tap(row,'裁掉',()=>{
+          if(n===1)warn('這行是要保留的進度。請裁掉聯絡人或其他備註。');
+          else {removed[n]=true;advance()}
+        },'d24-cut');
+        b.setAttribute('aria-label','裁掉'+text);
+      });
+      el(area,'small','只改這張示意圖，不會讀取你的螢幕。');
+    }
+    function contact() {
+      zone('book','便條　值班台','分機 '+extension);
+      ask('照便條按 3 碼，再按「核對」。');
+      const entry=box(area,'entry');
+      el(entry,'span','分機');
+      const slots=el(entry,'output','','d24-digits');slots.setAttribute('aria-live','polite');
+      const keys=box(area,'keys');
+      function show() {slots.textContent=digits.padEnd(3,'＿').split('').join(' ')}
+      function type(n) {
+        note.textContent='';
+        if(digits.length===3)return warn('三碼已填好。要修正請按「退一碼」，或按「核對」。');
+        if(n!==extension[digits.length])return warn('第 '+(digits.length+1)+' 碼和便條不同。已保留正確的部分，請再按一次。');
+        digits+=n;show();
+      }
+      for(const n of '123456789')tap(keys,n,()=>type(n),'d24-key');
+      tap(keys,'退一碼',()=>{digits=digits.slice(0,-1);note.textContent='';show()},'d24-key');
+      tap(keys,'0',()=>type('0'),'d24-key');
+      tap(keys,'核對',()=>{
+        if(digits!==extension)return warn('還少 '+(3-digits.length)+' 碼，請對照上方的便條。');
+        step=2;paint();
+      },'s-main d24-key');
+      show();
+    }
+    function scan() {
+      if(!step) {
+        zone('scan','掃描預覽　1 / 2 張','現在只有第 '+first+' 張。');
+        ask('點一下還沒掃到的原稿，補進預覽。');
+      } else {
+        zone('scan','掃描預覽　2 / 2 張','張數相同了，再看字跡。');
+        ask('點字跡模糊的那張，重新掃描。');
+      }
+      const row=box(area,'objects');
+      for(const n of [1,2]) {
+        const blurred=step&&n===first;
+        object(row,'第 '+n+' 張',step?blurred?'字跡模糊':'字跡清楚':'收據原稿',()=>{
+          if(n===(step?first:second))advance();
+          else warn(step?'這張已清楚。看另一張的字跡，再點一下重掃。':'預覽已經有第 '+first+' 張。請補另一張，以免重複。');
+        },'d24-sheet'+(blurred?' d24-blur':''));
+      }
+    }
+    function schedule() {
+      if(!step) {
+        ask('兩件事都在等。點一下要先排的工作。');
+        const row=box(area,'list');
+        const jobs=[['交文件','今天 '+due],['整理舊檔','下週五']];
+        if(!alt)jobs.reverse();
+        jobs.forEach(([name,time])=>object(row,name,time,()=>name==='交文件'?advance():
+          warn('舊檔下週才需要。先安排今天要交的文件。')));
+      } else {
+        zone('clock','文件要在 '+due+' 交','照目前進度，預計 '+late+' 才能完成。');
+        ask('已經看出來不及了，現在安排支援。');
+        const row=box(area,'list');
+        object(row,'現在請帶教同仁協助','',advance);
+        object(row,'自行把交件時間改到 '+late,'',()=>warn('交件時間要先取得同意。現在就向帶教同仁說明並求援。'));
+      }
+    }
+    function handoff() {
+      zone('chat','給帶教同仁的練習稿',draft?plan.result[0]:'用兩句話，說清楚現況和下一步。');
+      ask(draft?'接著補一句，你需要什麼協助？':'先點一句，放入目前的進度。');
+      const row=box(area,'list');
+      const phrases=[plan.result[draft],plan.stop];
+      if((i+draft+Number(alt))%2===0)phrases.reverse();
+      phrases.forEach(text=>object(row,text,'',()=>{
+        if(text!==plan.result[draft])return warn(plan.why);
+        if(!draft){draft=1;paint()}
+        else finish();
+      }));
+      el(area,'small','只練習怎麼說，不會通知任何人。');
+    }
+    function finish() {
+      if(!valid())return;
+      marks.add(key(i));pending[i]=null;
+      reset('這一件練完了');
+      area=box(body,'wrap');
+      el(area,'b',title+'　·　本次 '+count()+' / '+lessons.length+' 件','d24-summary');
+      zone('chat','可以這樣向帶教同仁說',plan.result.join(''));
+      el(area,'small','交接內容沒有送出。處理實際工作前，先請主管確認分工與權限。');
+      let next=-1;
+      for(let n=1;n<lessons.length;n++) {
+        const j=(i+n)%lessons.length;
+        if(!marks.has(key(j))){next=j;break}
+      }
+      if(next>=0)main('下一件　'+lessons[next][1]+' →',()=>resume(next));
+      else main('六件都練完了，回選單',menu);
+      tap(area,'換一組再練',()=>open(i),'d24-next');
+      nav(true);
+    }
+    pending[i]=paint;paint();
+  }
+  return {start:()=>resume(0),menu};
+})({el,btn,body,foot,reset,home,valid,marks,issue:()=>{phase=14;issue()}});
   function home(){
     reset('現在要做哪一步？');
     if(opt.case){
@@ -21153,6 +21467,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
     }else el(body,'p','先用虛構案件練習，再照著步驟做。練習不連到案件，也不會代為存檔或送件。');
     const grid=el(body,'div','','s-grid');
     const tile=(title,sub,open)=>{const b=btn(grid,title,open);el(b,'small',sub)};
+    tile('日常小事','從整理散頁、備文件開始',daily24.menu);
     tile('第一次新增案件','從查重到確認已存檔，六步練習',()=>lesson(0));
     tile('簽約與交接','助理備件、地政士簽約、第二人複核',handoff);
     tile('房地買賣','從簽約到點交，逐步看文件與機關',()=>route('sale',0));
@@ -21248,7 +21563,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
     explain(body,'哪些情況要再確認？','此處列常見流程，依實際委託、銀行條件及管轄調整。特殊情況另從應備文件核對查「審查教學」，核對事件當日法規和機關要求。練習不代表主管已複核。');
     back()
   }
-  if(opt.mode==='start')lesson(0);else if(opt.mode==='report')issue();else if(opt.mode==='handoff')handoff();else if(opt.mode==='phase')route('sale',opt.index);else if(opt.mode==='rights')prac.levels();else if(opt.mode==='allocation')prac.allocation();else if(opt.mode==='taxes')prac.taxes();else home()
+  if(opt.mode==='daily')daily24.start();else if(opt.mode==='home'&&!opt.case)daily24.menu();else if(opt.mode==='start')lesson(0);else if(opt.mode==='report')issue();else if(opt.mode==='handoff')handoff();else if(opt.mode==='phase')route('sale',opt.index);else if(opt.mode==='rights')prac.levels();else if(opt.mode==='allocation')prac.allocation();else if(opt.mode==='taxes')prac.taxes();else home()
 })(options,{"ref":{"land":["臺南地所・買賣範例","https://tnland.tainan.gov.tw/news_content.aspx?n=30736&s=7815635&sms=23051"],"sale":["財政部・買賣流程與文件","https://www.etax.nat.gov.tw/etwmain/tax-info/house-land-transfer-taxtation-calculation-area/sale/file-process/version1/nKeO6R9"],"estate":["財政部・繼承流程與文件","https://www.etax.nat.gov.tw/etwmain/tax-info/house-land-transfer-taxtation-calculation-area/inheritance/file-process"],"reg":["臺南地所・繼承範例","https://tnland.tainan.gov.tw/news_content.aspx?n=30736&s=7815636&sms=23051"],"tax":["財政部・申報附件","https://www.etax.nat.gov.tw/etwmain/tax-info/understanding/tax-q-and-a/national/estate-tax/filing/7MrYaQB"],"law":["土地登記規則","https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0060003"]},"learn":[["先查有沒有同一案","收到房地買賣資料，先在「案件管理」比對案號、標的及當事人。同名也要逐一核對。","開啟案件總庫","table","案件總庫","我直接按「新建」","案件總庫","未查重可能多建一案。若來自報價轉案，沿用轉入畫面核對。"],["確認是新案，再開空白背表","空白頁上方顯示「新增案件」時就能填。若仍在別案，先確認已存檔再按「新建」。","找新建按鈕","new","新建","新建","另存新案","「另存新案」會複製原案部分欄位。新建會清空未存內容，先確認前案已存。"],["先填可找回的資料","比對委託資料，填案件名稱、地建號與地址。先有案名、地址或地建號其中一項才可建檔。","到案件名稱","ce-name","案件名稱","案件名稱","只填預估總價","只填金額找不回案件。缺地址或地建號時，保留缺件，不猜填。"],["指定承辦，核對原件","從「本案承辦」選實際承辦。看紙本總表與附件，核對委託人、買賣雙方、期款和約定日期。","到承辦欄","ce-staff","本案承辦","把提供文件的人當承辦","本案承辦","承辦是內部負責人，和提供文件的客戶、代理人或仲介分開記。"],["核對後親自按存檔","確認畫面仍是這一案，再按上方「存檔」。看到「同步中」先等結果，遇衝突留在原畫面與承辦核對。","找存檔按鈕","save","已存檔","已存檔","同步中就離開","同步中或尚未同步都還不能當作完成。不要另建一筆，也不要覆蓋同仁修改。"],["回查同案，交出下一步","重新從「案件總庫」找回這一案。進「案件總覽」核對登記原因、標的及待補項目，寫下誰追、何時回報。","開啟案件總覽","progress","列未收、追件人與最晚日","已上傳就勾已收","列未收、追件人與最晚日","上傳不代表已核原件。先追件，確認內容及適用性後才記收件。"]],"route":{"sale":["房地買賣",[["簽約與交接","事務所／簽約現場","委託與代理資料、雙方身分及最新權利資料","核對標的、權利範圍、車位、付款節點、履保和特約","助理整理總表及附件，地政士核真意。身分、權利或代理不明，先停下複核。","land","sign"],["報稅與用印","標的所在地地方稅稽徵機關","土地現值申報書、移轉契約及身分資料","有建物另查契稅申報書，逐項確認減免證明、用印與納稅義務人","承辦核對稅單、納款期限及查欠結果。適用優惠或起算日有疑問，先問主責地政士。","sale","tax"],["貸款與核貸","貸款銀行／履保窗口","如需貸款，依銀行清單核身分、所得財力及擔保品資料","記錄核貸條件、資金缺口、撥款前提及聯絡結果","主辦確認可用資金與履約安排。沒有貸款仍須核對價款來源及付款節點。","","loan"],["對保與完稅","貸款銀行／地方稅稽徵機關","需對保時，按銀行通知核對到場人、身分與應簽文件","確認稅款、繳款憑證或免稅資料，查欠並核交付帳目","主辦查銀行條件和稅費，金額不合先交第二人查原件。","sale","guarantee"],["過戶前再核一次","管轄地政事務所","申請書、移轉契約、權狀、身分及完稅或免稅資料","核對印鑑證明或免附依據、代理、實價申報及個案加附文件","有原貸款先與原銀行核對代償、塗銷及代領授權。主責複核後送件，登錄收件字號和補正日。","land","transfer"],["代償與塗銷","原貸款銀行／地政事務所","若有原抵押，向原銀行核對清償金額、授權與清償證明","核對塗銷所需書件、他項權利證明及辦理結果","依約與銀行核實順序。指示、受款帳戶或原件有落差，先停止撥款並找主管。","law","payoff"],["點交與結案","現場／事務所","核對權狀、屋況、鑰匙、各期價款、費用及交付清冊","確認簽收、歸檔位置、實際辦結日和未了事項","承辦回報受理結果，主辦確認尾款及交付完成。仍有待辦先列追件，勿把約定日填為實際結案。","","handover"]]],"estate":["繼承與遺產稅",[["確認繼承關係","戶政事務所／必要時向法院查證","核對死亡或除戶資料、繼承系統表及繼承人戶籍資料","查遺囑、拋棄、未成年人、代理及境外身分等例外","助理列關係及缺件，主責地政士核繼承人範圍。稅務與登記期限分開查，不能等完稅後才開始追登記。","estate"],["清查與申報","原則洽被繼承人戶籍所在地國稅局","遺產稅申報書、死亡證明、繼承系統表與身分資料","依項目核對財產、債務、扣除及代理證明","核死亡日及適用年度，確認應申報人、期限與申報收執。一般境內案件和非居住者分開查。","tax"],["稅務證明與查欠","國稅局／地方稅稽徵機關","取得繳清、免稅或其他適用移轉證明","有土地或房屋時，核實查欠結果及分割協議的印花稅處理","主辦比對證明標的、權利範圍、姓名與件數，有差異先釐清。","estate"],["辦理繼承登記","管轄地政事務所","申請書、權狀、繼承系統表、戶籍與稅務證明","分割另查協議、印鑑或免附依據，特殊身分加核文件","主責複核後送件。承辦登錄收件、補正、領件及交付結果。金融遺產另洽各機構。","reg"]]],"other":["其他案型",[["先確認委託與登記原因","事務所／管轄地政事務所","核對委託範圍、當事人身分、權利範圍與原因證明","區分標的、代理方式及有無連件，核對每一項登記原因","純土地另查使用管制與必要證明。建商案件另核首登、分戶、初驗與複驗。不要套用一般買賣填入不相干的欄位。","law"],["選案型、查應備文件","依核對表查地政、戶政、稅務或金融機構","在「應備文件核對」選實際原因、標的與申請方式","先看各頁應備文件與依據，再從「審查教學」加核例外","條件不明留在待補。清單未涵蓋時請主責地政士洽主管機關並記錄回覆。","law"]]]},"outward":[{"title":"賣屋實拿｜賣 1,800 萬，能留下多少？","sub":"從官網的虛構範例，分清成交價、實拿和獲利。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["從官網「免費試算工具」選「房地合一稅與賣屋實拿」，進入「賣屋實拿快速試算」。","選「知道售價，算實拿」。展開計算按鈕下方的「先看範例，或查看計算依據」，按「一般買賣」。","找到「虛構教學範例」。核對成交價 1,800 萬、預估稅後實拿 1,135.968 萬、預估獲利 435.968 萬。","往下看「實際支出」與「未提供項目與預估警語」，找出房貸清償金額和一項還沒填的費用。"],"question":"賣方問「還完貸款、先留稅款後，手上有多少錢？」要看哪一欄？","choices":["預估獲利 435.968 萬","預估稅後實拿 1,135.968 萬"],"correct":1,"why":"這題問可動用的現金。範例已扣房貸 500 萬、出售費用及預留稅款。獲利則要另看原始投入。","warning":"練習只用虛構資料。不要下載圖卡、複製報告或開啟 LINE。範例有未填費用，金額僅供練習。"},{"title":"房地合一稅｜從空白表重算一次","sub":"練習分欄填寫土地增值稅和土地漲價總數額。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["在新開的練習頁按「清空重算」，選「知道售價，算實拿」、「成屋與基地」、「買賣取得」。","取得日期（過戶登記日）填 2020/06/02，預計出售登記日期填 2026/09/16。金額單位為萬元，預計成交價填 1800，原始買價填 1200。","在「補上費用與貸款」確認服務費率 4%，尚欠房貸／結清金額填 500，土地增值稅填 10，土地漲價總數額填 120。其他欄位保留預設。","按「算出預估實拿」。在「房地合一稅怎麼算」末行核對左側課稅所得 407.46 萬、右側預估房地合一稅 81.492 萬。"],"question":"範例中的 120 萬要填在哪一欄？","choices":["土地漲價總數額（非土增稅）","土地增值稅"],"correct":0,"why":"本例的 120 萬用於計算課稅所得。實際支出欄另列土地增值稅 10 萬。兩個數字對調會同時影響稅額與實拿。","warning":"4% 是練習假設。實案由經辦核對買賣契約、費用憑證和土增稅資料，缺項列待補，請承辦地政士複核後再說明。"},{"title":"賣方實拿｜房貸多還 50 萬會怎樣？","sub":"只改一個欄位，觀察現金和獲利各自怎麼變。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["選「知道售價，算實拿」，展開「先看範例，或查看計算依據」，按「一般買賣」。","先記下預估稅後實拿 1,135.968 萬、預估獲利 435.968 萬。","只把「尚欠房貸／結清金額」從 500 改為 550 萬，按「算出預估實拿」。","確認「房貸清償」已變成 550 萬。比較更新後的預估稅後實拿、預估獲利與本次預留所得稅。"],"question":"這次只調高房貸結清金額，哪一組結果正確？","choices":["實拿和獲利各少 50 萬","實拿少 50 萬，獲利不變"],"correct":1,"why":"實拿降到 1,085.968 萬。這筆房貸本金影響交割現金，原始買價已計入成本，所以獲利仍為 435.968 萬，預留所得稅仍為 81.492 萬。","warning":"練習用虛構金額。實案要核對銀行提供的結清金額和適用日期，避免拿原貸款總額代填。"},{"title":"回推售價｜希望實拿 1,000 萬","sub":"從賣方的現金目標回推參考售價，再看驗算差額。","url":"https://homegoestate.github.io/test-Property-tax/","steps":["先選「知道實拿，回推售價」，再展開「先看範例，或查看計算依據」，按「一般買賣」。","確認「希望實拿金額」為 1000 萬，原始買價 1200 萬、房貸結清 500 萬、服務費率 4%。","按「回推參考售價」，讀取參考售價 1,622.903 萬。查看「已代回驗算」，實拿 1,000.0001 萬，與目標差 1 元。","查看「未提供項目與預估警語」，說出一項可能改變結果的費用。練習結束後按「清空重算」。"],"question":"對方問「照這個價錢賣，一定能拿到 1,000 萬嗎？」怎麼回覆？","choices":["依目前假設可以接近目標，還要核對結清金額、費用和稅款。","驗算只差 1 元，可以保證實拿。"],"correct":0,"why":"差 1 元只表示目前輸入的條件能回推到目標。出售代書費等支出尚未填入，實際可用現金仍可能變動。","warning":"參考售價不能當作市場估價或保證入帳金額。練習不要點重購退稅連結，該連結會把售價、稅額和出售日期帶入網址。"}]},function report23(opt,ui){
   const {btn,body,foot,el,reset,home,valid}=ui;
   const build='ERP-SOP-20261223';
@@ -21325,7 +21640,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
     const hist=canPost?btn(row,'我的回報',history):null;
     const back=btn(foot,'回教學',home);
     const refresh=()=>{
-      preview.textContent=['【SOP】'+phases[state.step],'希望'+needs[state.want],'實際遇到'+saw[state.result],impact[state.impact],build].join(' ／ ');
+      preview.textContent=['【SOP】'+phases[state.step],'希望'+needs[state.want],'實際遇到'+saw[state.result],impact[state.impact],build+' B'].join(' ／ ');
       info.textContent='';if(send)send.textContent='確認送出';
     };
     function disable(){
@@ -21370,7 +21685,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
   reset('工作權限與進階條件');change(17);
   el(body,'p',(Object.hasOwn(roles,opt.code)?'目前職級　'+roles[opt.code]+'。':'')+'練習只使用虛構資料。通過練習不會自動開通正式權限。','s-note');
   const levels=[
-   ['全體在職同仁','新增案件練習、分坪練習、官網試算、辦案助手查文件及機關、審查教學、遺產稅試算。先能說明步驟與疑點。'],
+   ['全體在職同仁','整理散頁、備件、截圖及交接練習，進階可用新增案件練習、分坪練習、官網試算、辦案助手查文件及機關、審查教學、遺產稅試算。先能說明步驟與疑點。'],
    ['案件承辦職務','一般助理、會計、地政士／資深助理、主管、執行長可用案件入口與核對單複製、列印。先能查重、核對原件、說明差異及交接。實案仍依指派與系統授權。'],
    ['正式分坪','限執行長、主管、地政士／資深助理。先依圖建標準層、逐戶核對車位、試配公設，比對總表並交第二人核圖。'],
    ['主管、執行長','案件管理裡的在辦案件日期盤點。確認人員、期限起算文件與逾期原因，安排追蹤。'],
@@ -21785,7 +22100,7 @@ async function hgAux9(mode,endpoint,publicKey,roster){
       const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.s23=m;b.onclick=()=>study23(m);strip.append(b)
     }
     root.replaceChildren(strip,prep,help);live=true;
-    if(/^s23-(start|report|home|rights|allocation|taxes)$/.test(flow))study23(flow.slice(4));
+    if(/^s23-(daily|start|report|home|rights|allocation|taxes)$/.test(flow))study23(flow.slice(4));
     window.addEventListener('message',e=>{if(e.source===help.contentWindow&&e.data==='hg-helper-exit'){
       if(hgParent9())send({kind:'hg-helper-exit-9'});else if(window.history.length>1)history.back();else location.replace('/mainmanagement/')
     }})
@@ -22495,7 +22810,69 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
 }
 @media print{.s23-strip,#s23-coach,#s23-intro,#s23-side{display:none!important}}
 
-.s23-phase{cursor:pointer;color:#0a5f58;text-decoration:underline;font:700 15px/1.6 system-ui;min-height:40px}</style>
+.s23-phase{cursor:pointer;color:#0a5f58;text-decoration:underline;font:700 15px/1.6 system-ui;min-height:40px}
+#s23-coach .d24-wrap,#s23-coach .d24-area,#s23-coach .d24-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+#s23-coach .d24-list{gap:8px}
+#s23-coach .d24-meta,#s23-coach .d24-line,#s23-coach .d24-entry{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#s23-coach .d24-meta{color:#496170;font-size:13px;flex-wrap:wrap;gap:3px 8px}
+#s23-coach .d24-meta b,#s23-coach .d24-summary{color:#106759}
+#s23-coach .d24-track,#s23-coach .d24-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#s23-coach .d24-track span{border-top:4px solid #d9e3e8;color:#536675;font-size:14px;padding-top:4px;text-align:center}
+#s23-coach .d24-track .d24-now{color:#035a4f;font-weight:750;border-color:#087365}
+#s23-coach .d24-track .d24-past{border-color:#75bcb0}
+#s23-coach .d24-sample,#s23-coach .d24-zone{display:flex;align-items:center;gap:12px;background:#edf6f3;border:1px solid #d0e7df;border-radius:13px;padding:15px}
+#s23-coach .d24-sample{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;padding:24px 10px}
+#s23-coach .d24-example{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;color:#134c4b;font-size:17px}
+#s23-coach .d24-arrow{font-size:26px;color:#237365}
+#s23-coach .d24-icon{display:block;flex:none;width:28px;height:28px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;color:#146b60}
+#s23-coach .d24-example .d24-icon{width:44px;height:44px;stroke-width:1.4}
+#s23-coach .d24-text{display:grid;min-width:0;gap:2px}
+#s23-coach .d24-zone .d24-text b{font-size:16px;color:#114f49}
+#s23-coach .d24-zone .d24-text small{font-size:15px;color:#224743}
+#s23-coach .d24-zone .d24-icon{align-self:flex-start}
+#s23-coach .d24-teach,#s23-coach .d24-ask{font-size:17px;color:#193c52}
+#s23-coach .d24-ask{font-weight:700}
+#s23-coach .d24-next{width:100%;min-height:48px;font-size:16px}
+#s23-coach .d24-link{font-size:14px;min-height:44px;padding-inline:5px;color:#25566a}
+#s23-coach .d24-error:empty{display:none}
+#s23-coach .d24-error{background:#fff4df;border-left:4px solid #ce8420;color:#704113;border-radius:5px;padding:10px 12px}
+#s23-coach .d24-objects{display:flex;align-items:stretch;gap:8px}
+#s23-coach .d24-object{display:grid;gap:5px;width:100%;color:#163c4c;border:1px solid #9cbac4;border-radius:11px;text-align:left;font-size:16px;min-height:48px;padding:12px;background:#fff}
+#s23-coach .d24-object small{color:#405e70;font-size:15px;font-weight:500}
+#s23-coach .d24-sheet{position:relative;padding:18px 3px 13px;min-width:0;flex:1 1 0;justify-items:center;text-align:center;box-shadow:0 3px 0 #d8e5e9;align-content:center}
+#s23-coach .d24-sheet::before{content:"";width:32px;height:10px;background:repeating-linear-gradient(to bottom,#9db4bd 0 2px,transparent 2px 5px);margin-bottom:3px}
+#s23-coach .d24-blur::before{filter:blur(2px)}
+#s23-coach .d24-sheet b{font-size:18px;line-height:1.3}
+#s23-coach .d24-frame{padding:5px 13px;background:#f6f9fc;border:2px dashed #87a9b7;border-radius:10px}
+#s23-coach .d24-line{padding:8px 0}
+#s23-coach .d24-line+.d24-line{border-top:1px solid #cedbe2}
+#s23-coach .d24-cut{min-height:44px;flex-shrink:0;border-color:#a4b9c5}
+#s23-coach .d24-entry,#s23-coach .d24-keys{width:100%;max-width:355px;margin-inline:auto}
+#s23-coach .d24-entry{font-size:16px;color:#36546a}
+#s23-coach .d24-digits{color:#173f52;font-size:22px;font-weight:700;white-space:pre;font-variant-numeric:tabular-nums}
+#s23-coach .d24-key{font-size:17px;padding:5px 3px;min-height:44px}
+#s23-coach .d24-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#s23-coach .d24-tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;text-align:left;gap:9px;padding:13px 10px;color:#183e53}
+#s23-coach .d24-tile small{font-weight:400}
+#s23-coach .d24-done{background:#f2f9f7;border-color:#afd6cd}
+#s23-coach .d24-tag{font-size:13px;color:#146357}
+@media(max-width:650px){
+  #s23-coach .d24-menu{grid-template-columns:minmax(0,1fr);gap:7px}
+  #s23-coach .d24-tile{padding:11px 10px}
+  #s23-coach .d24-sample{padding:20px 8px}
+  #s23-coach .d24-example{font-size:16px;text-wrap:balance}
+  #s23-coach .d24-zone{gap:9px;padding:12px 10px}
+  #s23-coach .d24-objects{gap:7px}
+}
+@media(max-width:359px),(max-height:700px){
+  #s23-coach .d24-wrap,#s23-coach .d24-area{gap:9px}
+  #s23-coach .d24-zone{padding:9px}
+  #s23-coach .d24-sheet b,#s23-coach .d24-example,#s23-coach .d24-ask{font-size:16px}
+  #s23-coach .d24-menu .d24-tile{gap:7px;padding:9px 7px}
+  #s23-coach .d24-link{padding-inline:3px}
+}
+
+</style>
 </head>
 <body class="p-2 md:p-4 bg-gray-100">
 <div id="startup-notice" style="margin:24px;padding:20px;background:#fff;border:1px solid #cbd5e1;font-family:sans-serif">正在載入案件表單…<noscript>請啟用瀏覽器 JavaScript 後重新開啟。</noscript></div>
