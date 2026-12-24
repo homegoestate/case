@@ -596,7 +596,7 @@
       // 尾款日：背表幾乎每件都有，不必另外登錄就能排工作
       const cl = toDate(f.closingDate), cr = cl ? dayDiff(t0, cl) : null, ended = fl.length && fl.every(x => x.status === '已辦結');
       // 客戶要給的文件（自備、機關、銀行的不算）；只列該催的：尾款 45 天內，或已經開始收件
-      const docs = arr(reg.docs), open = docs.filter(d => docOpen(d) && !['自備', '機關', '銀行'].includes(S(d.side))), started = docs.some(d => d.status === '已收');
+      const docs = arr(reg.docs), open = docs.filter(d => docOpen(d) && !['自備', '機關', '銀行'].includes(S(d.side))), started = docs.some(d => d && d.status === '已收');
       const left = open.length ? open.slice(0, 2).map(d => S(d.name)).join('、') + (open.length > 2 ? `…共 ${open.length} 項` : '') : '';
       if (open.length && !fl.length && (cr === null ? started : cr > 14 && (cr <= 45 || started))) out.waiting.push({ row, r: cr === null ? 99999 : cr, n: open.length, text: (cr === null ? '' : `尾款日 ${roc(f.closingDate)}，`) + '未收：' + left });
       if (cr !== null && cr >= 0 && cr <= 14) out.closing.push({ row, r: cr, text: `尾款日 ${roc(f.closingDate)}，${cr ? '剩 ' + cr + ' 天' : '今天'}${open.length && !fl.length ? `；客戶文件未收 ${open.length} 項` : ''}` });

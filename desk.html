@@ -325,10 +325,11 @@ table.props input.hot{background:#fffbeb;border-color:#f59e0b}
 <script src="forms/hg-online-alerts.js?v=filing-files-1208b"></script>
 <script src="forms/hg-online-desk.js?v=filing-files-1208b"></script>
 <script src="forms/hg-desk-docs.js?v=d21"></script>
-<script src="forms/hg-flow.js?v=d25"></script>
+<script src="forms/hg-flow.js?v=d34-1224"></script>
 <script src="forms/hg-sections.js?v=d20"></script>
 <script src="forms/hg-infer.js?v=d21"></script>
-<script src="forms/hg-flow-ui.js?v=carry-1219a"></script>
+<script src="forms/hg-flow-ui.js?v=d34-1224"></script>
+<script src="forms/hg-errand.js?v=d34-1224"></script>
 <script src="forms/hg-villages.js?v=d24"></script>
 <script src="forms/hg-idcard.js?v=d24"></script>
 <script src="forms/hg-kcku.js?v=d26"></script>
@@ -857,7 +858,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
   <div v-if="newVer" class="d16-newver" data-testid="d16-newver">作業台已有新版本（{{ newVer.replace('desk-', '') }}）。<button type="button" class="btn sm primary" @click="reloadPage">按這裡更新</button>　未存檔的修改請先存檔。</div>
   <div v-if="draftOld" class="d16-whatsnew" data-testid="d28-old">這台電腦還有 {{ draftOld }} 件<b>舊版留下的未存檔草稿</b>（含客戶資料），滿 3 天會自動清除。要留的請點開案件按「恢復」後存檔：<button v-for="c in draftRows" :key="c._caseId || c['編號']" type="button" class="btn sm" @click="openCase(c)">{{ c['編號'] }} {{ c['案名'] }}</button> <button type="button" class="btn sm" @click="draftDropAll" data-testid="d28-drop-all">全部清除</button></div>
   <div v-if="whatsNew" class="d16-whatsnew" data-testid="d16-whatsnew">
-    <b>作業台更新（12/9）</b>　「線上申報」改成<b>一步一步帶著做</b>：選地方稅、實價登錄或臺南異動即時通，畫面會說下一步要補什麼，按一下就跳到缺的欄位。顧代書打過的資料，在同一頁按<b>「從顧代書帶入本案資料」</b>。卡在登記原因、土地類別、公契立約日期、本案地政士時，提示上<b>按一下就填好</b>（存檔才生效）；地政士的證號、住址、電話全公司填一次就沿用。
+    <b>作業台更新（12/24）</b>　新增<b>「跑機關・過戶後」</b>：要跑哪些機關、帶什麼、最晚哪天，從印鑑證明、報稅、送件，到水電瓦斯改名、遷戶籍、自住稅率、房地合一，一站一站列好；可以印跑腿單，也可以複製提醒給客戶。<br><b>12/9</b>　「線上申報」改成<b>一步一步帶著做</b>：選地方稅、實價登錄或臺南異動即時通，畫面會說下一步要補什麼，按一下就跳到缺的欄位。顧代書打過的資料，在同一頁按<b>「從顧代書帶入本案資料」</b>。卡在登記原因、土地類別、公契立約日期、本案地政士時，提示上<b>按一下就填好</b>（存檔才生效）；地政士的證號、住址、電話全公司填一次就沿用。
     <div data-testid="d26-new"><b>新（試用）：「線上申報」可以產生申報檔。</b>地方稅依案況產生申報 ZIP。買賣實價 A2 另產含 JSON 的地政申報 ZIP。臺南異動即時通可列印聯合申請書供簽章。地方稅 ZIP 仍在試用。先比對顧代書同案檔；正式申報請依機關流程核對送件。檔案只在這台電腦產生，含個資，申報完請刪除。</div>
     <details><summary>看其他更新</summary><ul>
       <li><b>11/29</b>：在辦案件的登記原因、標的、受理機關、文件清單已經從背表帶好；之後的新案件，打開按「帶入並存檔」。</li>
@@ -1132,7 +1133,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
            <header><div><small>本案下一步</small><b>{{guide23[0]}}</b></div><button class="g23-primary" @click="jump23(guide23[2])">{{guide23[1]}} →</button></header>
            <div class="g23-links">
             <a id="desk-answer23" :href="link23" @click="guardProgressExit">回覆與履保 ↗</a>
-            <button @click="jump23('flow')">收件</button><button @click="jump23('files')">文件</button>
+            <button @click="jump23('flow')">收件</button><button v-if="errandOn" @click="jump23('errand')" data-testid="errand-jump">跑機關</button><button @click="jump23('files')">文件</button>
             <button @click="openCaseQuote" :disabled="dirty||saving||!!sel.blocked||!!fileTargetError">同案報價</button>
             <button @click="jump23('receipts')">對帳與收據</button>
             <button @click="tour23">操作導覽</button><button @click="openFeedback()">錄影回報</button>
@@ -1221,12 +1222,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
           <button type="button" :class="{on: tab === 'online'}" @click="tab = 'online'" data-testid="desk-tab-online">線上申報</button>
           <button type="button" :class="{on: tab === 'money'}" @click="tab = 'money'" data-testid="desk-tab-money">規費・交屋・範本</button>
           <button type="button" :class="{on: tab === 'docs'}" @click="tab = 'docs'" data-testid="desk-tab-docs">{{ isInherit ? '繼承書表・存檔' : isGift ? '贈與稅・存檔' : '私契・房地合一・存檔' }}</button>
+          <button v-if="errandOn" type="button" :class="{on: tab === 'errand'}" @click="tab = 'errand'" data-testid="desk-tab-errand">跑機關・過戶後</button>
           <button type="button" :class="{on: tab === 'files'}" @click="openFilesTab" data-testid="desk-tab-files">文件</button>
           <button type="button" :class="{on: tab === 'receipts'}" @click="openReceiptsTab" data-testid="desk-tab-receipts">收費與收據<span v-if="caseFee.unpaid" class="d13-dot" title="有未收代書費">●</span></button>
           <button type="button" :class="{on: tab === 'reply'}" @click="tab = 'reply'" data-testid="desk-tab-reply">客戶回覆</button>
         </div>
 
         <div class="card" v-if="tab === 'flow'" data-testid="desk-flow" :inert="!!sel.blocked || saving || !!fileTargetError"><flow-case ref="flowPanel" :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked || saving || !!fileTargetError" @jump="flowJump"></flow-case></div>
+        <div class="card" v-if="errandOn && tab === 'errand'" data-testid="desk-errand"><flow-errand :key="'er' + sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :closed="!!trimText(sel.row['結案時間'])" :locked="!!sel.blocked || saving || !!fileTargetError" @go="errandGo"></flow-errand></div>
         <div class="card" v-if="tab === 'money'" data-testid="desk-money"><flow-money :key="sel.key" :work="w" :type="caseTypeName" :env="flowEnv" :locked="!!sel.blocked"></flow-money></div>
         <div class="card" v-show="tab === 'online'" data-testid="desk-online">
           <online-desk :key="sel.key" :work="w" :operator="operator" :locked="sel.blocked" :agent-person="onlineAgentPerson" v-model:task="filingTask" @forms="openFilingField"></online-desk>
@@ -2276,7 +2279,7 @@ const HGReview=(()=>{
   function hgStartDesk26(){
   createApp({
     components: { OnlineDesk: HGOnlineDesk.component, ImportEvidence: HGImportReview.evidenceComponent, 'hg-reg-notes': window.HGRegNotes?.component || { template: '<p class="muted">備註引用未載入，仍可直接編輯申請書備註。</p>' }, DeskTaxInputs: HGDeskTax.inputs,
-      IntakeIdCard: HGIntakeUI.IdCard, IntakeKcku: HGIntakeUI.Kcku, FlowToday: HGFlowUI.Today, FlowInfer: HGFlowUI.Infer, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
+      IntakeIdCard: HGIntakeUI.IdCard, IntakeKcku: HGIntakeUI.Kcku, FlowToday: HGFlowUI.Today, FlowInfer: HGFlowUI.Infer, FlowCase: HGFlowUI.CasePanel, FlowLinked: HGFlowUI.LinkedPanel, FlowMoney: HGFlowUI.MoneyPanel, FlowErrand: window.HGErrandUI?.Panel || { template: '<span hidden></span>' }, FlowPersonHint: HGFlowUI.PersonHint, FlowPropHint: HGFlowUI.PropHint },
     setup() {
       const cases = ref([]), loading = ref(false), loadError = ref(''), loadedAt = ref('');
       const q = ref(''), scope = ref('active');
@@ -2506,7 +2509,7 @@ const HGReview=(()=>{
           const raw=JSON.parse(remote._form_json),old=initially.v50Reg||{},next=saved.v50Reg||{};
           if(stable(initially.v50Props)!==stable(saved.v50Props))raw.v50Props=saved.v50Props;
           const keys=[...new Set([...Object.keys(old),...Object.keys(next)])].filter(k=>stable(old[k])!==stable(next[k]));
-          if(keys.every(k=>['online','type','docs','checks','fixLog','attachments','causeDate','contractDate','priceTotal','taxDraft'].includes(k))){
+          if(keys.every(k=>['online','type','docs','checks','fixLog','attachments','causeDate','contractDate','priceTotal','taxDraft','errands'].includes(k))){
             if(keys.length){raw.v50Reg||={};for(const k of keys){
               if(k==='online'){
                 const prev=old.online||{},draft=next.online||{};
@@ -2932,6 +2935,15 @@ const HGReview=(()=>{
       const newReceipt = side => { if (readyBill()) openWin('/receipts/?case=' + encodeURIComponent(sel.value.caseId) + '&side=' + side); };
       const openReceipt = (id,linked=false) => {if(!readyBill())return;if(linked&&(rcpt.value.caseId!==sel.value.caseId||rcpt.value.rows.filter(r=>r.receipt_id===id).length!==1)){alert('這筆收據與目前的案件尚未核對，請重新整理。');return}openWin('/receipts/?'+(linked?'case='+encodeURIComponent(sel.value.caseId)+'&':'')+'receipt='+encodeURIComponent(id))};
       const openReceiptsTab = () => { tab.value = 'receipts'; loadReceipts(); };
+      const errandOn = !!window.HGErrandUI, trimText = trim;
+      const errandNow = computed(() => { if (!errandOn || !w.value || !sel.value || trim(sel.value.row['結案時間'])) return null; try { const p = HGErrand.plan(w.value, { type: caseTypeName.value }); return p.total ? p : null; } catch (e) { return null; } });
+      const errandGo = k => {
+        if (k === 'receipts') return openReceiptsTab();
+        if (k === 'online:tax') { filingTask.value = 'tax'; tab.value = 'online'; return; }
+        if (k === 'ledger') { window.open('./', '_blank', 'noopener'); return; }
+        if (k === 'quick') { quickOpen.value = true; Vue.nextTick(() => document.querySelector('[data-testid="d14-quick"]')?.scrollIntoView({ block: 'center' })); return; }
+        if (['flow', 'forms', 'docs', 'money'].includes(k)) tab.value = k;
+      };
       watch(() => sel.value && sel.value.caseId, () => { if (tab.value === 'receipts') loadReceipts(); else rcpt.value = { rows: [], loading: false, error: '', caseId: '' }; });
       // D13 每案收費與未收款（Claude 2026-11-25）：應收＝作業台手填（v50Reg.feePlan）或轉案報價的服務費；已收＝已定稿、非測試收據的代辦費收款。只讀 case_quotes、case_receipts。
       const feeData = ref({ loaded: false, error: '', receipts: new Map(), quotesById: new Map(), quotesByCase: new Map(), loose: [] });
@@ -3066,7 +3078,7 @@ const HGReview=(()=>{
           todayMsg.value = saveMsg.value.ok ? '已帶入並存檔：' + name + '（' + done.join('、') + '）' : name + '：' + saveMsg.value.msg;
         } finally { todayBusy.value = null; }
       };
-      const openFromToday = (row, box) => { if (saving.value) return; view.value = 'case'; openCase(row); if (['closing', 'waiting', 'fixing'].includes(box) && sel.value && sel.value.row === row) tab.value = 'flow'; };
+      const openFromToday = (row, box) => { if (saving.value) return; view.value = 'case'; openCase(row); if (['closing', 'waiting', 'fixing'].includes(box) && sel.value && sel.value.row === row) tab.value = 'flow'; if (box === 'past' && errandOn && sel.value && sel.value.row === row) tab.value = 'errand'; };
       // D28（楊總 2026-11-30：未存檔草稿改成不留個資）：不再把案件內容寫進瀏覽器。舊版留下的草稿可恢復一次，恢復、不要、換案或滿 3 天就清掉
       const DRAFT_KEY = 'hgDeskDraft:', draft = ref(null);
       const fnv = s => { let n = 2166136261; for (let i = 0; i < s.length; i++) n = Math.imul(n ^ s.charCodeAt(i), 16777619); return s.length + '-' + (n >>> 0).toString(16); };
@@ -3974,7 +3986,7 @@ const HGReview=(()=>{
 
       // D8 意見回報與自動紀錄（Claude 2026-11-19）：同仁回報、帶入速度、修正紀錄存 Supabase desk_feedback；
       // 雲端表還沒開通或網路不穩時先存這台電腦，下次打開作業台自動補送。從修正紀錄學出常見辨識錯字，之後帶入時自動校正並標示。
-      const APP_VER = 'desk-D33-20261219';
+      const APP_VER = 'desk-D34-20261224';
       // D16：新版提示與本次更新說明（ERP 視窗長時間開著時，作業台不會自己重新載入）
       const newVer = ref(''), whatsNew = ref(false);
       try { whatsNew.value = localStorage.getItem('hg_desk_seen_ver') !== APP_VER; } catch (e) {}
@@ -4566,6 +4578,8 @@ const HGReview=(()=>{
       const guide23=computed(()=>{
        if(sel.value?.blocked||fileTargetError.value)return ['原案識別待核','請回案件總覽比對原始資料','fund'];
        if(dirty.value)return ['有修改尚未儲存','請先核對內容，再按本案存檔。','save'];
+       const er=errandNow.value;
+       if(er?.facts.moved)return er.open?['下一站：'+er.next.name.replace(/（.*?）/g,'')+(er.hot?'　'+er.hot.t.title+(er.hot.t.left<0?' 已過 '+-er.hot.t.left+' 天':' 剩 '+er.hot.t.left+' 天'):''),er.next.tasks.filter(t=>!t.done).map(t=>t.title).slice(0,2).join('、')+'：看要帶什麼','errand']:['要跑的機關都辦完了','核對後到背表按結案','errand'];
        const a=caseTrack.value.deadlines?.find(d=>d.cls==='over'||d.cls==='soon');
        if(a)return [a.name+' · '+a.text,'先查原件與申報進度','online'];
        if(flowErr.value)return ['送件前先檢查 '+flowErr.value+' 項必改','核對必改、待確認和未收清單','flow'];
@@ -4717,6 +4731,7 @@ const HGReview=(()=>{
         }
         if (wantTab === 'receipts' && sel.value) openReceiptsTab();
         if (wantTab === 'reply' && sel.value) tab.value = 'reply';
+        if (wantTab === 'errand' && sel.value && errandOn) tab.value = 'errand';
         if (wantTab === 'files' && sel.value) openFilesTab();
         if (wantTab === 'online' && sel.value) {
           filingTask.value = ['price','alerts'].includes(qs.get('task')) ? qs.get('task') : 'tax';
@@ -4733,7 +4748,7 @@ const HGReview=(()=>{
         if(qs.get('review')==='1'||wantTab==='files'&&qs.get('task')==='review'){if(!qs.has('case')||sel.value&&!caseChoiceError.value)await drOpen(qs.has('case'));}
       });
 
-      return { carry, carryOpen, carryBlocked, carryMsg, carryGo, pickCarry, carryApply, useDate, dr, cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
+      return { errandOn, errandGo, trimText, carry, carryOpen, carryBlocked, carryMsg, carryGo, pickCarry, carryApply, useDate, dr, cases, loading, loadError, loadedAt, q, scope, counts, filtered, sel, w, saving, saveMsg, dirty, genBusy, genMsg, operator,
         duplicateCaseIds, caseChoiceError, fileTargetError, flowPanel, fromProgress, progressTarget, progressHref, focusProgressTarget, guardProgressExit,
         flowIndex, agentPerson, onlineAgentPerson, flowEnv, flowErr, flowWarn, flowOpenDocs, flowSeq, flowDistricts, flowSections, flowReuse, reuse, intakeTools, kcku, setKcku, flowJump, fromFiling, filingTask, openFilingField, returnToFiling, openFromToday, inferNow, inferMsg, inferFill, noteTags, agentPref, setAgentPref, todayBusy, todayMsg, fillFromToday, draft, draftRestore, draftDrop, draftExport, draftOld, draftRows, draftDropAll, unsavedLong, rowForm, isMine, isGift, ping: HGFlow.ping,
         looseRcpt, rowTrack, caseTrack, myName, readyForms, generateAll, genAllBusy, caseSetTodo, caseTypeName, feeData, caseFee, rowFee, FILING_KINDS, FILING_STATUS, quickOpen, quickFilings, quickAddFiling, quickSetStatus, quickMissing,
