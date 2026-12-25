@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>銀行查詢｜宏國地政｜易丞地政</title>
+<style>
+:root{--navy:#122d46;--teal:#0f6f73;--gold:#e7cd94;--ink:#1d2f40;--muted:#546779;--line:#d8e1e8;--bg:#f2f5f7;--card:#fff;
+--go:#1f7a4d;--go-b:#e6f4ec;--queue:#8a5f00;--queue-b:#fff4d6;--limit:#a8420e;--limit-b:#fdeadd;--stop:#b3261e;--stop-b:#fbe4e2}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #d98a00;outline-offset:2px}
+[hidden]{display:none!important}
+.top{background:var(--navy);color:#fff;padding:16px 16px 14px}
+.in{max-width:1080px;margin:0 auto}
+.brand{color:var(--gold);font-weight:700;font-size:18px;letter-spacing:.04em}
+h1{margin:2px 0 0;font-size:24px;line-height:1.35}
+.stamp{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:6px;font-size:14px;color:#d5e1ea}
+.stamp button{background:none;border:1px solid #7f97ab;border-radius:999px;color:#fff;padding:0 14px;min-height:36px;font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+nav .in{display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;min-height:50px;padding:0 4px;color:var(--muted);font-weight:700;font-size:15px}
+nav button[aria-selected=true]{color:var(--navy);border-color:var(--teal)}
+main{max-width:1080px;margin:0 auto;padding:16px 14px 60px}
+h2{font-size:19px;margin:22px 0 8px;line-height:1.4}
+h2:first-child{margin-top:4px}
+p{margin:6px 0}
+.hint{color:var(--muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.chip{min-height:44px;padding:0 16px;border:1px solid #b9c7d2;border-radius:999px;background:#fff}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+.list{display:grid;gap:12px}
+@media(min-width:820px){.list{grid-template-columns:1fr 1fr}.top{padding:22px 20px 18px}h1{font-size:28px}main{padding:22px 20px 70px}nav button{font-size:16px}}
+.bank{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;align-content:start}
+.bank h3{margin:0;font-size:19px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.tag{font-size:13px;font-weight:700;border-radius:6px;padding:2px 9px;color:var(--c);background:var(--b)}
+.go{--c:var(--go);--b:var(--go-b)}.queue{--c:var(--queue);--b:var(--queue-b)}.limit{--c:var(--limit);--b:var(--limit-b)}.stop{--c:var(--stop);--b:var(--stop-b)}.none{--c:var(--muted);--b:#e9eef2}
+dl{margin:8px 0 0;display:grid;grid-template-columns:3.2em 1fr;gap:4px 10px}
+dt{color:var(--muted);font-size:14px;padding-top:2px}
+dd{margin:0}
+dd div+div{margin-top:2px}
+.old{font-size:12px;background:#e6ebef;color:#465868;border-radius:4px;padding:1px 6px;margin-right:4px;white-space:nowrap}
+.no{color:var(--stop)}
+.new{color:var(--go);font-weight:700}
+.warn{margin:10px 0 0;padding:8px 12px;border-radius:8px;background:var(--queue-b);color:#5e4200;font-size:15px}
+.warn b{display:block}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:700}
+.sum{display:grid;gap:10px;margin:4px 0 18px}
+@media(min-width:700px){.sum{grid-template-columns:1fr 1fr}}
+.sum div{background:var(--b);border-radius:10px;padding:12px 14px}
+.sum b{display:block;color:var(--c)}
+.find{width:100%;min-height:48px;border:1px solid #b9c7d2;border-radius:10px;padding:0 14px;background:#fff;font-size:16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid #b9c7d2;border-radius:10px;overflow:hidden;margin:4px 0 12px;background:#fff;max-width:420px}
+.seg button{min-height:46px;border:0;background:none;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+.q{background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:4px 14px 12px}
+.q label{display:flex;gap:12px;align-items:center;min-height:48px;font-weight:700;cursor:pointer}
+.q label span{margin-left:auto;font-weight:400;font-size:14px;color:var(--muted);white-space:nowrap}
+.q input{width:24px;height:24px;flex:none;accent-color:var(--teal)}
+.q.done{background:#f1f8f4;border-color:#bfdccb}
+.q p{margin:2px 0}
+.q em{font-style:normal;color:var(--muted);font-size:14px;margin-right:6px}
+.q ul{margin:4px 0 0;padding-left:1.2em;font-size:15px}
+.bar{position:sticky;bottom:0;background:var(--bg);padding:10px 0 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:14px}
+.btn{min-height:46px;border:0;border-radius:10px;background:var(--teal);color:#fff;padding:0 18px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}
+.btn.sub{background:#e2eaef;color:var(--navy)}
+.know{display:grid;gap:10px;margin:8px 0}
+.know h4{margin:0 0 2px;font-size:15px;color:var(--navy)}
+.know p{margin:0}
+pre{white-space:pre-wrap;font:inherit;background:#f3f6f8;border-radius:10px;padding:12px 14px;margin:8px 0}
+.pic{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.pic img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:6px}
+.pic h3{margin:0 0 8px;font-size:17px}
+.pic .btns{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.msg{max-width:560px;margin:40px auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;text-align:center}
+.foot{color:var(--muted);font-size:14px;border-top:1px solid var(--line);margin-top:26px;padding-top:12px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:999px;padding:10px 20px;z-index:9;max-width:90vw}
+</style>
+</head>
+<body>
+<header class="top"><div class="in"><div class="brand">宏國地政｜易丞地政</div><h1>銀行查詢</h1><div class="stamp"><span id="stamp">內部使用</span><button type="button" id="reload" hidden>更新資料</button></div></div></header>
+<nav id="nav" hidden aria-label="功能"><div class="in" role="tablist">
+<button type="button" role="tab" data-tab="find">找銀行</button><button type="button" role="tab" data-tab="all">看銀行</button><button type="button" role="tab" data-tab="ask">提問大綱</button><button type="button" role="tab" data-tab="pic">存圖片</button></div></nav>
+<main id="app" aria-live="polite"><div class="msg"><p>讀取中，約需 3～8 秒…</p></div></main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+'use strict';
+(function(){
+// 這個網頁不含任何銀行資料；資料要有公司 LINE 群發出的有效連結才讀得到。
+var APP_HASH='36cbb35fee099cbfd5dec36a97b9ad7071d2f20e36d8cc970254d6a268a599e6';
+var $=function(s,r){return (r||document).querySelector(s);},app=$('#app');
+var D=null,S={tab:'find',kind:-1,cond:{},state:'',text:'',side:'client',have:{},open:{}},hash=new URLSearchParams(location.hash.slice(1)),busy=false,loaded=0;
+if(/^(find|all|ask|pic)$/.test(hash.get('t')||''))S.tab=hash.get('t');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(t){var e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true;},2200);}
+function copy(text,done){
+  var ok=function(){toast(done||'已複製');};
+  var old=function(){var a=document.createElement('textarea');a.value=text;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(a);a.select();a.setSelectionRange(0,text.length);var r=false;try{r=document.execCommand('copy');}catch(_){ }a.remove();if(r)ok();else toast('無法自動複製，請長按文字複製');};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok,old);else old();
+}
+function message(title,body,retry){$('#nav').hidden=true;$('#reload').hidden=true;app.innerHTML='<div class="msg"><h2>'+esc(title)+'</h2><p>'+esc(body)+'</p>'+(retry?'<p><button type="button" class="btn" data-act="retry">再試一次</button></p>':'')+'</div>';}
+var WHY={expired:['連結已過期','為了保護公司資料，連結 3 天後會失效。請回公司 LINE 群輸入「#銀行利率」，從新的卡片打開。'],invalid:['無法開啟','請從公司 LINE 群輸入「#銀行利率」，再從卡片打開。'],error:['暫時讀不到資料','請稍後再試；也可以在 LINE 群輸入「#銀行利率 文字」先看文字版。']};
+function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return (x+256).toString(16).slice(-2);}).join('');});}
+function load(){
+  var k=hash.get('k')||'',d=hash.get('d')||'';
+  if(!/^[0-9a-z]{6,8}-[0-9a-f]{8}-[0-9a-f]{32}$/.test(k)||!/^AKfy[\w-]{40,120}$/.test(d))return message.apply(null,WHY.invalid);
+  if(busy)return;busy=true;var btn=$('#reload');btn.disabled=true;btn.textContent='更新中…';
+  sha(d).then(function(h){
+    if(h!==APP_HASH)throw {reason:'invalid'};
+    var stop=typeof AbortController==='function'?new AbortController():null,timer=setTimeout(function(){if(stop)stop.abort();},40000);
+    return fetch('https://script.google.com/macros/s/'+d+'/exec?bank='+encodeURIComponent(k),{credentials:'omit',cache:'no-store',signal:stop?stop.signal:undefined}).then(function(r){clearTimeout(timer);if(!r.ok)throw {reason:'error'};return r.json();});
+  }).then(function(j){
+    if(!j||!j.ok)throw {reason:j&&j.reason||'error'};
+    var again=Boolean(D);D=j;loaded=Date.now();$('#nav').hidden=false;btn.hidden=false;
+    $('#stamp').textContent='整理到 '+j.asOf+'，讀取於 '+j.made.slice(5)+'；連結用到 '+j.until;draw();if(again)toast('已更新');
+  }).catch(function(e){var why=e&&WHY[e.reason]?e.reason:'error';if(D&&why==='error')toast('暫時讀不到新資料，先顯示剛才的內容');else{D=null;message(WHY[why][0],WHY[why][1],why==='error');}})
+  .then(function(){busy=false;btn.disabled=false;btn.textContent='更新資料';});
+}
+
+// ----- 共用 -----
+function st(k){return D.states.filter(function(x){return x.k===k;})[0];}
+function parts(s){return String(s||'').split('；').filter(Boolean);}
+function rate(s){return parts(s).map(function(x){var o=/^升息前：/.test(x);return '<div>'+(o?'<span class="old">升息前</span>':'')+esc(x.replace(/^升息前：/,''))+'</div>';}).join('');}
+function lines(s){return parts(s).map(function(x){return '<div>'+esc(x)+'</div>';}).join('');}
+function fresh(b){return (b.same?'<div class="new">'+esc(b.same)+' 銀行回「照舊」</div>':'')+b.fresh.map(function(f){return '<div><span class="new">新回答</span>　'+(f.who?esc(f.who)+'：':'')+f.lines.map(esc).join('｜')+'</div>';}).join('');}
+function head(b,extra){return '<h3>'+esc(b.name)+'<span class="tag '+b.s+'">'+esc(st(b.s).name)+'</span>'+(extra||'')+'</h3>';}
+function facts(b,short){
+  var n=fresh(b),h='<dl>'+(n?'<dt>更新</dt><dd>'+n+'</dd>':'')+(b.r?'<dt>利率</dt><dd>'+rate(b.r)+'</dd>':'')+(b.p?'<dt>撥款</dt><dd>'+lines(b.p)+'</dd>':'');
+  var more=(b.c?'<dt>條件</dt><dd>'+lines(b.c)+'</dd>':'')+(b.n?'<dt class="no">不收</dt><dd class="no">'+esc(b.n)+'</dd>':'');
+  return short&&more?h+'</dl><details><summary>看條件和不收的類型</summary><dl>'+more+'</dl></details>':h+more+'</dl>';
+}
+function chip(on,act,val,label){return '<button type="button" class="chip" aria-pressed="'+(on?'true':'false')+'" data-act="'+act+'" data-v="'+esc(val)+'">'+esc(label)+'</button>';}
+
+// ----- 找銀行：條件只比對銀行自己回過的話；沒說的列為「先問」，不當成可以 -----
+var COND=[
+ {k:'fast',t:'1 個月內要撥款',f:function(b){if(b.s==='go')return null;var h=parts(b.p).filter(function(x){return /排撥|撥款|才撥|要到|限額/.test(x)&&!/沒說|不用排撥|看額度/.test(x);});return h.length?['w','可能來不及：'+h.join('、')]:['a','撥款時間'];}},
+ {k:'grace',t:'需要寬限期',f:function(b){var h=parts(b.c).filter(function(x){return /寬限/.test(x);});if(!h.length)return ['a','有沒有寬限期'];if(h.some(function(x){return /^沒有寬限/.test(x);}))return ['x','沒有寬限期'];return /不給|沒有|才有|要|可談|條件好/.test(h.join())?['w',h.join('、')]:null;}},
+ {k:'lease',t:'房子有租約',f:no(/帶租約/,'房子有租約收不收')},
+ {k:'suite',t:'隔成套房',f:no(/套房/,'隔套房收不收')},
+ {k:'stock',t:'向建商買餘屋',f:no(/建商餘屋|建設公司/,'建商餘屋收不收')},
+ {k:'land',t:'農舍或土地',f:no(/農舍|土地|空地|素地|空建地/,'農舍、土地收不收',/農舍|農地|建地/)},
+ {k:'co',t:'需要保人',f:function(b){var h=parts(b.c).filter(function(x){return /保人/.test(x);});return h.length?['w',h.join('、')]:['a','保人限制'];}}
+];
+function no(rx,ask,soft){return function(b){
+  var h=parts(b.n).filter(function(x){return rx.test(x);});
+  if(h.length)return /逐案|傾向|只收/.test(h.join())?['w',h.join('、')]:['x','不收：'+h.join('、').split('、').filter(function(x){return rx.test(x);}).join('、')];
+  var c=soft?parts(b.c).filter(function(x){return soft.test(x);}):[];return c.length?['w',c.join('、')]:['a',ask];
+};}
+function match(b){
+  var warn=[],ask=[],out='',m=S.kind<0?'':b.m[S.kind],kind=S.kind<0?'':D.kinds[S.kind];
+  if(b.s==='stop')out='目前不收件';
+  if(m==='X')out=out||'不收'+kind;if(m==='V')warn.push(kind+'有條件');if(m==='?')ask.push(kind+'收不收');
+  COND.forEach(function(c){if(!S.cond[c.k])return;var r=c.f(b);if(!r)return;if(r[0]==='x')out=out||r[1];else(r[0]==='w'?warn:ask).push(r[1]);});
+  if(b.s==='limit'&&!out)warn.push(parts(b.p)[0]);if(b.stale)ask.push('超過 30 天沒更新，條件有沒有變');
+  return {b:b,out:out,warn:warn,ask:ask,g:ask.length||b.s==='limit'&&m!=='O'?2:b.s!=='go'||warn.length?1:0,score:{go:0,queue:100,limit:200,stop:300}[b.s]+(m==='V'?20:m==='?'?40:0)+warn.length*3+ask.length*5};
+}
+function viewFind(){
+  var all=D.banks.map(match),ok=all.filter(function(x){return !x.out;}).sort(function(a,b){return a.score-b.score;}),bad=all.filter(function(x){return x.out;}),picked=S.kind>=0||Object.keys(S.cond).some(function(k){return S.cond[k];});
+  return '<h2>客戶是哪一種？</h2><div class="chips">'+D.kinds.map(function(k,i){return chip(S.kind===i,'kind',i,k);}).join('')+'</div>'
+   +'<h2>有沒有這些狀況？（可複選）</h2><div class="chips">'+COND.map(function(c){return chip(S.cond[c.k],'cond',c.k,c.t);}).join('')+'</div>'
+   +(picked?'':'<p class="hint">選好客戶類型後，會重新分組，並排除不收的銀行。</p>')
+   +[['可以直接送','不用排撥，也沒有要特別注意的'],['可以送，但要排撥或有條件','先看黃色的注意事項'],['要先問','有銀行還沒說過的事，不代表可以']].map(function(g,i){var set=ok.filter(function(x){return x.g===i;});return set.length?'<h2>'+g[0]+'（'+set.length+'）</h2><p class="hint">'+g[1]+'</p><div class="list">'+set.map(function(x){return '<article class="bank">'+head(x.b)+facts(x.b,true)+(x.warn.length||x.ask.length?'<div class="warn">'+(x.warn.length?'<b>注意</b>'+x.warn.map(esc).join('；'):'')+(x.ask.length?'<b>送件前先問</b>'+x.ask.map(esc).join('、'):'')+'</div>':'')+'</article>';}).join('')+'</div>':'';}).join('')
+   +(bad.length?'<h2>不適合（'+bad.length+'）</h2>'+bad.map(function(x){return '<p><b>'+esc(x.b.name)+'</b>　'+esc(x.out)+'</p>';}).join(''):'')
+   +'<h2>還沒有答案</h2><p>'+D.silent.map(esc).join('、')+'</p>';
+}
+
+// ----- 看銀行 -----
+function viewAll(){
+  var list=D.banks.filter(function(b){return (!S.state||b.s===S.state)&&(!S.text||(b.name+b.r+b.p+b.c+b.n).indexOf(S.text)>=0);});
+  return '<h2>目前狀況</h2><div class="sum">'+D.states.map(function(s){var n=D.banks.filter(function(b){return b.s===s.k;});return '<div class="'+s.k+'"><b>'+esc(s.name)+'（'+n.length+'）</b>'+n.map(function(b){return esc(b.name);}).join('、')+'</div>';}).join('')+'</div>'
+   +'<label for="q"><b>找銀行名稱或條件</b></label><input id="q" class="find" type="search" autocomplete="off" placeholder="例如：玉山、寬限、保人" value="'+esc(S.text)+'">'
+   +'<div class="chips" style="margin-top:10px">'+chip(!S.state,'state','','全部')+D.states.map(function(s){return chip(S.state===s.k,'state',s.k,s.name);}).join('')+'</div>'
+   +'<div id="hits">'+hits(list)+'</div>'
+   +'<h2>沒有銀行群的五家</h2><p class="hint">12/4 講座資料，不是我們問到的，送件前要先問。</p><div class="list">'+D.lecture.map(function(r){return '<article class="bank"><h3>'+esc(r[0])+'<span class="tag none">講座資料</span></h3><dl><dt>利率</dt><dd>'+esc(r[1])+'</dd><dt>撥款</dt><dd>'+esc(r[2])+'</dd></dl></article>';}).join('')+'</div>';
+}
+function hits(list){return list.length?'<p class="hint">'+list.length+' 家</p><div class="list">'+list.map(function(b){return '<article class="bank">'+head(b,b.stale?'<span class="tag stop">超過 30 天</span>':'')+facts(b)+'</article>';}).join('')+'</div>':'<p>找不到，換個字試試。</p>';}
+
+// ----- 提問大綱 -----
+function effect(x){var rx=new RegExp(x.rx),out=[];D.banks.forEach(function(b){if(b.s==='stop')return;var h=parts(b.c).concat(parts(b.n).map(function(t){return '不收'+t;})).concat(x.p?parts(b.p):[]).filter(function(t){return rx.test(t);});if(h.length)out.push([b.name,h.slice(0,2).join('；')]);});return out;}
+function todo(){return D.client.filter(function(x,i){return !S.have[i];});}
+function viewAsk(){
+  var seg='<div class="seg"><button type="button" aria-pressed="'+(S.side==='client')+'" data-act="side" data-v="client">問客戶</button><button type="button" aria-pressed="'+(S.side==='bank')+'" data-act="side" data-v="bank">問銀行</button></div>';
+  return seg+(S.side==='client'?askClient():askBank());
+}
+function askClient(){
+  var g='',left=todo().length;
+  return '<p>先勾客戶已經說過的，剩下的就是還要問的；勾了之後，會提醒還要再了解什麼。</p>'+D.client.map(function(x,i){
+    var on=Boolean(S.have[i]),e=effect(x),h=x.g!==g?'<h2>'+esc(g=x.g)+'</h2>':'';
+    return h+'<section class="q'+(on?' done':'')+'"><label><input type="checkbox" data-act="have" data-v="'+i+'"'+(on?' checked':'')+'>'+esc(x.k)+'<span>'+(on?'已知道':'要問')+'</span></label>'
+     +(on?'<p><em>還要再了解</em>'+esc(x.next)+'</p>':'<p><em>怎麼問</em>'+esc(x.q)+'</p><p><em>為什麼</em>'+esc(x.why)+'</p>')
+     +(e.length?'<details'+(S.open['e'+i]?' open':'')+' data-k="e'+i+'"><summary>影響 '+e.length+' 家銀行</summary><ul>'+e.map(function(r){return '<li><b>'+esc(r[0])+'</b>：'+esc(r[1])+'</li>';}).join('')+'</ul></details>':'')+'</section>';
+  }).join('')+'<div class="bar"><button type="button" class="btn" data-act="copyask"'+(left?'':' disabled')+'>'+(left?'複製還要問的 '+left+' 題':'都知道了，可以去找銀行')+'</button><button type="button" class="btn sub" data-act="reset">換下一位客戶</button></div>';
+}
+function clientText(){return '您好，為了幫您找到合適的銀行，想先跟您確認幾件事：\n\n'+todo().map(function(x,i){return (i+1)+'. '+x.q;}).join('\n')+'\n\n知道多少先回多少就可以，謝謝您！\n'+D.brand;}
+function askBank(){
+  var days=[];D.follow.forEach(function(f){var k=f.ready?'今天可以問':f.day+' 起再問';if(days.indexOf(k)<0)days.push(k);});
+  var used={};
+  return '<p>點開一家，照「已經知道 → 這次要問 → 還要再了解」的順序看。銀行回過的不重問；每次最多補問一題，不要一次問完。</p>'+(days[0]!=='今天可以問'?'<p><b>今天沒有要追問的銀行。</b></p>':'')+days.map(function(d){
+    return '<h2>'+esc(d)+'</h2>'+D.follow.map(function(f,i){
+      if((f.ready?'今天可以問':f.day+' 起再問')!==d)return '';
+      var b=D.banks.filter(function(x){return x.name===f.name;})[0],key='b'+i,first=!used[f.name];used[f.name]=1;
+      return '<details class="q"'+(S.open[key]?' open':'')+' data-k="'+key+'"><summary>'+esc(f.name)+(f.win?'（窗口 '+f.win+'）':'')+(f.known?'':'　還沒回過')+'</summary><div class="know">'
+       +(b?'<div><h4>已經知道</h4><p>'+(b.known.length?b.known.map(esc).join('、'):'還沒有')+'</p></div>'+(b.old.length?'<div><h4>要更新（升息前，或還沒確認）</h4><p>'+b.old.map(esc).join('、')+'</p></div>':'')+'':'<div><h4>已經知道</h4><p>還沒有回答過，先問三題就好。</p></div>')
+       +'<div><h4>這次要問</h4><pre>'+esc(f.text)+'</pre><button type="button" class="btn" data-act="copybank" data-v="'+i+'">複製這則</button>'+(f.win?'<p class="hint">這家有好幾個窗口。該傳到哪個群，請在 LINE 輸入「#銀行問法 '+esc(f.name)+'」。</p>':'')+'</div>'+(b&&b.more.length?'<div><h4>還要再了解</h4><p>下次先補：<b>'+b.more.slice(0,2).map(esc).join('、')+'</b>'+(b.more.length>2?'；之後再問：'+b.more.slice(2).map(esc).join('、'):'')+'</p></div>':'')+'</div></details>';
+    }).join('');
+  }).join('');
+}
+
+// ----- 圖片：公司名稱放在抬頭、頁尾，並用浮水印壓在整張表上 -----
+var FONT='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',TONE={go:['#1f7a4d','#e6f4ec'],queue:['#8a5f00','#fff4d6'],limit:['#a8420e','#fdeadd'],stop:['#b3261e','#fbe4e2']};
+function sheet(paint){
+  var W=1240,c=document.createElement('canvas');c.width=W;c.height=10;var h=Math.ceil(paint(c.getContext('2d'),W));c.height=h;paint(c.getContext('2d'),W,h);return c;
+}
+function wrapText(x,text,max){
+  var out=[],cur='';(String(text).match(/[0-9A-Za-z.%～\/÷]+|[\s\S]/g)||[]).forEach(function(t){
+    if(cur&&x.measureText(cur+t).width>max&&!/^[，。；、）」？！：]$/.test(t)){var o=cur.match(/[（「]$/);if(o){cur=cur.slice(0,-1);out.push(cur);cur=o[0]+t;}else{out.push(cur);cur=t;}}else cur+=t;
+  });if(cur)out.push(cur);return out;
+}
+function put(x,text,px,py,max,size,color,bold,lh){x.font=(bold?'700 ':'400 ')+size+'px '+FONT;x.fillStyle=color;x.textBaseline='top';x.textAlign='left';var l=wrapText(x,text,max);l.forEach(function(t,i){x.fillText(t,px,py+i*(lh||size*1.5));});return l.length*(lh||size*1.5);}
+function box(x,a,b,w,h,r,color){x.fillStyle=color;x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath();x.fill();}
+function measure(x,text,max,size,bold){x.font=(bold?'700 ':'400 ')+size+'px '+FONT;return wrapText(x,text,max).length*size*1.5;}
+function frame(title,sub,body){return function(x,W,H){
+  var P=28,y=26;x.fillStyle='#f4f6f8';x.fillRect(0,0,W,H||10);
+  x.font='400 23px '+FONT;var sh=measure(x,sub,W-2*P-52,23);box(x,P,y,W-2*P,146+sh,14,'#122d46');
+  put(x,D.brand,P+26,y+20,W-2*P-52,44,'#e7cd94',true);put(x,title,P+26,y+88,W-2*P-52,34,'#ffffff',true);put(x,sub,P+26,y+138,W-2*P-52,23,'#dbe7ee');
+  y+=146+sh+18;y=body(x,W,P,y);
+  y+=6;y+=put(x,'以上是銀行窗口的回答，不是核准利率，也不是全行規定；送件前請依客戶條件再確認。',P,y,W-2*P,20,'#465868');
+  y+=6;box(x,P,y,W-2*P,56,10,'#122d46');put(x,D.brand+'　內部資料，未經同意請勿轉傳',P+22,y+13,W-2*P-420,21,'#ffffff',true);
+  x.textAlign='right';x.font='400 20px '+FONT;x.fillStyle='#dbe7ee';x.fillText('製圖 '+D.made+(D.code?'　'+D.code:''),W-P-22,y+14);x.textAlign='left';y+=56+22;
+  if(H){x.save();x.fillStyle='rgba(18,45,70,.085)';x.font='700 46px '+FONT;x.textBaseline='middle';x.textAlign='center';x.rotate(-22*Math.PI/180);for(var r=-1;r*200<H*1.2+W;r++)for(var q=-3;q<5;q++)x.fillText(D.brand,q*560+(r%2?280:0),r*200);x.restore();}
+  return y;
+};}
+function pTable(k){return function(x,W,P,y){
+  var list=D.banks.filter(function(b){return b.s===k;}),s=st(k),w=W-2*P,col=[178,342,290,w-810],top=y,z=22;if(!list.length)return y;
+  var cells=function(b){var f=b.fresh.map(function(v){return '新回答　'+(v.who?v.who+'：':'')+v.lines.join('｜');});return [[[b.name,24,'#1d2f40',true]],f.map(function(t){return [t,z,'#1f7a4d',true];}).concat(parts(b.r).map(function(t){return [t,z,/^升息前：/.test(t)?'#546779':'#1d2f40'];})),parts(b.p).map(function(t){return [t,z,'#1d2f40'];}),(b.c?[[b.c,z,'#1d2f40']]:[]).concat(b.n?[['不收：'+b.n,z,'#a1261f']]:[])];};
+  var hs=list.map(function(b){return 22+Math.max.apply(null,cells(b).map(function(c,i){return c.reduce(function(n,t){return n+measure(x,t[0],col[i]-26,t[1],t[3])+2;},0);}));}),h=112+hs.reduce(function(a,b){return a+b;},0);
+  box(x,P,y,w,h,12,'#ffffff');box(x,P,y,w,66,12,TONE[k][0]);x.fillRect(P,y+40,w,26);put(x,s.name,P+18,y+13,500,30,'#ffffff',true);x.font='700 30px '+FONT;var nw=x.measureText(s.name).width;put(x,s.note,P+18+nw+18,y+19,w-nw-60,22,'#ffffff');
+  y+=66;x.fillStyle=TONE[k][1];x.fillRect(P,y,w,46);var px=P;['銀行','參考年利率','撥款／收件','條件與注意事項'].forEach(function(t,i){put(x,t,px+14,y+7,col[i],22,'#1d2f40',true);px+=col[i];});y+=46;
+  list.forEach(function(b,n){x.fillStyle='#e1e8ed';x.fillRect(P,y,w,1);px=P;cells(b).forEach(function(c,i){var yy=y+11;c.forEach(function(t){yy+=put(x,t[0],px+14,yy,col[i]-26,t[1],t[2],t[3])+2;});px+=col[i];});y+=hs[n];});
+  return top+h+18;
+};}
+function pBoxes(x,W,P,y){
+  var w=(W-2*P-14)/2;[['go','queue'],['limit','stop']].forEach(function(row){
+    var t=row.map(function(k){return D.banks.filter(function(b){return b.s===k;}).map(function(b){return b.name;}).join('、')||'無';}),h=60+Math.max(measure(x,t[0],w-44,23),measure(x,t[1],w-44,23))+8;
+    row.forEach(function(k,i){var a=P+i*(w+14);box(x,a,y,w,h,10,TONE[k][0]);box(x,a+8,y,w-8,h,10,TONE[k][1]);put(x,st(k).name,a+26,y+13,w-44,27,TONE[k][0],true);put(x,t[i],a+26,y+56,w-44,23,'#1d2f40');});y+=h+14;});
+  return y+4;
+}
+function pMatrix(x,W,P,y){
+  var list=D.banks.filter(function(b){return b.s!=='stop'&&/[OXV]/.test(b.m);}),w=W-2*P,a=262,c=(w-a)/6,rh=52,M={O:['收','#1f7a4d',''],V:['有條件','#7a5200','#fff4d6'],X:['不收','#a1261f','#fbe4e2'],'?':['沒問到','#5f7080','']};
+  box(x,P,y,w,68+50+list.length*rh,12,'#ffffff');box(x,P,y,w,68,12,'#122d46');x.fillRect(P,y+40,w,28);put(x,'這種客戶可以送哪家',P+18,y+14,w-36,30,'#ffffff',true);y+=68;
+  x.fillStyle='#e8eef3';x.fillRect(P,y,w,50);put(x,'銀行',P+16,y+13,a,22,'#1d2f40',true);
+  D.kinds.forEach(function(k,i){x.font='700 22px '+FONT;x.fillStyle='#1d2f40';x.textAlign='center';x.fillText(k,P+a+c*i+c/2,y+13);});y+=50;
+  list.forEach(function(b){x.fillStyle='#e1e8ed';x.fillRect(P,y,w,1);put(x,b.name,P+16,y+13,a,23,'#1d2f40',true);b.m.split('').forEach(function(m,i){if(M[m][2]){x.fillStyle=M[m][2];x.fillRect(P+a+c*i,y+1,c,rh-1);}x.font=(m==='O'?'700 ':'400 ')+'22px '+FONT;x.fillStyle=M[m][1];x.textAlign='center';x.fillText(M[m][0],P+a+c*i+c/2,y+14);});x.textAlign='left';y+=rh;});
+  y+=16;return D.silent.length?y+put(x,'問過還沒回：'+D.silent.join('、'),P,y,w,22,'#1d2f40')+4:y;
+}
+function pics(){
+  var asof='整理到 '+D.asOf+'，依各銀行在群組的回答。',old='標「升息前」的利率要再確認。';
+  return [['哪家可以送','哪家銀行可以送（1／4）',asof+'「有條件」的請看後面三張。',function(x,W,P,y){return pMatrix(x,W,P,pBoxes(x,W,P,y));}],
+   ['可以送','銀行市場與撥款（2／4）可以送',asof+old,pTable('go')],['要排撥','銀行市場與撥款（3／4）要排撥','有收件不代表有額度，簽約前先談好交屋日。'+old,pTable('queue')],
+   ['限收與先不要送','銀行市場與撥款（4／4）限收、先不要送',asof+old,function(x,W,P,y){return pTable('stop')(x,W,P,pTable('limit')(x,W,P,y));}]].map(function(p){return {file:'宏國地政_易丞地政_'+p[0]+'_'+D.made.slice(0,10).replace(/\//g,'')+'.png',name:p[0],url:sheet(frame(p[1],p[2],p[3])).toDataURL('image/png')};});
+}
+var PICS=[];
+function viewPic(){
+  PICS=pics();var share=false;try{share=Boolean(navigator.canShare&&navigator.canShare({files:[new File([new Uint8Array(1)],'a.png',{type:'image/png'})]}));}catch(_){ }
+  return '<h2>存圖片</h2><p>圖上有公司名稱、浮水印、製圖時間和追蹤碼，內容是剛讀到的最新資料。</p><p class="hint">手機：長按圖片就能儲存或轉傳。只供公司內部使用。</p>'+(/\bLine\//i.test(navigator.userAgent)?'<p><a class="btn sub" href="'+esc(location.origin+location.pathname+'?openExternalBrowser=1#k='+encodeURIComponent(hash.get('k'))+'&d='+encodeURIComponent(hash.get('d'))+'&t=pic')+'">存不了？改用手機瀏覽器開</a></p>':'')+'<div class="list">'+PICS.map(function(p,i){return '<section class="pic"><h3>'+(i+1)+'. '+esc(p.name)+'</h3><img alt="'+esc(p.name)+'總表圖片" src="'+p.url+'"><div class="btns"><a class="btn" download="'+esc(p.file)+'" href="'+p.url+'">下載</a>'+(share?'<button type="button" class="btn sub" data-act="share" data-v="'+i+'">分享</button>':'')+'</div></section>';}).join('')+'</div>';
+}
+function share(i){var p=PICS[i],b=atob(p.url.split(',')[1]),u=new Uint8Array(b.length);for(var n=0;n<b.length;n++)u[n]=b.charCodeAt(n);navigator.share({files:[new File([u],p.file,{type:'image/png'})]}).catch(function(){});}
+
+function draw(keep){
+  if(!D)return;var y=window.scrollY;
+  Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){b.setAttribute('aria-selected',String(b.dataset.tab===S.tab));});
+  app.innerHTML=({find:viewFind,all:viewAll,ask:viewAsk,pic:viewPic}[S.tab])()+'<p class="foot">'+esc(D.note)+'　'+esc(D.brand)+'　內部使用，請勿轉傳連結。</p>';
+  window.scrollTo(0,keep?y:Math.min(y,$('.top').offsetHeight));
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-tab],[data-act]');if(!t)return;if(t.dataset.tab){S.tab=t.dataset.tab;draw();return;}
+  var v=t.dataset.v;switch(t.dataset.act){
+    case 'retry':app.innerHTML='<div class="msg"><p>讀取中…</p></div>';load();break;
+    case 'kind':S.kind=S.kind===+v?-1:+v;draw(true);break;case 'cond':S.cond[v]=!S.cond[v];draw(true);break;
+    case 'state':S.state=v;draw(true);break;case 'side':S.side=v;draw();break;
+    case 'copyask':copy(clientText(),'已複製，貼給客戶前請再看一次');break;case 'copybank':copy(D.follow[+v].text);break;
+    case 'reset':S.have={};S.kind=-1;S.cond={};draw();toast('已清空，可以換下一位');break;case 'share':share(+v);break;
+  }
+});
+document.addEventListener('change',function(e){if(e.target.dataset&&e.target.dataset.act==='have'){S.have[e.target.dataset.v]=e.target.checked;draw(true);var f=$('[data-act=have][data-v="'+e.target.dataset.v+'"]');if(f)f.focus({preventScroll:true});}});
+document.addEventListener('toggle',function(e){if(e.target.dataset&&e.target.dataset.k)S.open[e.target.dataset.k]=e.target.open;},true);
+document.addEventListener('input',function(e){if(e.target.id==='q'){S.text=e.target.value.trim();$('#hits').innerHTML=hits(D.banks.filter(function(b){return (!S.state||b.s===S.state)&&(!S.text||(b.name+b.r+b.p+b.c+b.n).indexOf(S.text)>=0);}));}});
+$('#reload').addEventListener('click',load);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&D&&Date.now()-loaded>600000)load();});
+load();
+})();
+</script>
+</body>
+</html>
