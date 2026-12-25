@@ -52,6 +52,7 @@
        return (e && e.message) || '登入失敗，請稍後再試。';
      }
      function showBadge(access) {
+        window.hgCaseAccess = access;
        var old = document.getElementById('hg-case-badge'); if (old) old.remove();
        var b = document.createElement('div'); b.id = 'hg-case-badge';
        var who = document.createElement('span'); who.textContent = '已登入：' + (access.employee || access.account || access.empKey || '同仁');
@@ -21996,7 +21997,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
    ['案件承辦職務','一般助理、會計、地政士／資深助理、主管、執行長可用案件入口與核對單複製、列印。先能查重、核對原件、說明差異及交接。實案仍依指派與系統授權。'],
    ['正式分坪','董事長、執行長、主管與地政士／資深助理可使用。先依圖建標準層、逐戶核對車位、試配公設，比對總表並交第二人核圖。'],
    ['在辦案件日期盤點','董事長、主管及執行長可查閱。由主管或執行長核對承辦、期限起算文件與逾期原因，安排追蹤。'],
-   ['執行長專用','人員管理及機密資料限執行長。土地效益評估與經營試算只限執行長本人在指定電腦開啟。無法由練習取得。']
+   ['執行長專用','人員管理及機密資料限執行長。土地效益評估與經營試算只限執行長本人的帳號開啟。無法由練習取得。']
   ];
   for(const [title,desc] of levels){const r=el(body,'div','','s-row');el(r,'h3',title);el(r,'p',desc)}
   el(body,'p','若職務與權限不符，請向主管說明工作、已完成的練習和需要的功能，由主管核對身分及分工，執行長確認職務設定。請勿借用帳號。');
@@ -23956,8 +23957,8 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
         <div id="ce-more-body" class="ce-pop" v-show="ceMore" @click="ceMenuAction">
           <div class="ce-op">
             <strong>{{currentOperator.name}} · {{currentRoleLabel}}</strong>
-            <p>{{portalBound ? '已連結 ERP' : '獨立開啟'}} · {{ currentPermissionHint }}</p>
-            <select v-if="!portalBound" :value="currentUserRole" @change="handleRoleChange" aria-label="單機測試角色"><option value="CEO">執行長</option><option value="Manager">主管</option><option value="Agent">一般作業</option></select>
+            <p>{{portalBound ? '已連結 ERP' : '獨立開啟，職位以 ERP 為準'}} · {{ currentPermissionHint }}</p>
+            <select v-if="IS_LOCAL_FILE_PREVIEW" :value="currentUserRole" @change="handleRoleChange" aria-label="單機測試角色"><option value="CEO">執行長</option><option value="Manager">主管</option><option value="Agent">一般作業</option></select>
           </div>
           <button v-if="currentCaseIndex > -1 || form.sopDraftRef" type="button" @click="saveAsNew" :disabled="v53Busy || ceBlocked"><i class="fas fa-copy"></i>另存新案</button>
           <button v-if="currentCaseIndex > -1" type="button" @click="ceLeave"><i class="fas fa-arrow-left"></i>退出編輯</button>
@@ -26167,13 +26168,15 @@ window.HGEditorMath=(()=>{
                };
            };
 
-           const applyPortalSession = (raw = {}, source = 'portal') => {
+           // 操作人只認登入的本人（2026-12-24）。
+            const loginName27 = () => String((window.hgCaseAccess || {}).employee || '').trim();
+            const applyPortalSession = (raw = {}, source = 'portal') => {
                const op = normalizePortalUser({ ...raw, source });
-               if (!op.name || op.name === '單機測試') return false;
+               if (!op.name || op.name === '單機測試' || (loginName27() && op.name !== loginName27())) return false;
                currentOperator.value = op;
                currentUserRole.value = op.role;
-               portalBound.value = true;
-               try { localStorage.setItem(ERP_SESSION_KEY, JSON.stringify({ ...op, updatedAt: new Date().toISOString() })); } catch(e) {}
+               portalBound.value = source !== 'login';
+               try { localStorage.removeItem(ERP_SESSION_KEY); } catch(e) {}
 
                if (currentCaseIndex.value===-1 && !form.value.sopDraftRef && !selectedStaff.value.length && !ceStaffPicked && op.shortName && staffList.some(s => s.name === op.shortName && s.active !== false)) {
                    ceAutoStaff(op.shortName);
@@ -26182,38 +26185,17 @@ window.HGEditorMath=(()=>{
            };
 
            const loadPortalSession = () => {
-               let applied = false;
-               try {
-                   const params = new URLSearchParams(window.location.search);
-                   const encoded = params.get('session') || params.get('erpSession');
-                   if (encoded) {
-                       try { applied = applyPortalSession(JSON.parse(decodeURIComponent(encoded)), 'url-session'); } catch(e) {}
-                   }
+                const a = window.hgCaseAccess || {};
+                const applied = applyPortalSession({ name: loginName27() || a.account || a.empKey, role: a.roleCode }, 'login');
+                if (hgParent9()) {
+                    try { window.parent.postMessage({ type: 'HG_ERP_REQUEST_SESSION', module: 'case' }, location.origin); } catch(e) {}
+                } else {
+                    hgAccount9(true).then(who => applyPortalSession({ name: who.me, role: who.code }, 'erp-login')).catch(() => {});
+                }
+                return applied;
+            };
 
-                   if (!applied && (params.get('name') || params.get('operator') || params.get('operatorName') || params.get('role'))) {
-                       applied = applyPortalSession({
-                           name: params.get('name') || params.get('operator') || params.get('operatorName'),
-                           role: params.get('role') || params.get('userRole')
-                       }, 'url-param');
-                   }
-
-                   if (!applied) {
-                       const saved = localStorage.getItem(ERP_SESSION_KEY);
-                       if (saved) applied = applyPortalSession(JSON.parse(saved), 'localStorage');
-                   }
-               } catch(e) {
-                   console.warn('Portal Session 載入失敗', e);
-               }
-
-               if (window.parent && window.parent !== window) {
-                   try {
-                       window.parent.postMessage({ type: 'HG_ERP_REQUEST_SESSION', module: 'case' }, '*');
-                   } catch(e) {}
-               }
-               return applied;
-           };
-
-           window.addEventListener('message', (event) => {
+            window.addEventListener('message', (event) => {
                const data = event.data || {};
                if (!data || typeof data !== 'object') return;
                if (data.type === 'HG_ERP_SESSION' || data.type === 'HG_ERP_PORTAL_SESSION' || data.type === 'PORTAL_USER') {
@@ -26236,33 +26218,15 @@ window.HGEditorMath=(()=>{
                 return parseFloat(String(val).replace(/[^\d.]/g, '')) || 0;
            };
 
-           const handleRoleChange = (e) => {
-                const targetRole = e.target.value;
-                if (targetRole === 'CEO') {
-                    const pwd = prompt('🔒 【Omni-Aegis 安全層】\n請輸入執行長專屬密碼：');
-                    if (pwd === '8888') {
-                        currentUserRole.value = 'CEO';
-                        currentOperator.value = { name: '楊翊晟', role: 'CEO', roleLabel: '執行長', shortName: '楊翊晟', source: 'standalone' };
-                    } else {
-                        alert('❌ 密碼錯誤！');
-                        e.target.value = currentUserRole.value; 
-                    }
-                } else if (targetRole === 'Manager') {
-                    const pwd = prompt('🔒 【Omni-Aegis 安全層】\n請輸入主管測試密碼：');
-                    if (pwd === '1314') {
-                        currentUserRole.value = 'Manager';
-                        currentOperator.value = { name: '主管測試', role: 'Manager', roleLabel: '主管', shortName: '', source: 'standalone' };
-                    } else {
-                        alert('❌ 密碼錯誤！');
-                        e.target.value = currentUserRole.value; 
-                   }
-                } else {
-                    currentUserRole.value = 'Agent';
-                    currentOperator.value = { name: '單機測試', role: 'Agent', roleLabel: '一般作業', shortName: '', source: 'standalone' };
-                }
-           };
+           // 只在離線預覽（不連雲端）用來看不同職位的畫面。
+            const handleRoleChange = (e) => {
+                 if (!IS_LOCAL_FILE_PREVIEW) return;
+                 const role = ['CEO', 'Manager'].includes(e.target.value) ? e.target.value : 'Agent';
+                 currentUserRole.value = role;
+                 currentOperator.value = { name: '單機測試', role, roleLabel: { CEO: '執行長', Manager: '主管' }[role] || '一般作業', shortName: '', source: 'standalone' };
+            };
 
-           const DEFAULT_STAFF=hgDefaults9();
+            const DEFAULT_STAFF=hgDefaults9();
            const STAFF_STORAGE_KEY = 'nexus_staff_directory_v2_round3';
            const staffList = reactive(DEFAULT_STAFF.map(s => ({...s})));
            const staffSavedAt = ref('');
