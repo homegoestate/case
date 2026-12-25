@@ -154,7 +154,7 @@
       keys(e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) this.commit(); } },
       leave() { if (this.busy) return; if (this.edits.length && !confirm(`有 ${this.edits.length} 件填了還沒存檔，確定不存就關閉？`)) return; this.shut('close'); },
       shut(name, x) { this.gone = true; this.$refs.box.close(); this.$emit(name, x); },
-      // 連按兩次 Esc 或手機返回鍵，瀏覽器會不問就關：有沒存的就重新打開再問，存檔中就留著
+      // 連按三次 Esc，瀏覽器會不理「取消」直接關掉：有沒存的就重新打開再問，存檔中就留著
       closed() { if (this.gone) return; if (!this.busy && !this.edits.length) { this.gone = true; this.$emit('close'); return; } this.$refs.box.showModal(); this.leave(); },
       pick(x) { if (this.busy) return; if (this.edits.length && !confirm(`有 ${this.edits.length} 件填了還沒存檔，打開案件會放棄。確定打開？`)) return; this.shut('open', x); },
       desk: x => 'desk.html?case=' + encodeURIComponent(x.id) + '&tab=errand',

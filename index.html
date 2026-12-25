@@ -23365,7 +23365,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
      </section>
    </div>
 
-<dialog id="hg-progress" class="hp no-print" @cancel.prevent="prog.hide" aria-label="案件進度總覽">
+<dialog id="hg-progress" class="hp no-print" @cancel.prevent="prog.hide" @close="prog.on && $event.target.showModal()" aria-label="案件進度總覽">
 <div v-if="prog.on" class="hp-scope">
  <header class="hp-top"><div class="hp-row">
   <div class="hp-mark"><svg viewBox="0 0 32 32" width="29" height="29" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 14 16 4l13 10M6 12v15h20V12M12 27V15h8v12"/><path stroke="#e9bc73" d="M2 27h28"/></svg></div>
@@ -23578,7 +23578,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
  </main>
 </div>
 </dialog>
-<dialog class="hp hp-drawer no-print" id="hp-drawer" @cancel.prevent="prog.closeItem" aria-label="案件待辦與同案文件">
+<dialog class="hp hp-drawer no-print" id="hp-drawer" @cancel.prevent="prog.closeItem" @close="prog.on && prog.active && $event.target.showModal()" aria-label="案件待辦與同案文件">
  <template v-if="prog.selected && prog.person">
  <div class="hp-panelhead">
   <div><small>案件 #{{prog.selected.number||'未編號'}}　／　{{prog.selected.type}}　·　{{prog.selected.stage}}</small><h2>{{prog.selected.title}}</h2></div>
