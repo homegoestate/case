@@ -129,13 +129,13 @@ function parts(s){return String(s||'').split('；').filter(Boolean);}
 function rate(s){return parts(s).map(function(x){var o=/^升息前：/.test(x);return '<div>'+(o?'<span class="old">升息前</span>':'')+esc(x.replace(/^升息前：/,''))+'</div>';}).join('');}
 function lines(s){return parts(s).map(function(x){return '<div>'+esc(x)+'</div>';}).join('');}
 function fresh(b){return (b.same?'<div class="new">'+esc(b.same)+' 銀行回「照舊」</div>':'')+b.fresh.map(function(f){return '<div><span class="new">新回答</span>　'+(f.who?esc(f.who)+'：':'')+f.lines.map(esc).join('｜')+'</div>';}).join('');}
-function head(b,extra){return '<h3>'+esc(b.name)+'<span class="tag '+b.s+'">'+esc(st(b.s).name)+'</span>'+(extra||'')+'</h3>';}
+function head(b,extra){return '<h3>'+esc(b.name)+'<span class="tag '+esc(b.s)+'">'+esc((st(b.s)||{name:b.s}).name)+'</span>'+(extra||'')+'</h3>';}
 function facts(b,short){
   var n=fresh(b),h='<dl>'+(n?'<dt>更新</dt><dd>'+n+'</dd>':'')+(b.r?'<dt>利率</dt><dd>'+rate(b.r)+'</dd>':'')+(b.p?'<dt>撥款</dt><dd>'+lines(b.p)+'</dd>':'');
   var more=(b.c?'<dt>條件</dt><dd>'+lines(b.c)+'</dd>':'')+(b.n?'<dt class="no">不收</dt><dd class="no">'+esc(b.n)+'</dd>':'');
   return short&&more?h+'</dl><details><summary>看條件和不收的類型</summary><dl>'+more+'</dl></details>':h+more+'</dl>';
 }
-function chip(on,act,val,label){return '<button type="button" class="chip" aria-pressed="'+(on?'true':'false')+'" data-act="'+act+'" data-v="'+esc(val)+'">'+esc(label)+'</button>';}
+function chip(on,act,val,label){return '<button type="button" class="chip" aria-pressed="'+(on?'true':'false')+'" data-act="'+act+'" data-v="'+esc(val).replace(/\r/g,'&#13;')+'">'+esc(label)+'</button>';}
 
 // ----- 找銀行：條件只比對銀行自己回過的話；沒說的列為「先問」，不當成可以 -----
 var COND=[
@@ -173,7 +173,7 @@ function viewFind(){
 // ----- 看銀行 -----
 function viewAll(){
   var list=D.banks.filter(function(b){return (!S.state||b.s===S.state)&&(!S.text||(b.name+b.r+b.p+b.c+b.n).indexOf(S.text)>=0);});
-  return '<h2>目前狀況</h2><div class="sum">'+D.states.map(function(s){var n=D.banks.filter(function(b){return b.s===s.k;});return '<div class="'+s.k+'"><b>'+esc(s.name)+'（'+n.length+'）</b>'+n.map(function(b){return esc(b.name);}).join('、')+'</div>';}).join('')+'</div>'
+  return '<h2>目前狀況</h2><div class="sum">'+D.states.map(function(s){var n=D.banks.filter(function(b){return b.s===s.k;});return '<div class="'+esc(s.k)+'"><b>'+esc(s.name)+'（'+n.length+'）</b>'+n.map(function(b){return esc(b.name);}).join('、')+'</div>';}).join('')+'</div>'
    +'<label for="q"><b>找銀行名稱或條件</b></label><input id="q" class="find" type="search" autocomplete="off" placeholder="例如：玉山、寬限、保人" value="'+esc(S.text)+'">'
    +'<div class="chips" style="margin-top:10px">'+chip(!S.state,'state','','全部')+D.states.map(function(s){return chip(S.state===s.k,'state',s.k,s.name);}).join('')+'</div>'
    +'<div id="hits">'+hits(list)+'</div>'
@@ -205,7 +205,7 @@ function askBank(){
     return '<h2>'+esc(d)+'</h2>'+D.follow.map(function(f,i){
       if((f.ready?'今天可以問':f.day+' 起再問')!==d)return '';
       var b=D.banks.filter(function(x){return x.name===f.name;})[0],key='b'+i,first=!used[f.name];used[f.name]=1;
-      return '<details class="q"'+(S.open[key]?' open':'')+' data-k="'+key+'"><summary>'+esc(f.name)+(f.win?'（窗口 '+f.win+'）':'')+(f.known?'':'　還沒回過')+'</summary><div class="know">'
+      return '<details class="q"'+(S.open[key]?' open':'')+' data-k="'+key+'"><summary>'+esc(f.name)+(f.win?'（窗口 '+esc(f.win)+'）':'')+(f.known?'':'　還沒回過')+'</summary><div class="know">'
        +(b?'<div><h4>已經知道</h4><p>'+(b.known.length?b.known.map(esc).join('、'):'還沒有')+'</p></div>'+(b.old.length?'<div><h4>要更新（升息前，或還沒確認）</h4><p>'+b.old.map(esc).join('、')+'</p></div>':'')+'':'<div><h4>已經知道</h4><p>還沒有回答過，先問三題就好。</p></div>')
        +'<div><h4>這次要問</h4><pre>'+esc(f.text)+'</pre><button type="button" class="btn" data-act="copybank" data-v="'+i+'">複製這則</button>'+(f.win?'<p class="hint">這家有好幾個窗口。該傳到哪個群，請在 LINE 輸入「#銀行問法 '+esc(f.name)+'」。</p>':'')+'</div>'+(b&&b.more.length?'<div><h4>還要再了解</h4><p>下次先補：<b>'+b.more.slice(0,2).map(esc).join('、')+'</b>'+(b.more.length>2?'；之後再問：'+b.more.slice(2).map(esc).join('、'):'')+'</p></div>':'')+'</div></details>';
     }).join('');
