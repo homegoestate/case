@@ -2,6 +2,50 @@
 <html lang="zh-TW">
 <head>
    <meta charset="UTF-8">
+<script>
+// 只在背景核對版號。儲存流程只讀 stale，不啟動或等候查詢。
+(() => {
+  const installed = 2026122701; // W7_PAGE_VERSION
+  let stale = false;
+  window.W7Version = Object.freeze({installed, get stale() { return stale; }});
+  function showNotice() {
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', showNotice, {once:true});
+      return;
+    }
+    if (document.getElementById('w7-version-notice')) return;
+    const bar = document.createElement('div');
+    bar.id = 'w7-version-notice';
+    bar.setAttribute('role','alert');
+    bar.textContent = '系統已更新，請存好草稿後重新整理';
+    bar.style.cssText = 'position:fixed;z-index:2147483647;inset:auto;top:8px;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);margin:0;width:max-content;max-width:calc(100% - 16px);box-sizing:border-box;border:2px solid #ffd894;border-radius:10px;background:#562a0c;color:white;font:bold 16px/1.45 system-ui;text-align:center;white-space:normal;pointer-events:none;padding:9px 12px;visibility:visible!important;display:block!important';
+    document.body.appendChild(bar);
+    if (bar.showPopover) {
+      bar.popover = 'manual';
+      try { bar.showPopover(); } catch { bar.removeAttribute('popover'); }
+    }
+  }
+  async function checkInBackground() {
+    if (stale) { showNotice(); return; }
+    try {
+      const response = await fetch(new URL('version.json', location.href), {
+        method:'GET', mode:'same-origin', credentials:'omit', cache:'no-store', redirect:'error'
+      });
+      if (!response.ok) return;
+      const info = await response.json();
+      if (Number.isSafeInteger(info?.version) && info.version > installed) {
+        stale = true;
+        showNotice();
+      }
+    } catch { /* 讀不到版本時不攔截，也不取消先前已確認的更新。 */ }
+  }
+  checkInBackground();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkInBackground(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) checkInBackground(); });
+  window.addEventListener('focus', () => { if (!document.hidden) checkInBackground(); });
+  setInterval(checkInBackground, 300000);
+})();
+</script>
    <meta name="robots" content="noindex, nofollow">
    <meta name="viewport" content="width=device-width, initial-scale=1.0">
    <title>宏國x易丞地政 - 背表・履保開戶・業務紀錄簿・送件年度統計 V46</title>
@@ -21962,6 +22006,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
     }
     async function submit(){
       if(locked||sent||!valid())return;
+      if (globalThis.W7Version?.stale) return; // W7d
       locked=true;disable();info.textContent='正在確認身分與回報結果…';
       try{
         const a=await who();
@@ -21974,6 +22019,7 @@ const s23Open=(options)=>(function openCoach23(opt,content,report,practice){
           const found=await mine(a,id);
           if(found.length)result=found;
         }
+        if (globalThis.W7Version?.stale) { info.textContent='系統已更新，未送出。'; return; } // W7d
         if(!result){ticket.tried=true;result=await data(a,{select:'fb_id,status'},obj)}
         if(result?.length!==1||result[0]?.fb_id!==id||!Object.hasOwn(status,result[0].status))throw Error();
         sent=true;info.textContent='已收到回報 '+safeId(id)+'。目前為「'+status[result[0].status]+'」，可到「我的回報」查看回覆。';
@@ -23785,7 +23831,7 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
  <p>用實際事件日試算，存檔後才更新首頁。日期不同可逐項修改，無關項目勾選「不適用」。</p>
  <p v-if="prog.clock8.list.some(x=>x.r.common==='death')">同一死亡日連動遺產稅與繼承登記。個別展延各自登錄，已辦項目不連動。拋棄繼承另看本人知悉日。</p>
  <p v-if="prog.clock8.list.some(x=>x.r.common==='year')">年度申報與憑單以同一所得年度帶入，另請核對當年公告。</p>
- <div class="dgsave"><span :data-testid="prog.clock8.saved?'due-saved':'due-note'" aria-live="polite">{{prog.clock8.saved?'已儲存並讀回':prog.clock8.edited?'試算中 · 尚未儲存':'7 天內提醒，3 天內加強'}}</span><button type="button" data-testid="due-save" :disabled="prog.running||prog.clock8.meta.stop||!prog.clock8.edited" @click="prog.clock8.save">儲存期限</button></div>
+ <div class="dgsave"><span :data-testid="prog.clock8.saved?'due-saved':'due-note'" aria-live="polite">{{prog.clock8.saved?'已儲存並讀回':prog.clock8.edited?'試算中 · 尚未儲存':'7 天內提醒，3 天內加強'}}</span><button type="button" data-testid="due-save" :disabled="prog.running||prog.pending||prog.clock8.meta.stop||!prog.clock8.edited" @click="prog.clock8.save">儲存期限</button></div>
  <div class="dgline" v-for="x in prog.clock8.list" :key="x.key" :data-clock="x.key">
   <div class="dgtitle"><b>{{x.title}}</b><span :class="'dgt '+x.out.state">{{x.out.label}}</span></div>
   <p class="hg9-origin" v-if="prog.clock8.meta.annotations[x.key]">{{prog.clock8.meta.annotations[x.key]}}</p>
@@ -24747,19 +24793,19 @@ dialog.hp-drawer{left:auto;right:0;width:min(640px,100%);margin-left:auto;box-sh
                         <div class="text-xs mt-2 text-blue-200">潛在總銷 {{ ceoDashboardStats.totalGmv.toLocaleString() }} 萬</div>
                     </div>
                     <div class="ceo-dashboard-card" style="background: linear-gradient(135deg, #065f46 0%, #10b981 100%);">
-                        <div class="ceo-stat-title">近 30天 預估入帳</div>
+                        <div class="ceo-stat-title">第一批試算</div>
                         <div class="ceo-stat-value">{{ ceoDashboardStats.cash30.toLocaleString() }} <span class="text-sm font-normal">元</span></div>
-                        <div class="text-xs mt-2 text-green-200">近期完稅/交屋案件</div>
+                        <div class="text-xs mt-2 text-green-200">按單數筆分組，未估入帳日</div>
                     </div>
                     <div class="ceo-dashboard-card" style="background: linear-gradient(135deg, #9a3412 0%, #d946ef 100%);">
-                        <div class="ceo-stat-title">31~60天預估入帳</div>
+                        <div class="ceo-stat-title">第二批試算</div>
                         <div class="ceo-stat-value">{{ ceoDashboardStats.cash60.toLocaleString() }} <span class="text-sm font-normal">元</span></div>
-                        <div class="text-xs mt-2 text-purple-200">中期結案預測</div>
+                        <div class="text-xs mt-2 text-purple-200">按雙數筆分組，未估入帳日</div>
                     </div>
                     <div class="ceo-dashboard-card" style="background: linear-gradient(135deg, #b45309 0%, #f59e0b 100%);">
                         <div class="ceo-stat-title">家族辦公室 VVIP</div>
-                        <div class="ceo-stat-value">{{ ceoDashboardStats.highNetWorthCount }} <span class="text-sm font-normal">人</span></div>
-                        <div class="text-xs mt-2 text-orange-200">總價 > 5000萬 之案件</div>
+                        <div class="ceo-stat-value">{{ ceoDashboardStats.highNetWorthCount }} <span class="text-sm font-normal">件</span></div>
+                        <div class="text-xs mt-2 text-orange-200">總價 5,000 萬元以上</div>
                     </div>
                 </div>
 </details>
@@ -26398,6 +26444,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
            const hgDatesPick = x => { hgDatesClose(); const at = x.id ? cases.value.findIndex(c => c._caseId === x.id) : x.idx; if (at > -1 && editCase(at)) Vue.nextTick(() => ceGo('ce-deed-date')); };
            const hgDatesTry = async list => {
                const no = (msg, failed = []) => ({ ok: false, saved: [], failed, msg });
+                 if (globalThis.W7Version?.stale) return no('系統已更新，日期保留在畫面，尚未送出。'); // W7d
                if (!(await loadFromCloud())) return no('目前讀不到最新案件，還沒存檔。日期都還在，請確認網路後再按一次。');
                const stop = hgDatesBlock(); if (stop) return no(stop);
                const plan = [], failed = [];
@@ -26409,7 +26456,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                    for (const p of plan) { for (const k of Object.keys(p.row)) if (!Object.prototype.hasOwnProperty.call(p.old, k)) delete p.row[k]; Object.assign(p.row, p.old); hgDeedEdits.delete(p.id); }
                    v53Recount(); const fresh = await loadFromCloud();
                    ok = !!fresh && plan.every(p => cases.value.some(c => c._caseId === p.id && c._form_json === p.json));
-                   if (!ok) return { ...no(fresh ? '這次沒有存到，日期都還在，請再按一次存檔。還是不行，請確認帳號有寫入權限。' : '網路中斷，這次沒有存到。日期都還在，恢復後再按一次。'), again: !!fresh && /其他同仁剛更新過|已有同仁先儲存/.test(why) };
+                   if (!ok) return { ...no(fresh ? '這次沒有存到，日期都還在，請再按一次存檔。還是不行，請確認帳號有寫入權限。' : '連線中斷，無法確認是否存好。請保留畫面，恢復後再按存檔核對。'), again: !!fresh && /其他同仁剛更新過|已有同仁先儲存/.test(why) };
                }
                v53Relink(); return { ok: true, saved: plan.map(p => p.id), failed };
            };
@@ -26542,6 +26589,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                v53Recount();
            };
            const v53Retry = async () => {
+             if (globalThis.W7Version?.stale) return; // W7d
                if (v53ImportBackup.value && v53Unsynced.value) { if (await syncToCloud()) alert('✅ 已存到雲端。'); return; }
                if (!(await loadFromCloud())) return;
                if (v53Conflicts.value.length) return alert('有案件同仁也改過，請先在下方逐件選擇，再按「取回最新案件，再存一次」。');
@@ -26549,6 +26597,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                if (await syncToCloud()) alert(v53CheckDirty() ? '上一版已同步，畫面仍有新修改，請再按「存檔」。' : '✅ 已存到雲端。');
            };
            const v53UndoImport = () => {
+             if (globalThis.W7Version?.stale) return; // W7d
                const b = v53ImportBackup.value; if (!b || !confirm('還原成匯入前的 ' + b.rows.length + ' 件？如果匯入內容已經存到雲端，會再存一次把它換回來。')) return;
                // 匯入還沒存上雲端：原來的案件直接放回，不必寫入；已存上去：要再寫一次。
                cases.value = v53Base === b.base ? b.rows : G53.clone(b.rows);
@@ -26843,9 +26892,18 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
            const v49No = q => q && q.quote_no ? 'Q' + String(q.quote_no).padStart(4, '0') : '（未存檔）';
            const v49ROC = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${Number(m[1]) - 1911}.${m[2]}.${m[3]}` : ''; };
            const v49DateTime = ts => { if (!ts) return ''; const d = new Date(ts); return isNaN(d) ? '' : `${d.getFullYear() - 1911}.${v49Pad(d.getMonth() + 1)}.${v49Pad(d.getDate())} ${v49Pad(d.getHours())}:${v49Pad(d.getMinutes())}`; };
-           const v49Amt = v => { const n = Number(String(v ?? '').replace(/[^\d.-]/g, '')); return Number.isFinite(n) ? n : 0; };
-           const v49Money = n => Math.round(Number(n) || 0).toLocaleString('zh-TW');
-           const v49Wan = n => (Number(n) || 0).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+           const v49Amt = v => {
+               const s = String(v ?? '').trim().normalize('NFKC');
+               if (!s) return 0;
+               if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(s)) return NaN;
+               const raw = s.replace(/,/g, ''), n = Number(raw);
+               if (Math.abs(n) > Number.MAX_SAFE_INTEGER || !Number.isFinite(n)) return NaN;
+               const decimals = (raw.split('.')[1] || '').replace(/0+$/, '').length;
+               const units = raw.includes('.') ? raw.replace(/0+$/, '').replace('.', '') : raw;
+               return decimals <= 8 && Number.isSafeInteger(Number(units)) ? n : NaN;
+           };
+           const v49Money = n => Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER ? n.toLocaleString('zh-TW', { maximumFractionDigits: 9 }) : '請核對金額';
+           const v49Wan = n => v49Money(n);
            const v49Str = v => String(v ?? '').trim();
 
            const v49Blank = () => ({
@@ -26877,20 +26935,30 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                    total_price: v49Str(q.total_price) === '' ? null : v49Amt(q.total_price),
                    parties: { sellers: ppl(q.parties.sellers), buyers: ppl(q.parties.buyers) },
                    agents: { sales: ags(q.agents.sales), dev: ags(q.agents.dev) },
-                   items: q.items.map(it => ({ cat: it.cat, name: v49Str(it.name), payer: it.payer, amount: v49Amt(it.amount), note: v49Str(it.note) })).filter(it => it.name || it.amount),
+                   items: q.items.map(it => ({ cat: it.cat, name: v49Str(it.name), payer: it.payer, amount: v49Amt(it.amount), note: v49Str(it.note) })).filter(it => it.name || it.amount || !Number.isFinite(it.amount)),
                    notes: String(q.notes || '')
                };
            };
            const v49Totals = q => {
                const t = { buyer: 0, seller: 0, all: 0 };
                ((q && q.items) || []).forEach(it => {
-                   const a = v49Amt(it.amount); if (!a) return;
+                   const a = v49Amt(it.amount); if (a === 0) return;
                    t.all += a;
                    if (it.payer === '買方') t.buyer += a; else if (it.payer === '賣方') t.seller += a; else { t.buyer += a / 2; t.seller += a / 2; }
                });
                return t;
            };
-           const v49Dirty = computed(() => !!v49Edit.value && JSON.stringify(v49Payload(v49Edit.value)) !== v49Base.value);
+           const v49AmountsOK = q => {
+               const t = v49Totals(q);
+               return (!v49Str(q.total_price) || Number.isFinite(v49Amt(q.total_price))) &&
+                   [t.buyer, t.seller, t.all].every(n => Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER);
+           };
+           const v49CheckAmounts = q => {
+               if (v49AmountsOK(q)) return true;
+               alert('請核對成交總價和費用明細。請填數字，千分位每三位一組，金額過大或小數超過八位時請先核對。');
+               return false;
+           };
+           const v49Dirty = computed(() => !!v49Edit.value && (!v49AmountsOK(v49Edit.value) || JSON.stringify(v49Payload(v49Edit.value)) !== v49Base.value));
            const v49EditTotals = computed(() => v49Edit.value ? v49Totals(v49Payload(v49Edit.value)) : { buyer: 0, seller: 0, all: 0 });
            const v49CaseByQuote = computed(() => { const m = new Map(); cases.value.forEach((c, i) => { if (c && c._quoteId) m.set(c._quoteId, i); }); return m; });
            const v49CaseIdx = q => (q && q.id && v49CaseByQuote.value.has(q.id)) ? v49CaseByQuote.value.get(q.id) : -1;
@@ -26977,7 +27045,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
 
            const v49SetEdit = row => { const x = v49Normalize(row); v49Edit.value = x; v49Base.value = JSON.stringify(v49Payload(x)); };
            const v49Upsert = row => { const i = v49Quotes.value.findIndex(x => x.id === row.id); if (i > -1) v49Quotes.value.splice(i, 1, row); else v49Quotes.value.unshift(row); };
-           const v49ConfirmLeave = () => !v49Dirty.value || confirm('這張報價有尚未存檔的修改，確定要放棄嗎？');
+           const v49ConfirmLeave = () => !v49SaveMsg.value.busy && (!v49Dirty.value || confirm('這張報價有尚未存檔的修改，確定要放棄嗎？'));
            const v49New = () => { if (!v49ConfirmLeave()) return; v49SetEdit(v49Blank()); v49SaveMsg.value = { busy: false, msg: '新報價，尚未存檔', ok: true }; };
            const v49Open = q => { if (!v49ConfirmLeave()) return; v49SetEdit(q); v49SaveMsg.value = { busy: false, msg: '', ok: true }; };
            const v49Close = () => { if (!v49ConfirmLeave()) return; v49Edit.value = null; };
@@ -26989,9 +27057,11 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
            };
            const v49Who = () => currentOperator.value.name || '';
            const v49SaveQuote = async () => {
+             if (globalThis.W7Version?.stale) return false; // W7d
                const q = v49Edit.value; if (!q || v49SaveMsg.value.busy) return false;
                if (v49State.value.missingTable) { alert('報價資料表尚未建立，暫時無法存檔。'); return false; }
-               const body = v49Payload(q);
+               if (!v49CheckAmounts(q)) return false;
+               const body = v49Payload(q), sent = JSON.stringify(q);
                if (!body.property_name && !body.address && !body.parties.sellers.length && !body.parties.buyers.length) { alert('請至少填寫案名、地址或一位客戶，再存檔。'); return false; }
                v49SaveMsg.value = { busy: true, msg: '儲存中…', ok: true };
                try {
@@ -27007,7 +27077,14 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                        }
                    }
                    if (!Array.isArray(rows) || rows.length !== 1) throw new Error('雲端沒有回傳存檔結果，請重新載入確認。');
-                   v49Upsert(rows[0]); v49SetEdit(rows[0]);
+                   const saved = rows[0];
+                   if (!saved?.id || (q.id && saved.id !== q.id) || JSON.stringify(v49Payload(v49Normalize(saved))) !== JSON.stringify(body)) throw new Error('回傳的報價與送出內容不同，請保留畫面，回清單核對。');
+                   v49Upsert(saved);
+                   if (v49Edit.value === q && JSON.stringify(q) !== sent) {
+                       // 存檔期間仍可填寫。接續已存的編號與版本，保留後打的內容。
+                       for (const k of ['id','quote_no','version','created_by','created_at','updated_by','updated_at']) q[k] = saved[k];
+                       v49Base.value = JSON.stringify(body);
+                   } else if (v49Edit.value === q) v49SetEdit(saved);
                    v49SaveMsg.value = { busy: false, msg: `已存檔 ${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}`, ok: true };
                    return true;
                } catch (e) {
@@ -27016,6 +27093,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                }
            };
            const v49SetVoid = async flag => {
+             if (globalThis.W7Version?.stale) return; // W7d
                const q = v49Edit.value; if (!q || !q.id) return;
                if (v49IsConverted(q)) return alert('已轉案的報價不能作廢。');
                if (v49Dirty.value) return alert('請先存檔或放棄目前的修改。');
@@ -27030,6 +27108,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
            };
            // 只在報價尚未連結案件時寫入 case_id（資料庫也禁止改連其他案件）。
            const v49Link = async (quoteId, caseId) => {
+             if (globalThis.W7Version?.stale) return false; // W7d
                const rows = await v49Fetch(`${V49_URL}?id=eq.${encodeURIComponent(quoteId)}&case_id=is.null&select=*`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ case_id: caseId, converted_by: v49Who(), status: 'won', updated_by: v49Who() }) });
                let row = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
                if (!row) { const now = await v49Fetch(`${V49_URL}?id=eq.${encodeURIComponent(quoteId)}&select=*`); row = Array.isArray(now) && now.length === 1 && now[0].case_id === caseId ? now[0] : null; }
@@ -27094,7 +27173,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                }
            };
            const v49Print = () => {
-               const q = v49Edit.value; if (!q) return;
+               const q = v49Edit.value; if (!q || !v49CheckAmounts(q)) return;
                const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
                const p = v49Payload(q), t = v49Totals(p);
                const contact = p.staff.split('、').filter(Boolean).map(n => { const s = staffList.find(x => x.name === n); return esc(s ? (s.fullName || n) + (s.phone ? ' ' + s.phone : '') : n); }).join('、') || '—';
@@ -27715,7 +27794,8 @@ const v44ExportAnnual=()=>{
                 const AVG_FEE_PER_CASE = 25000;
  
                activeCasesList.value.forEach((c, index) => {
-                    const price = parseSafePrice(c['總價(萬)']);
+                    // 舊案沿用「售價(萬)」欄位；財務預估不可因新欄位空白而漏算。
+                    const price = v48Price(c);
                     totalGmv += price;
                     projectedRevenue += AVG_FEE_PER_CASE;
                     if (price >= 5000) highNetWorthCount++;
@@ -27895,6 +27975,7 @@ const v44ExportAnnual=()=>{
            };
  
            const toggleCaseStatus = (idx) => {
+             if (globalThis.W7Version?.stale) return; // W7d
                 if (v53OpenRow() === cases.value[idx]) {
                     alert('⚠️ 正在編輯這一案。請先關閉案件總庫，存檔後從「更多」退出編輯，再切換結案狀態。');
                     return;
@@ -28015,6 +28096,7 @@ const ceExclusive = fn => {
 };
            const syncToCloud = (currentSavedData = null) => v53Queue(() => ceExclusive(() => v53Sync(currentSavedData)));
            const v53Sync = async (currentSavedData = null) => {
+             if (globalThis.W7Version?.stale) return false; // W7d
                 if (!SUPABASE_ENABLED) return false;
                 if(IS_LOCAL_FILE_PREVIEW){alert('目前是本機 HTML：可唯讀查看正式雲端案件，任何修改只在這個畫面上，關閉就沒有，也不會回寫雲端。正式使用請替換 GitHub 上的 index.html。');return false;}
                 try {
@@ -28060,6 +28142,7 @@ const ceExclusive = fn => {
                         }
                     }
                     const expectedRevision=caseRev.value;
+if (globalThis.W7Version?.stale) { syncStatus.value='error'; v53Recount(); return false; } // W7d
 const response = await fetch(SUPABASE_ENDPOINT + '&xmin=eq.'+expectedRevision+'&select=id', {
                         method: 'PATCH',
                         headers: {
@@ -28263,6 +28346,7 @@ caseRev.value=result[0].hg_revision;
            };
  
            const handleImportCases = (e) => {
+             if (globalThis.W7Version?.stale) return; // W7d
                 const file = e.target.files[0];
                 if (!file) return;
 
@@ -28302,6 +28386,7 @@ caseRev.value=result[0].hg_revision;
                         return alert('匯入失敗！交接檔內沒有可匯入的案件資料。');
                     }
 
+                    if (globalThis.W7Version?.stale) return; // W7d
                     const oldCount = cases.value.length;
                     const v53Before = cases.value.map(r => Vue.toRaw(r));
 
@@ -28427,6 +28512,7 @@ caseRev.value=result[0].hg_revision;
            };
  
            const deleteCase = (idx) => {
+             if (globalThis.W7Version?.stale) return; // W7d
                 if (!canArchiveCases.value) {
                     alert('⚠️ 只有楊翊晟或主管可封存案件。');
                     return;
@@ -28452,6 +28538,7 @@ caseRev.value=result[0].hg_revision;
            };
 
            const restoreCase = (idx) => {
+             if (globalThis.W7Version?.stale) return; // W7d
                 if (!canRestoreCases.value) {
                     alert('⚠️ 只有楊翊晟或主管可還原案件。');
                     return;
@@ -28483,7 +28570,7 @@ caseRev.value=result[0].hg_revision;
            };
  
            const addNewCase = () => { if(confirm('建立全新案件？(未存檔資料將遺失)')) {resetForm(false);window.scrollTo(0,0);} };
-           const saveAsNew = () => { if(confirm('另存為新案件？')) {
+           const saveAsNew = () => { if (globalThis.W7Version?.stale) return; /* W7d */ if(confirm('另存為新案件？')) {
                     // Carry the requested back-sheet details, not the previous filing or consent.
                     const copied = JSON.parse(JSON.stringify(form.value));
                     for (const key of Object.keys(copied)) if (!Object.prototype.hasOwnProperty.call(defaultForm,key)) delete copied[key];
@@ -28494,6 +28581,7 @@ caseRev.value=result[0].hg_revision;
                     currentCaseIndex.value = -1; draftRestoreBlocked.value=false; form.value.sopDraftRef=''; form.value.closingDate = ''; form.value.sopChecks = {}; v53FormRow = null; saveLocal(true); } };
  
            const saveLocal = (isSaveAsNew = false) => {
+             if (globalThis.W7Version?.stale) return; // W7d
                 if (!isSaveAsNew && currentCaseIndex.value<0 && !form.value.sopDraftRef && ![form.value.propertyName,form.value.address,form.value.landBuildNo].some(ceHas)) return alert('請先填案名、地址或地建號，方便找回案件。');
                 if(draftRestoreBlocked.value) return alert('草稿無法唯一對應原案件，請從總庫重新開啟原案，或明確選擇「另存新案」；目前尚未保存。');
                 if(!isSaveAsNew && form.value.sopDraftRef) {
@@ -29112,7 +29200,7 @@ const clock8=reactive({meta:null,plan:null,
    if(!confirm('請核對本案原件與適用標的。已確認 '+v+' 是「'+x.title+'」的'+x.r.event+'，且該項適用本案？僅帶入這一項，儲存後才會更新提醒。'))return;
    if(this.offer91(x)!==v)return;
    this.set(x,'date',v)
-  },base:'',source:'',fromForm:false,saved:false,conflict:false,links:window.HGLinks8,
+  },base:'',source:'',fromForm:false,saved:false,conflict:false,failedDraft:null,links:window.HGLinks8,
  get needs(){return this.list.filter(x=>this.meta?.pending[x.key]||this.meta?.required.includes(x.key)&&x.out.state==='missing'||x.out.state==='review')},
  get edited(){return !!this.plan&&JSON.stringify(this.plan)!==this.base},
  get list(){return this.plan?due8.table(this.plan,b.date):[]},
@@ -29145,12 +29233,58 @@ const clock8=reactive({meta:null,plan:null,
  formula(r){return (r.inc?'當日':'次日')+'起 '+r.n+(r.unit==='day'?' 日':' 個月')},
  save:()=>saveTerm8()
 });
-function selectTerm8(c){
- clock8.meta=null;clock8.plan=null;clock8.saved=false;clock8.base='';clock8.conflict=false;
+function selectTerm8(c,preserve=null){
+ const keep=preserve&&preserve.caseId===c?.id?preserve:null;
+ clock8.meta=null;clock8.plan=null;clock8.saved=false;clock8.base='';clock8.conflict=false;clock8.failedDraft=null;
  if(!c||c.block||!due8.kind(c.type)||!b.person)return;
  const meta=hgResolved9(c,cases.value[c.idx],F,due8);
  clock8.meta=meta;clock8.plan=meta.plan;clock8.conflict=Object.keys(meta.pending).some(id=>meta.pending[id].startsWith('原件有異動'));
- clock8.base=clock8.conflict?'':JSON.stringify(clock8.plan);
+ const latestBase=G53.clone(clock8.plan);
+ if(keep?.plan){
+  const latest=G53.clone(clock8.plan),draft=keep.plan;
+  let old=null;try{old=JSON.parse(keep.base||'null')}catch{}
+  if(draft.type===latest.type&&Array.isArray(draft.rows)&&Array.isArray(latest.rows)){
+   const oldRows=Array.isArray(old?.rows)?old.rows:[],draftRows=draft.rows;
+   const find=(rows,row,index)=>row?.id == null ? rows[index] : rows.find(x=>x.id===row.id);
+   const fields=['date','override','done','skip'];
+   draftRows.forEach((row,index)=>{
+    const baseline=find(oldRows,row,index),target=find(latest.rows,row,index);
+    if(!target||baseline&&JSON.stringify(row)===JSON.stringify(baseline))return;
+    for(const field of fields)if(Object.prototype.hasOwnProperty.call(row,field)&&(!baseline||row[field]!==baseline[field]))target[field]=row[field];
+   });
+  }
+  clock8.plan=latest;clock8.source=keep.source||'';clock8.saved=false;
+ }
+ clock8.base=clock8.conflict?'':JSON.stringify(keep?latestBase:clock8.plan);
+}
+function term8DraftNote(keep,latest){
+ if(!keep?.plan||!latest?.rows)return '';
+ let old=null;try{old=JSON.parse(keep.base||'null')}catch{}
+ const oldRows=Array.isArray(old?.rows)?old.rows:[],draftRows=Array.isArray(keep.plan.rows)?keep.plan.rows:[],latestRows=latest.rows;
+ const find=(rows,row,index)=>row?.id == null ? rows[index] : rows.find(x=>x.id===row.id);
+ const labels=new Map();try{for(const x of due8.table(latest,b.date)||[])labels.set(x.key,x.title)}catch{}
+ const parts=[];
+ draftRows.forEach((row,index)=>{
+  const baseline=find(oldRows,row,index),now=find(latestRows,row,index);
+  if(!now||baseline&&JSON.stringify(row)===JSON.stringify(baseline))return;
+  const key=String(row.id),label=labels.get(key)||key,draftDate=row.date||'空白',latestDate=now.date||'空白';
+  if(draftDate!==latestDate)parts.push(label+'　草稿 '+draftDate+'，最新 '+latestDate);
+ });
+ return parts.slice(0,4).join('、');
+}
+function term8DraftDates(plan){
+ if(!plan?.rows)return '';
+ const labels=new Map();try{for(const x of due8.table(plan,b.date)||[])labels.set(x.key,x.title)}catch{}
+ const parts=[];
+ plan.rows.forEach((row)=>{
+  const date=row?.date||row?.override||'';if(!date)return;
+  const key=String(row.id),label=labels.get(key)||key;parts.push(label+' '+date);
+ });
+ return parts.slice(0,8).join('、');
+}
+function term8FailureNote(message,plan=clock8.plan){
+ const dates=term8DraftDates(plan);
+ return message+(dates?' 草稿日期　'+dates:' 請核對期限欄位。');
 }
 function canKeep8(c){
  return !!(b.person&&c&&!c.block&&c.type===clock8.plan?.type&&due8.valid(clock8.plan)&&(b.person.manager||b.me&&c.staffs.includes(b.me)))
@@ -29266,7 +29400,11 @@ function allowExit(){
  async function reload(){
    if(b.running)return;
    if(!b.person){hide();await opening();return}
-   if(clock8.edited){if(!confirm('期限尚未存入，重新讀取會清除這次修改，要繼續嗎？'))return;selectTerm8(current())}
+   const termKeep=clock8.failedDraft&&current()?.id===clock8.failedDraft.caseId?G53.clone(clock8.failedDraft):null;
+   if(clock8.edited){
+    if(!confirm(termKeep?'期限儲存結果未確認。重新讀取會保留這份期限草稿，請和最新案件比對後再存。要繼續嗎？':'期限尚未存入，重新讀取會清除這次修改，要繼續嗎？'))return;
+    if(!termKeep)selectTerm8(current());
+   }
    if(b.draft?.r6){
      if(b.dirty&&!confirm('重新讀取將捨棄尚未確認的覆核輸入。請先保留必要內容，讀取後核對歷程。要繼續嗎？'))return;
      b.draft=null;b.base='';
@@ -29286,7 +29424,8 @@ function allowExit(){
       let c;
       try{[c]=checkRead(prior)}catch(e){b.draft=null;b.pending=false;closeItem();throw e}
       const delta=oldRow!==v44StableJson(cases.value[c.idx]);
-      b.draft=null;b.pending=false; pin(c);selectTerm8(c);
+      b.draft=null;b.pending=false; pin(c);selectTerm8(c,termKeep&&termKeep.caseId===c.id?termKeep:null);
+      if(termKeep&&termKeep.caseId===c.id){b.error='';const note=term8DraftNote(termKeep,clock8.meta?.plan);b.message='已重新讀取最新案件，期限草稿仍保留。'+(note?'請比對後再儲存。'+note:'請核對目前日期。');}
       if(preserve){
         const v=JSON.parse(preserve), t=c.files.find(x=>x.key===priorKey);
         const readable=[v.type,v.type&&v.followUp?'追件 '+C.short(v.followUp):'',v.bulk?'一併分派':'',showName(v.owner==='*'?c.staffs.length===1?c.staffs[0]:'':v.owner),v.date==='AUTO'?'依案件時程':C.short(v.date),v.status,v.note].filter(Boolean).join(' · ');
@@ -29295,7 +29434,10 @@ function allowExit(){
       }
       loadLinks(c.id);
     }
-   }catch(e){fail(safeText(e,'暫時無法重新載入，請稍後再試。'))}
+   }catch(e){
+    if(termKeep&&b.person?.key===priorUser&&current()?.id===termKeep.caseId){clock8.failedDraft=termKeep;fail(term8FailureNote('最新案件未能讀取，期限草稿仍保留，請恢復連線後重新整理核對。',termKeep.plan));}
+    else fail(safeText(e,'暫時無法重新載入，請稍後再試。'))
+   }
    finally{b.loading=false;jumpError()}
    if(restorePanel&&b.person?.key===priorUser&&b.on&&!b.error&&!b.pending&&!b.changes)panel23(restorePanel)
  }
@@ -29633,6 +29775,7 @@ function allowExit(){
   })
  });
  async function save6(){
+   if (globalThis.W7Version?.stale) return; // W7d
   const c=current(),captured=b.person?.key;
   if(!b.draft?.r6||!(b.draft.memo?allow23.value:r6allowed.value)||!c||!captured)return;
   const d=G53.clone(b.draft);
@@ -29660,6 +29803,7 @@ function allowExit(){
     const next=d.memo?M23.add(found[0],latest,d,who,ident.resolve(who.employee),stamp,rows,ctx):R6.apply(found[0],latest,d,who,ident.resolve(who.employee),stamp);
     const data=rows.slice();data[rows.indexOf(found[0])]=next;
     const headers={apikey:SUPABASE_KEY,Authorization:'Bearer '+await window.hgCaseToken(),'Content-Type':'application/json',Prefer:'return=representation'};
+    if (globalThis.W7Version?.stale) return null; // W7d
     ensureSet();checkReady();sent=true;
     const result=await timed(fetch(SUPABASE_ENDPOINT+'&xmin=eq.'+live.hg_revision+'&select=id',{method:'PATCH',headers,body:JSON.stringify({payload:data})}));
     if(!result.ok)throw issue('寫入結果未確認。');
@@ -29689,6 +29833,7 @@ function allowExit(){
  }
 
  async function saveTerm8(){
+   if (globalThis.W7Version?.stale) return; // W7d
   if(b.running||b.draft||!clock8.edited)return;
   const c=current(),captured=b.person?.key,plan=G53.clone(clock8.plan),source=clock8.source;
   if(clock8.conflict&&!confirm('原件已異動。已核對本案變動日期、已辦狀態及展延依據，確定以畫面內容更新期限？'))return;
@@ -29714,6 +29859,7 @@ function allowExit(){
     const next=putTerm8(found[0],latest,who.employee,stamp,plan,source);
    const data=rows.slice();data[rows.indexOf(found[0])]=next;
        const headers={apikey:SUPABASE_KEY,Authorization:'Bearer '+await window.hgCaseToken(),'Content-Type':'application/json',Prefer:'return=representation'};
+       if (globalThis.W7Version?.stale) return; // W7d
        ensureSet();sent=true;
        const r=await timed(fetch(SUPABASE_ENDPOINT+'&xmin=eq.'+live.hg_revision+'&select=id',{method:'PATCH',headers,body:JSON.stringify({payload:data})}));
        if(!r.ok)throw issue('未確認儲存成功，請先重新整理核對。');
@@ -29729,13 +29875,15 @@ function allowExit(){
     if(!after||!G53.same(after.work.deadlines8.plan,plan))throw issue(problem);
     pin(after);selectTerm8(after);clock8.saved=true;b.message='本案期限已儲存並讀回 · '+eachTime();
    }catch(e){if(!b.person)return;b.pending=sent||e?.message===problem;if(b.pending)b.changes=true;
-     fail('儲存未確認，請保留原件並重新整理核對。')}
+     clock8.failedDraft={caseId:c.id,plan:G53.clone(plan),base:clock8.base,source,reason:String(e?.message||'')};
+     fail(term8FailureNote('儲存未確認，請保留期限草稿並重新整理核對。',plan))}
    }));
   }catch(e){fail('無法核對日期或身分，請重新讀取。')}
   finally{b.busy=false;postTerms8();jumpError()}
  }
  
  async function save(){
+   if (globalThis.W7Version?.stale) return; // W7d
    if(!b.draft||b.running||(!b.dirty&&!b.confirming)||b.pending)return;
    const c=current(),task=b.selectedTask,change={...b.draft},captured=b.person?.key;
    if(!c||!task||c.block)return;
@@ -29771,6 +29919,7 @@ function allowExit(){
        let next;try{next=C.put(found[0],latest,change.key,change,who.employee,C.today(),stamp,F)}catch(e){throw issue(e.message)}
        const data=rows.slice();data[rows.indexOf(found[0])]=next;
        const headers={apikey:SUPABASE_KEY,Authorization:'Bearer '+await window.hgCaseToken(),'Content-Type':'application/json',Prefer:'return=representation'};
+       if (globalThis.W7Version?.stale) return; // W7d
        ensureSet();sent=true;
        const r=await timed(fetch(SUPABASE_ENDPOINT+'&xmin=eq.'+live.hg_revision+'&select=id',{method:'PATCH',headers,body:JSON.stringify({payload:data})}));
        if(!r.ok)throw issue('未確認儲存成功，請先重新整理核對。');

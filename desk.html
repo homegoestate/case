@@ -2,6 +2,50 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
+<script>
+// 只在背景核對版號。儲存流程只讀 stale，不啟動或等候查詢。
+(() => {
+  const installed = 2026122701; // W7_PAGE_VERSION
+  let stale = false;
+  window.W7Version = Object.freeze({installed, get stale() { return stale; }});
+  function showNotice() {
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', showNotice, {once:true});
+      return;
+    }
+    if (document.getElementById('w7-version-notice')) return;
+    const bar = document.createElement('div');
+    bar.id = 'w7-version-notice';
+    bar.setAttribute('role','alert');
+    bar.textContent = '系統已更新，請存好草稿後重新整理';
+    bar.style.cssText = 'position:fixed;z-index:2147483647;inset:auto;top:8px;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);margin:0;width:max-content;max-width:calc(100% - 16px);box-sizing:border-box;border:2px solid #ffd894;border-radius:10px;background:#562a0c;color:white;font:bold 16px/1.45 system-ui;text-align:center;white-space:normal;pointer-events:none;padding:9px 12px;visibility:visible!important;display:block!important';
+    document.body.appendChild(bar);
+    if (bar.showPopover) {
+      bar.popover = 'manual';
+      try { bar.showPopover(); } catch { bar.removeAttribute('popover'); }
+    }
+  }
+  async function checkInBackground() {
+    if (stale) { showNotice(); return; }
+    try {
+      const response = await fetch(new URL('version.json', location.href), {
+        method:'GET', mode:'same-origin', credentials:'omit', cache:'no-store', redirect:'error'
+      });
+      if (!response.ok) return;
+      const info = await response.json();
+      if (Number.isSafeInteger(info?.version) && info.version > installed) {
+        stale = true;
+        showNotice();
+      }
+    } catch { /* 讀不到版本時不攔截，也不取消先前已確認的更新。 */ }
+  }
+  checkInBackground();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkInBackground(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) checkInBackground(); });
+  window.addEventListener('focus', () => { if (!document.hidden) checkInBackground(); });
+  setInterval(checkInBackground, 300000);
+})();
+</script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>地政士作業台｜宏國x易丞地政</title>
@@ -2252,6 +2296,7 @@ const HGReview=(()=>{
     totalPrice: f.totalPrice, paymentContract: f.paymentContract, paymentSeal: f.paymentSeal, paymentTax: f.paymentTax, paymentBalance: f.paymentBalance, contractDate: f.contractDate, escrowBank: f.escrowBank, escrowName: f.escrowName, escrowIdPrefix: f.escrowIdPrefix, escrowIdSuffix: f.escrowIdSuffix });
 
   async function api(url, opt = {}) {
+    if (globalThis.W7Version?.stale && opt.method && opt.method !== 'GET') throw Error('系統已更新，未送出。'); // W7d
     const headers = { apikey: KEY, Authorization: `Bearer ${await window.hgCaseToken()}`, Accept: 'application/json', ...(opt.body ? { 'Content-Type': 'application/json' } : {}), ...(opt.headers || {}) };
     const res = await fetch(url, { ...opt, headers, cache: 'no-store' });
     const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
@@ -2536,6 +2581,7 @@ const HGReview=(()=>{
 
       // 只改選定的一件：先讀最新雲端，確認這件沒有被別人改過，再替換這一件後寫回。
       const saveCase = async () => {
+        if (globalThis.W7Version?.stale) return; // W7d
         if (!sel.value || saving.value || sel.value.blocked) return;
         if (loading.value || fileTargetError.value) {
           saveMsg.value = { ok: false, msg: fileTargetError.value || '案件清單讀取中，請稍後再存檔。' }; return;
@@ -2569,6 +2615,7 @@ const HGReview=(()=>{
           Object.assign(next, { _updatedBy: who, _updatedRole: '地政士作業台', _updatedAt: time, _lastAction: '作業台修改', _updateCount: (parseInt(remote._updateCount || 0, 10) || 0) + 1, _auditTrail: JSON.stringify(trail.slice(-120)) });
           const out = payload.slice(); out[idx] = next;
           if (out.length !== before) throw new Error('案件數異常，已停止。');
+          if (globalThis.W7Version?.stale) { saveMsg.value={ok:false,msg:'系統已更新，未送出。'}; return; } // W7d
           verifying = true;
           const written = await api(`${ENDPOINT}&xmin=eq.${encodeURIComponent(revision)}&select=id`, {
             method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ payload: out })
@@ -2819,6 +2866,7 @@ const HGReview=(()=>{
         finally { pkgBusy.value = ''; }
       };
       const saveDraftsToCase = async () => {
+        if (globalThis.W7Version?.stale) return; // W7d
         if (pkgBusy.value || genBusy.value || !w.value || !sel.value || !sel.value.caseId) return;
         const list = readyForms.value.slice(); if (!list.length) return;
         if (!confirm(`把 ${list.length} 份 PDF 草稿存到本案「文件」（雲端，存了只能作廢不能刪）？`)) return;
@@ -3340,6 +3388,7 @@ const HGReview=(()=>{
         await runImport([{ file }], { local: false });
       };
       const applyTranscript = async () => {
+        if (globalThis.W7Version?.stale && imp.value.saveOrig && imp.value.files.length && sel.value?.caseId) return; // W7d
         const picked = imp.value.docs.filter(d => d.pick && !matchProp(d.row).issue).map(d => ({ ...d, row: { ...d.row } }));
         const owners = imp.value.owners.filter(o => o.pick && ownerCan(o));
         if (!imp.value.reviewed || (!picked.length && !owners.length) || !w.value || sel.value?.blocked || imp.value.busy) return;
@@ -3679,12 +3728,14 @@ const HGReview=(()=>{
         return new Uint8Array(await pdf.save());
       };
       const putObject = async (objPath, blob, mime) => {
+        if (globalThis.W7Version?.stale) throw Error('系統已更新，未送出。'); // W7d
         if (fileTargetError.value) throw new Error(fileTargetError.value);
         const res = await fetch(`${SUPABASE}/storage/v1/object/case-files/${objPath}`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${await window.hgCaseToken()}`, 'Content-Type': mime, 'x-upsert': 'false' }, body: blob, cache: 'no-store' });
         const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
         if (!res.ok) throw new Error((data && (data.message || data.error)) || text || ('HTTP ' + res.status));
       };
       const onCaseFiles = async (ev,reviewGuard=null,reviewBase=null) => {
+        if (globalThis.W7Version?.stale) return; // W7d
         const files = [...(ev.target.files || [])]; ev.target.value = '';
         if (!files.length || fl.value.busy || !sel.value || !sel.value.caseId) return;
         if (fileTargetError.value) { fl.value.msg = fileTargetError.value; return; }
@@ -3759,12 +3810,14 @@ const HGReview=(()=>{
         if (!Array.isArray(rows) || rows.length !== 1) throw new Error('雲端沒有寫入（目前帳號可能沒有權限）');
       };
       const setFileKind = async (r, kind) => {
+        if (globalThis.W7Version?.stale) return; // W7d
         if (kind === r.kind) return;
         try { await patchFile(r, { kind }); fl.value.msg = `已把「${r.name}」改為「${KIND_NAME[kind]}」。`; }
         catch (e) { fl.value.msg = '分類修改失敗：' + e.message; }
         loadFiles();
       };
       const voidFile = async r => {
+        if (globalThis.W7Version?.stale) return; // W7d
         const reason = prompt(`要作廢「${r.name}」嗎？\n作廢後不能恢復（檔案仍保留供查核）。請輸入原因：`, '放錯案件或放錯檔案');
         if (reason === null) return;
         try { await patchFile(r, { void: true, void_reason: trim(reason).slice(0, 200) || '未填原因' }); if (fl.value.view && fl.value.view.fileId === r.file_id) closeView(); fl.value.msg = `已作廢「${r.name}」。`; }
@@ -4016,12 +4069,14 @@ const HGReview=(()=>{
         const sent = new Set();
         try {
           for (const it of q) {
+            if (globalThis.W7Version?.stale) break; // W7d
             try { await fbSend({ ...it.rec, detail: { ...(it.rec.detail || {}), queuedAt: it.at } }); sent.add(it.qid); fbState.value.cloud = 'ok'; }
             catch (e) { fbState.value.cloud = fbMissing(e) ? 'missing' : 'error'; break; }
           }
         } finally { fbKeep(fbQueue().filter(x => !sent.has(x.qid))); fbFlushing = false; }
       };
       const fbRecord = async (kind, topic, message, detail) => {
+        if (globalThis.W7Version?.stale) return 'stale'; // W7d
         const rec = { kind, topic: String(topic || '').slice(0, 40), message: String(message || '').slice(0, 2000), detail: detail || {},
           case_id: String(sel.value && sel.value.caseId || '').slice(0, 200), case_no: trim(sel.value && sel.value.row && sel.value.row['編號']).slice(0, 60), app: APP_VER, created_by: staffName().slice(0, 60) };
         if (fbState.value.cloud !== 'missing') {
@@ -4062,6 +4117,7 @@ const HGReview=(()=>{
       const fbCtx = r => HF() ? HF().contextText(r.detail) : '';
       const fbEdit = r => { fbv.value.edit = { id: r.fb_id, status: r.status, reply: r.reply || '', busy: false, err: '' }; };
       const fbSaveEdit = async () => {
+        if (globalThis.W7Version?.stale) return; // W7d
         const e = fbv.value.edit; if (!e || e.busy) return;
         e.busy = true; e.err = '';
         try {
@@ -4100,6 +4156,7 @@ const HGReview=(()=>{
         fbx.value = { open: true, topic: auto, msg: '', attach: true, busy: false, done: '', ctx, ctxText: HF() ? HF().contextText(ctx) : '' };
       };
       const submitFeedback = async () => {
+        if (globalThis.W7Version?.stale) return; // W7d
         if(clip23.preview)return submit23();
         const x = fbx.value; if (x.busy || !trim(x.msg)) return;
         x.busy = true;
@@ -4369,6 +4426,7 @@ const HGReview=(()=>{
         return !!(dr.result&&dr.preview&&!drPending.value.length&&!drNeedId.value&&dr.verified&&!dr.error&&!dr.result.risks.length&&!dr.busy&&!dr.saving&&!dr.done&&!posted&&drUnchanged()&&(drChosen.value.length||dr.archive&&!sourceFile));
       }
       async function drSave(){
+        if (globalThis.W7Version?.stale) return; // W7d
         if(!drAllowed())return;
         const id=dr.target,indices=drChosen.value.slice(),archive=dr.archive&&!sourceFile,file=rawFile,doc=dr.doc;
         dr.saving=true;saving.value=true;dr.info='重新核對案件版本與權限…';
@@ -4395,6 +4453,7 @@ const HGReview=(()=>{
               await loadFiles();if(!drUnchanged()||fl.value.error)throw drIssue('無法核對本案檔案清單，暫停歸檔。');
               if(fl.value.rows.some(r=>!r.void&&r.name===file.name&&r.kind===doc.kind))throw drIssue('已有同名同類文件，請開啟原檔重新核對，或改名後再歸檔。');
               fl.value.kind=doc.kind;fl.value.compress=false;fl.value.lastStored='';
+              if (globalThis.W7Version?.stale) throw drIssue('系統已更新，檔案未送出。'); // W7d
               uploadStarted=true;posted=true;
               await onCaseFiles({target:{files:[file],value:''}},()=>drUnchanged()&&sel.value?.caseId===id,freeze);
               if(!fl.value.lastStored)throw drIssue('無法確認檔案是否已上傳，請先查看本案文件，不要重送。');
@@ -4405,6 +4464,7 @@ const HGReview=(()=>{
               const {payload,revision,remote}=snapshot;
               const next=update(),out=payload.slice();out[payload.indexOf(remote)]=next;
               if(!drUnchanged())throw drIssue('登入或案件已變，請重新確認。');
+              if (globalThis.W7Version?.stale) throw drIssue('系統已更新，背表未送出。'); // W7d
               attempted=true;posted=true;dr.info='儲存勾選欄位並讀回…';
               const written=await api(ENDPOINT+'&xmin=eq.'+encodeURIComponent(revision)+'&select=id',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({payload:out})});
               if(Array.isArray(written)&&!written.length)throw drIssue('同仁已更新或權限有變，這次沒有寫入背表。請重新載入後核對。');
@@ -4670,6 +4730,7 @@ const HGReview=(()=>{
       }
       const b6423=f=>new Promise((ok,bad)=>{const reader=new FileReader();reader.onload=()=>ok(String(reader.result).split(',')[1]);reader.onerror=bad;reader.readAsDataURL(f)});
       async function submit23(){
+        if (globalThis.W7Version?.stale) return; // W7d
        const x=fbx.value,job=job23,id=id23;
        if(!blob23||!clip23.ready||!clip23.consent||x.busy)return;
        x.busy=true;clip23.err='';
@@ -4697,6 +4758,7 @@ const HGReview=(()=>{
        }catch{clip23.notice='僅回報人及指定執行長可看。若已移除，仍會保留文字。';clip23.playing=id}finally{clip23.reading=''}
       }
       async function remove23(r){
+        if (globalThis.W7Version?.stale) return; // W7d
        if(!clip23.self||r.fb_id!==clip23.playing||!confirm('確定永久移除自己上傳的影片？文字回報仍保留。'))return;
        try{
         const out=await api(SUPABASE+'/rest/v1/hg_desk_video_v1?fb_id=eq.'+r.fb_id+'&select=fb_id',{method:'DELETE',headers:{Prefer:'return=representation'}});
