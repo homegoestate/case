@@ -71,6 +71,8 @@
      #hg-case-login .err{color:#b91c1c;font-size:13px;min-height:1em}
      #hg-case-badge{position:fixed;left:8px;bottom:8px;z-index:2147482000;background:#0f766e;color:#fff;font:13px system-ui,"Noto Sans TC",sans-serif;padding:6px 10px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
      #hg-case-badge a{color:#fff;margin-left:8px;text-decoration:underline;cursor:pointer}
+     /* 手機輸入欄 16px，iPhone 點欄位不自動放大 */
+     @media screen and (max-width:640px){#app input:not([type=checkbox]):not([type=radio]):not([type=range]),#app select,#app textarea{font-size:16px!important}}
    </style>
    <script>
    // 背表登入閘門：任何讀寫 Supabase 前都先確認同仁已登入，並改帶本人的登入權杖。
@@ -27133,7 +27135,7 @@ const caseWriteOK=(w,prev)=>Array.isArray(w)&&w.length===1&&w[0]?.id===1&&window
                if (q.case_id) return alert('這張報價已轉案，但目前總庫找不到對應案件。請先重新載入雲端案件；仍找不到請聯絡楊翊晟。');
                if (GAS_URL && v44CloudBaseline === null) return alert('雲端案件尚未載入完成，請稍候再轉案。');
                if (q.status !== 'won' && !confirm('此報價尚未標示「客戶接受」，仍要轉成案件嗎？')) return;
-               if (!confirm(`將開啟「新案件」表單並帶入報價 ${v49No(q)} 的資料。\n請核對後按「存檔」，案件才會建立，並自動標示此報價已轉案。\n\n目前案件表單若有未存檔內容會被清除，確定繼續？`)) return;
+               if (!caseFormClean() && !confirm(`將開啟「新案件」表單並帶入報價 ${v49No(q)} 的資料。\n請核對後按「存檔」，案件才會建立，並自動標示此報價已轉案。\n\n目前案件表單若有未存檔內容會被清除，確定繼續？`)) return;
                resetForm(false);
                const f = form.value;
                f.propertyName = q.property_name || '';
@@ -28569,7 +28571,8 @@ caseRev.value=result[0].hg_revision;
                 if(switchToNew) showManager.value = false;
            };
  
-           const addNewCase = () => { if(confirm('建立全新案件？(未存檔資料將遺失)')) {resetForm(false);window.scrollTo(0,0);} };
+           const caseFormClean = () => v53Snap !== null && !v53CheckDirty() && !v49PendingQuote.value && !draftRestoreBlocked.value && !(form.value.sopDraftRef && !v53OpenRow()); // 確定表單沒有未存內容
+            const addNewCase = () => { if(caseFormClean() || confirm('建立全新案件？(未存檔資料將遺失)')) {resetForm(false);window.scrollTo(0,0);} };
            const saveAsNew = () => { if (globalThis.W7Version?.stale) return; /* W7d */ if(confirm('另存為新案件？')) {
                     // Carry the requested back-sheet details, not the previous filing or consent.
                     const copied = JSON.parse(JSON.stringify(form.value));

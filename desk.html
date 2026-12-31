@@ -66,6 +66,8 @@ button{font:inherit;cursor:pointer}
 .top a{color:#dbeafe}
 .wrap{display:grid;grid-template-columns:320px minmax(0,1fr);gap:12px;padding:12px 16px;max-width:1500px;margin:0 auto}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+/* 手機輸入欄 16px，iPhone 點欄位不自動放大 */
+@media screen and (max-width:640px){#desk input:not([type=checkbox]):not([type=radio]):not([type=range]),#desk select,#desk textarea{font-size:16px!important}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
 .card h2{margin:0 0 8px;font-size:15px;color:var(--navy);font-weight:800}
 .card h3{margin:16px 0 8px;font-size:14.5px;color:var(--navy);font-weight:800}
@@ -1010,7 +1012,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HGPr
       <div v-if="loadError" class="alert">{{ loadError }}</div>
       <div v-if="caseChoiceError" class="alert" role="alert" data-testid="desk-case-warning">{{ caseChoiceError }}</div>
       <ul class="list" data-testid="desk-list">
-        <li v-for="(c, i) in filtered" :key="c._caseId && !duplicateCaseIds.has(c._caseId) ? c._caseId : 'row:' + i" :class="{on: sel && sel.row === c}" @click="view = 'case'; openCase(c)">
+        <li v-for="(c, i) in filtered" :key="c._caseId && !duplicateCaseIds.has(c._caseId) ? c._caseId : 'row:' + i" :class="{on: sel && sel.row === c}" @click="view = 'case'; openCase(c); if (sel && sel.row === c) deskJump()">
           <div class="t">{{ c['編號'] }}　{{ c['案名'] || '（未填案名）' }}</div>
           <div class="s">{{ c['地址'] || '' }}</div>
           <div class="s">簽約 {{ c['簽約日'] || '—' }}｜承辦 {{ c['承辦'] || '—' }}</div>
@@ -2984,6 +2986,8 @@ const HGReview=(()=>{
       const newReceipt = side => { if (readyBill()) openWin('/receipts/?case=' + encodeURIComponent(sel.value.caseId) + '&side=' + side); };
       const openReceipt = (id,linked=false) => {if(!readyBill())return;if(linked&&(rcpt.value.caseId!==sel.value.caseId||rcpt.value.rows.filter(r=>r.receipt_id===id).length!==1)){alert('這筆收據與目前的案件尚未核對，請重新整理。');return}openWin('/receipts/?'+(linked?'case='+encodeURIComponent(sel.value.caseId)+'&':'')+'receipt='+encodeURIComponent(id))};
       const openReceiptsTab = () => { tab.value = 'receipts'; loadReceipts(); };
+      // 手機：案件清單在本案上方，選好後直接捲到本案（從背表開收據就到收據區）
+      const deskJump = want => { if (window.innerWidth > 900 || !sel.value) return; Vue.nextTick(() => { const el = want === 'receipts' ? document.querySelector('[data-testid="desk-receipts"]') : want === 'files' || want === 'online' ? document.querySelector('[data-testid="desk-tab-flow"]')?.parentElement : document.querySelector('[data-testid="desk-picker"]')?.nextElementSibling; el?.scrollIntoView({ block: 'start' }); }); };
       const errandOn = !!window.HGErrandUI, trimText = trim;
       const errandNow = computed(() => { if (!errandOn || !w.value || !sel.value || trim(sel.value.row['結案時間'])) return null; try { const p = HGErrand.plan(w.value, { type: caseTypeName.value }); return p.total ? p : null; } catch (e) { return null; } });
       const errandGo = k => {
@@ -4808,6 +4812,7 @@ const HGReview=(()=>{
           tab.value = progressTask.value==='linked'?'forms':'flow';
           syncCaseUrl(sel.value.caseId);
         }
+        if (qs.has('case') && sel.value && !caseChoiceError.value && !qs.has('review') && !qs.has('task')) deskJump(wantTab);
         if(qs.get('review')==='1'||wantTab==='files'&&qs.get('task')==='review'){if(!qs.has('case')||sel.value&&!caseChoiceError.value)await drOpen(qs.has('case'));}
       });
 
@@ -4820,7 +4825,7 @@ const HGReview=(()=>{
         blocks, tax, pdfPreview, pdfDialog, releasePreview, copyMailAddress, openNotePicker,
         TYPES, FORM_LIST, autoType, agentName, partyRows, officeOptions, scrivenerOptions, checks,
         loadCases, openCase, reloadCase, saveCase, addProp, fillLandBuildNo, fillPrice, fillAttachments, generate, signOut,
-        tab, rcpt, rcptSum, RSIDE, RSTATUS, RFIRM, money, shortTime, loadReceipts, openCaseQuote, newReceipt, openReceipt, openReceiptsTab,
+        tab, rcpt, rcptSum, RSIDE, RSTATUS, RFIRM, money, shortTime, loadReceipts, openCaseQuote, newReceipt, openReceipt, openReceiptsTab, deskJump,
         imp, ocrModel, clearImport, onTranscriptFiles, applyTranscript, canKeepSource, propExists, ownerOk,
         addPerson, removePerson, idHint, idCls, ownerSeller, ownerCan, viewSource, closeSource, viewUrl, viewImage, canTranscript, importFromCaseFile,
         matchSeller, matchProp, canApply, modeName, usableRights, reviewItems, jumpEdit,
